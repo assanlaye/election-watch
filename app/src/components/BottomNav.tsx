@@ -1,0 +1,284 @@
+import { useEffect, useState } from "react";
+import {
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BarChart3, Building2, Home, Users } from "lucide-react-native";
+import { type Href, usePathname, useRouter, useSegments } from "expo-router";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+
+import { AppText } from "@/components/AppText";
+import { BrandColors } from "@/constants/themeColors";
+
+const tabs = [
+  {
+    href: "/home" as const,
+    name: "home",
+    label: "Home",
+    icon: Home,
+    activeWidth: 96,
+  },
+  {
+    href: "/candidates" as const,
+    name: "candidates",
+    label: "People",
+    icon: Users,
+    activeWidth: 108,
+  },
+  {
+    href: "/results" as const,
+    name: "results",
+    label: "Results",
+    icon: BarChart3,
+    activeWidth: 110,
+  },
+  {
+    href: "/parties" as const,
+    name: "parties",
+    label: "Parties",
+    icon: Building2,
+    activeWidth: 108,
+  },
+] as const;
+
+/** Side / bottom gap around the floating capsule. */
+export const FLOATING_NAV_SIDE_INSET = 16;
+export const FLOATING_NAV_BOTTOM_GAP = 12;
+
+export const FLOATING_NAV_BAR_HEIGHT = 56;
+const BAR_INSET = 4;
+const ACTIVE_PILL_HEIGHT = FLOATING_NAV_BAR_HEIGHT - BAR_INSET * 2;
+
+const SPRING = {
+  damping: 22,
+  stiffness: 220,
+  mass: 0.7,
+  overshootClamping: false,
+};
+
+/** Extra scroll padding so list content clears the floating pill. */
+export function useFloatingNavClearance() {
+  const insets = useSafeAreaInsets();
+  return (
+    FLOATING_NAV_BAR_HEIGHT +
+    FLOATING_NAV_BOTTOM_GAP +
+    Math.max(insets.bottom, 8) +
+    16
+  );
+}
+
+type TabItem = (typeof tabs)[number];
+
+function NavTab({
+  tab,
+  active,
+  width,
+  onPress,
+}: {
+  tab: TabItem;
+  active: boolean;
+  width: number;
+  onPress: () => void;
+}) {
+  const widthSv = useSharedValue(width);
+  const activeSv = useSharedValue(active ? 1 : 0);
+  const Icon = tab.icon;
+
+  useEffect(() => {
+    widthSv.value = withSpring(width, SPRING);
+  }, [width, widthSv]);
+
+  useEffect(() => {
+    activeSv.value = withTiming(active ? 1 : 0, {
+      duration: 200,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [active, activeSv]);
+
+  const slotStyle = useAnimatedStyle(() => ({
+    width: widthSv.value,
+  }));
+
+  const pillStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      activeSv.value,
+      [0, 1],
+      ["transparent", "#FFFFFF"],
+    ),
+  }));
+
+  return (
+    <Animated.View style={[styles.slot, slotStyle]}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={tab.label}
+        hitSlop={6}
+        style={styles.pressable}
+      >
+        <Animated.View
+          style={[styles.pill, active && styles.pillActive, pillStyle]}
+        >
+          <Icon
+            size={20}
+            color={active ? BrandColors.electionNavy : "#FFFFFF"}
+            strokeWidth={active ? 2.4 : 2}
+          />
+          {active ? (
+            <Animated.View
+              entering={FadeIn.duration(180)}
+              exiting={FadeOut.duration(120)}
+              style={styles.labelWrap}
+            >
+              <AppText numberOfLines={1} style={styles.activeLabel}>
+                {tab.label}
+              </AppText>
+            </Animated.View>
+          ) : null}
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export function BottomNav() {
+  const pathname = usePathname();
+  const segments = useSegments();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [innerWidth, setInnerWidth] = useState(0);
+
+  const isActive = (name: string, href: string) => {
+    if (segments.includes(name)) return true;
+    if (pathname === href) return true;
+    if (pathname.endsWith(`/${name}`)) return true;
+    return false;
+  };
+
+  const activeIndex = Math.max(
+    0,
+    tabs.findIndex((tab) => isActive(tab.name, tab.href)),
+  );
+  const activeTab = tabs[activeIndex] ?? tabs[0];
+
+  const onBarLayout = (event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.width - BAR_INSET * 2;
+    if (next > 0 && Math.abs(next - innerWidth) > 1) {
+      setInnerWidth(next);
+    }
+  };
+
+  const idleCount = tabs.length - 1;
+  const idleWidth =
+    innerWidth > 0
+      ? Math.max(40, (innerWidth - activeTab.activeWidth) / idleCount)
+      : 48;
+
+  const bottom = FLOATING_NAV_BOTTOM_GAP + Math.max(insets.bottom, 8);
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.overlay,
+        {
+          paddingHorizontal: FLOATING_NAV_SIDE_INSET,
+          bottom,
+        },
+      ]}
+    >
+      <View style={[styles.bar, styles.shadow]} onLayout={onBarLayout}>
+        {tabs.map((tab, index) => {
+          const active = index === activeIndex;
+          return (
+            <NavTab
+              key={tab.href}
+              tab={tab}
+              active={active}
+              width={active ? activeTab.activeWidth : idleWidth}
+              onPress={() => router.replace(tab.href as Href)}
+            />
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 50,
+  },
+  bar: {
+    width: "100%",
+    height: FLOATING_NAV_BAR_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: BrandColors.electionNavy,
+    borderRadius: FLOATING_NAV_BAR_HEIGHT / 2,
+    padding: BAR_INSET,
+  },
+  shadow: Platform.select({
+    ios: {
+      shadowColor: "#0f1729",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.28,
+      shadowRadius: 14,
+    },
+    android: {
+      elevation: 12,
+    },
+    default: {},
+  }) as object,
+  slot: {
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressable: {
+    height: "100%",
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pill: {
+    height: ACTIVE_PILL_HEIGHT,
+    minWidth: 44,
+    borderRadius: ACTIVE_PILL_HEIGHT / 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 0,
+  },
+  pillActive: {
+    paddingHorizontal: 16,
+    gap: 8,
+    alignSelf: "stretch",
+    width: "100%",
+  },
+  labelWrap: {
+    justifyContent: "center",
+  },
+  activeLabel: {
+    fontFamily: "PlusJakartaSans_700Bold",
+    fontSize: 13,
+    color: BrandColors.electionNavy,
+  },
+});

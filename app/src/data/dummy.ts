@@ -1,0 +1,202 @@
+import type { Candidate, PartyCamp, UserAppData } from "./types";
+import { POSITIONS } from "./types";
+
+const photo = (seed: string) =>
+  `https://api.dicebear.com/9.x/avataaars/png?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
+
+/** Small in-memory fixtures for UI development — not the Vite production seed. */
+const dummyCandidates: Candidate[] = [
+  {
+    id: "d1",
+    name: "Awa Touray",
+    position: "President",
+    department: "Political Science",
+    faculty: "School of Arts and Sciences",
+    party: "Alliance",
+    photo: photo("AwaTouray"),
+    shortManifesto: "Student-first campus services.",
+    manifesto: "Dummy manifesto for Alliance presidential candidate.",
+    votes: 420,
+    year: "4th year",
+  },
+  {
+    id: "d2",
+    name: "Lamin Bah",
+    position: "President",
+    department: "Computer Science",
+    faculty: "School of Information, Technology & Communications",
+    party: "Coalition",
+    photo: photo("LaminBah"),
+    shortManifesto: "Digital access for every faculty.",
+    manifesto: "Dummy manifesto for Coalition presidential candidate.",
+    votes: 380,
+    year: "3rd year",
+  },
+  {
+    id: "d3",
+    name: "Mariama Camara",
+    position: "President",
+    department: "Law",
+    faculty: "Faculty of Law",
+    party: "Independent",
+    independentColor: "Violet",
+    photo: photo("MariamaCamara"),
+    shortManifesto: "Transparent student government.",
+    manifesto: "Dummy manifesto for Independent presidential candidate.",
+    votes: 210,
+    year: "4th year",
+  },
+  {
+    id: "d4",
+    name: "Ousman Jobe",
+    position: "President",
+    department: "Economics",
+    faculty: "School of Business & Public Administration",
+    party: "Independent",
+    independentColor: "Orange",
+    photo: photo("OusmanJobe"),
+    shortManifesto: "Affordable campus life.",
+    manifesto: "Dummy manifesto for second Independent presidential candidate.",
+    votes: 155,
+    year: "3rd year",
+  },
+  {
+    id: "d5",
+    name: "Fatou Njie",
+    position: "Vice President",
+    department: "Education",
+    faculty: "School of Education",
+    party: "Alliance",
+    photo: photo("FatouNjie"),
+    shortManifesto: "Support for student welfare.",
+    manifesto: "Dummy manifesto for Alliance VP.",
+    votes: 310,
+    year: "3rd year",
+  },
+  {
+    id: "d6",
+    name: "Ebrima Sowe",
+    position: "Vice President",
+    department: "Journalism",
+    faculty: "School of Journalism & Digital Media",
+    party: "Coalition",
+    photo: photo("EbrimaSowe"),
+    shortManifesto: "Open communication with students.",
+    manifesto: "Dummy manifesto for Coalition VP.",
+    votes: 275,
+    year: "2nd year",
+  },
+  {
+    id: "d7",
+    name: "Isatou Drammeh",
+    position: "Finance Minister",
+    department: "Accounting & Finance",
+    faculty: "School of Business & Public Administration",
+    party: "Alliance",
+    photo: photo("IsatouDrammeh"),
+    shortManifesto: "Clear budgets students can trust.",
+    manifesto: "Dummy manifesto for Finance Minister.",
+    votes: 198,
+    year: "4th year",
+  },
+  {
+    id: "d8",
+    name: "Yankuba Ceesay",
+    position: "Finance Minister",
+    department: "Economics",
+    faculty: "School of Business & Public Administration",
+    party: "Independent",
+    independentColor: "Turquoise",
+    photo: photo("YankubaCeesay"),
+    shortManifesto: "Fair allocation of union funds.",
+    manifesto: "Dummy manifesto for Independent Finance Minister.",
+    votes: 142,
+    year: "3rd year",
+  },
+];
+
+const dummyCamps: PartyCamp[] = [
+  {
+    id: "alliance",
+    name: "Alliance",
+    shortName: "ALLIANCE",
+    motto: "Together for students",
+    color: "#d50000",
+    flagBearerName: "Awa Touray",
+    isActive: true,
+  },
+  {
+    id: "coalition",
+    name: "Coalition",
+    shortName: "COALITION",
+    motto: "Progress with purpose",
+    color: "#1565c0",
+    flagBearerName: "Lamin Bah",
+    isActive: true,
+  },
+];
+
+const positionsWithCandidates = POSITIONS.filter((position) =>
+  dummyCandidates.some((candidate) => candidate.position === position),
+);
+
+const totalVotes = dummyCandidates.reduce((sum, c) => sum + c.votes, 0);
+
+export const dummyUserAppData: UserAppData = {
+  candidates: dummyCandidates,
+  positions: [...positionsWithCandidates],
+  announcements: [
+    {
+      id: "a1",
+      title: "Polling opens tomorrow",
+      body: "Dummy announcement for UI preview.",
+      date: "2026-03-10",
+      type: "info",
+      approvalStatus: "approved",
+    },
+    {
+      id: "a2",
+      title: "Partial results published",
+      body: "Dummy result notice for UI preview.",
+      date: "2026-03-11",
+      type: "result",
+      approvalStatus: "approved",
+    },
+    {
+      id: "a3",
+      title: "Weather advisory at Faraba",
+      body: "Dummy urgent notice for UI preview.",
+      date: "2026-03-11",
+      type: "urgent",
+      approvalStatus: "approved",
+    },
+  ],
+  pollingStations: [
+    {
+      id: "ps1",
+      name: "School of Arts and Sciences",
+      location: "Faraba",
+    },
+    {
+      id: "ps2",
+      name: "School of Information, Technology & Communications",
+      location: "Faraba",
+    },
+    {
+      id: "ps3",
+      name: "Faculty of Law",
+      location: "Kanifing",
+    },
+  ],
+  partyCamps: dummyCamps,
+  recordedTotalVotes: totalVotes,
+  recordedInvalidVotes: 24,
+  registeredVoters: 3200,
+  approvedStationVoteTotalsByName: {
+    "School of Arts and Sciences": 410,
+    "School of Information, Technology & Communications": 380,
+    "Faculty of Law": 290,
+    "School of Business & Public Administration": 340,
+    "School of Education": 220,
+  },
+};
