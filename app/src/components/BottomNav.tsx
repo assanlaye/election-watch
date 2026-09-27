@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BarChart3, Building2, Home, Users } from "lucide-react-native";
+import { BarChart3, Flag, Home, Users } from "lucide-react-native";
 import { type Href, usePathname, useRouter, useSegments } from "expo-router";
 import Animated, {
   Easing,
@@ -21,7 +21,10 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
-import { BrandColors } from "@/constants/themeColors";
+
+const BAR_BG = "#162B5A";
+const ACTIVE_FG = "#162B5A";
+const INACTIVE_FG = "#FFFFFF";
 
 const tabs = [
   {
@@ -29,28 +32,32 @@ const tabs = [
     name: "home",
     label: "Home",
     icon: Home,
-    activeWidth: 96,
+    iconSize: 22,
+    activeWidth: 118,
   },
   {
     href: "/candidates" as const,
     name: "candidates",
     label: "People",
     icon: Users,
-    activeWidth: 108,
+    iconSize: 22,
+    activeWidth: 118,
   },
   {
     href: "/results" as const,
     name: "results",
     label: "Results",
     icon: BarChart3,
-    activeWidth: 110,
+    iconSize: 22,
+    activeWidth: 120,
   },
   {
     href: "/parties" as const,
     name: "parties",
     label: "Parties",
-    icon: Building2,
-    activeWidth: 108,
+    icon: Flag,
+    iconSize: 22,
+    activeWidth: 118,
   },
 ] as const;
 
@@ -133,11 +140,13 @@ function NavTab({
         <Animated.View
           style={[styles.pill, active && styles.pillActive, pillStyle]}
         >
-          <Icon
-            size={20}
-            color={active ? BrandColors.electionNavy : "#FFFFFF"}
-            strokeWidth={active ? 2.4 : 2}
-          />
+          <View style={styles.iconWrap}>
+            <Icon
+              size={tab.iconSize}
+              color={active ? ACTIVE_FG : INACTIVE_FG}
+              strokeWidth={active ? 2.4 : 2}
+            />
+          </View>
           {active ? (
             <Animated.View
               entering={FadeIn.duration(180)}
@@ -231,7 +240,7 @@ const styles = StyleSheet.create({
     height: FLOATING_NAV_BAR_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: BrandColors.electionNavy,
+    backgroundColor: BAR_BG,
     borderRadius: FLOATING_NAV_BAR_HEIGHT / 2,
     padding: BAR_INSET,
   },
@@ -273,12 +282,20 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     width: "100%",
   },
+  iconWrap: {
+    width: 22,
+    height: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
   labelWrap: {
     justifyContent: "center",
+    flexShrink: 1,
   },
   activeLabel: {
     fontFamily: "PlusJakartaSans_700Bold",
     fontSize: 13,
-    color: BrandColors.electionNavy,
+    color: ACTIVE_FG,
   },
 });

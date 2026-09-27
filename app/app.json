@@ -11,6 +11,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.electionwatch.app",
       "adaptiveIcon": {
         "backgroundColor": "#162B5A",
         "foregroundImage": "./assets/images/logo.png"

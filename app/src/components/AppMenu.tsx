@@ -5,15 +5,14 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Switch,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HelpCircle, Info, Menu as MenuIcon } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
+import { IosToggle } from "@/components/IosToggle";
 import { images } from "@/constants/images";
-import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useThemeStore } from "@/store/themeStore";
 
@@ -134,16 +133,11 @@ export function AppMenu() {
                     >
                       {isDark ? "Dark Mode" : "Light Mode"}
                     </AppText>
-                    <Switch
+                    <IosToggle
                       value={isDark}
                       onValueChange={(value) =>
                         void setMode(value ? "dark" : "light")
                       }
-                      trackColor={{
-                        false: colors.muted,
-                        true: BrandColors.electionNavy,
-                      }}
-                      thumbColor="#ffffff"
                     />
                   </View>
                 </View>

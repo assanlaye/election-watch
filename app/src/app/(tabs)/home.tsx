@@ -259,7 +259,7 @@ export default function HomeScreen() {
     height: 3,
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
-    backgroundColor: BrandColors.info,
+    backgroundColor: BrandColors.electionNavy,
   });
 
   return (
@@ -408,12 +408,12 @@ export default function HomeScreen() {
                     className="text-xs"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: BrandColors.info,
+                      color: BrandColors.electionNavy,
                     }}
                   >
                     View all
                   </AppText>
-                  <ChevronRight size={14} color={BrandColors.info} />
+                  <ChevronRight size={14} color={BrandColors.electionNavy} />
                 </Pressable>
               </View>
               <View style={{ gap: 10 }}>
