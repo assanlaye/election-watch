@@ -108,7 +108,7 @@ export default function PartiesScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
         <View className="px-4 pt-6">
           <AppText
-            className="text-lg tracking-tight"
+            className="text-2xl tracking-tight"
             style={{
               fontFamily: "PlusJakartaSans_700Bold",
               color: colors.foreground,
@@ -118,20 +118,20 @@ export default function PartiesScreen() {
           </AppText>
 
           <View
-            className="mt-4 rounded-xl border px-3 py-2"
+            className="mt-4 rounded-xl border px-3.5 py-2.5"
             style={{
               backgroundColor: colors.card,
               borderColor: colors.border,
             }}
           >
-            <View className="flex-row items-center gap-2">
-              <Search size={16} color={colors.mutedForeground} />
+            <View className="flex-row items-center gap-2.5">
+              <Search size={18} color={colors.mutedForeground} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search political parties"
                 placeholderTextColor={colors.mutedForeground}
-                className="h-9 flex-1 text-sm"
+                className="h-10 flex-1 text-base"
                 style={{
                   color: colors.foreground,
                   fontFamily: "PlusJakartaSans_400Regular",
@@ -141,7 +141,7 @@ export default function PartiesScreen() {
           </View>
 
           <AppText
-            className="mt-4 text-sm"
+            className="mt-4 text-base"
             style={{
               fontFamily: "PlusJakartaSans_600SemiBold",
               color: colors.foreground,
@@ -150,18 +150,20 @@ export default function PartiesScreen() {
             {summaryText}
           </AppText>
 
-          <View className="mt-4" style={{ gap: 24 }}>
+          <View className="mt-5" style={{ gap: 28 }}>
             {rows.map((row, rowIndex) => (
               <View key={rowIndex} className="flex-row" style={{ gap: 16 }}>
                 {row.map((party) => (
                   <Pressable
                     key={party.id}
-                    className="items-center gap-2"
+                    className="items-center gap-2.5"
                     style={{ flex: 1 }}
                   >
                     <View
-                      className="h-20 w-20 overflow-hidden rounded-full border"
+                      className="overflow-hidden rounded-full border"
                       style={{
+                        width: 88,
+                        height: 88,
                         borderColor: colors.border,
                         backgroundColor: colors.card,
                       }}
@@ -181,7 +183,7 @@ export default function PartiesScreen() {
                           }}
                         >
                           <AppText
-                            className="px-2 text-center text-[10px]"
+                            className="px-2 text-center text-xs"
                             style={{
                               fontFamily: "PlusJakartaSans_700Bold",
                               color: party.placeholderBg
@@ -195,7 +197,7 @@ export default function PartiesScreen() {
                       )}
                     </View>
                     <AppText
-                      className="text-center text-xs leading-none"
+                      className="text-center text-sm leading-tight"
                       style={{
                         fontFamily: "PlusJakartaSans_600SemiBold",
                         color: colors.foreground,
@@ -216,14 +218,14 @@ export default function PartiesScreen() {
 
           {filteredParties.length === 0 ? (
             <View
-              className="mt-8 rounded-xl border px-4 py-3"
+              className="mt-8 rounded-xl border px-4 py-3.5"
               style={{
                 backgroundColor: colors.card,
                 borderColor: colors.border,
               }}
             >
               <AppText
-                className="text-sm"
+                className="text-base"
                 style={{ color: colors.mutedForeground }}
               >
                 No political parties match your search.

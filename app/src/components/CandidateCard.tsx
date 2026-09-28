@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 
 import { AppText } from "@/components/AppText";
 import { getFacultyAcronym } from "@/constants/faculties";
+import { resolveCandidatePhoto } from "@/constants/images";
 import type { Candidate } from "@/data/types";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
@@ -27,7 +28,7 @@ function CandidateCardComponent({
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-start gap-3 rounded-xl border p-4"
+      className="flex-row items-center gap-3.5 rounded-xl border p-4"
       style={{
         backgroundColor: colors.card,
         borderColor: colors.border,
@@ -35,17 +36,17 @@ function CandidateCardComponent({
     >
       <Pressable onPress={onPhotoPress}>
         <Image
-          source={{ uri: candidate.photo }}
-          style={{ width: 56, height: 56, borderRadius: 12 }}
+          source={resolveCandidatePhoto(candidate.photo)}
+          style={{ width: 78, height: 92, borderRadius: 14 }}
           contentFit="cover"
         />
       </Pressable>
       <View className="min-w-0 flex-1">
         <View className="flex-row items-start justify-between gap-2">
-          <View className="min-w-0 flex-1">
+          <View className="min-w-0 flex-1" style={{ gap: 2 }}>
             <AppText
               numberOfLines={1}
-              className="text-sm"
+              className="text-base"
               style={{
                 fontFamily: "PlusJakartaSans_700Bold",
                 color: colors.foreground,
@@ -54,7 +55,7 @@ function CandidateCardComponent({
               {candidate.name}
             </AppText>
             <AppText
-              className="mt-0.5 text-xs"
+              className="text-sm"
               style={{
                 fontFamily: "PlusJakartaSans_600SemiBold",
                 color: colors.foreground,
@@ -64,7 +65,7 @@ function CandidateCardComponent({
             </AppText>
           </View>
           <AppText
-            className="shrink-0 text-xs"
+            className="shrink-0 text-sm"
             style={{
               fontFamily: "PlusJakartaSans_600SemiBold",
               color: colors.mutedForeground,
@@ -73,13 +74,13 @@ function CandidateCardComponent({
             {candidate.year}
           </AppText>
         </View>
-        <View className="mt-3 flex-row items-center gap-2">
+        <View className="mt-3.5 flex-row items-center gap-2">
           <View
-            className="rounded-sm px-3 py-1"
+            className="rounded-sm px-3.5 py-1.5"
             style={{ backgroundColor: badgeColor }}
           >
             <AppText
-              className="text-[11px] leading-none"
+              className="text-xs leading-none"
               style={{
                 fontFamily: "PlusJakartaSans_700Bold",
                 color: "#ffffff",
@@ -89,11 +90,11 @@ function CandidateCardComponent({
             </AppText>
           </View>
           <View
-            className="rounded-sm border px-3 py-1"
+            className="rounded-sm border px-3.5 py-1.5"
             style={{ borderColor: badgeColor }}
           >
             <AppText
-              className="text-[11px] leading-none"
+              className="text-xs leading-none"
               style={{
                 fontFamily: "PlusJakartaSans_600SemiBold",
                 color: badgeColor,

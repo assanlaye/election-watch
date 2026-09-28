@@ -92,9 +92,9 @@ export default function ResultsScreen() {
         <PageHeader title="Live Results" />
 
         <View className="gap-5 px-4 py-4">
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: 10 }}>
             <SelectField
-              compact
+              large
               value={selectedPosition}
               onChange={setSelectedPosition}
               options={[
@@ -106,7 +106,7 @@ export default function ResultsScreen() {
               ]}
             />
             <SelectField
-              compact
+              large
               value={selectedStation}
               onChange={setSelectedStation}
               options={pollingStationOptions}
@@ -133,14 +133,14 @@ export default function ResultsScreen() {
             return (
               <View
                 key={position}
-                className="rounded-md border p-3"
+                className="rounded-xl border p-4"
                 style={{
                   backgroundColor: colors.card,
                   borderColor: colors.border,
                 }}
               >
                 <AppText
-                  className="mb-2 text-sm"
+                  className="mb-3 text-lg"
                   style={{
                     fontFamily: "PlusJakartaSans_700Bold",
                     color: colors.foreground,
@@ -148,7 +148,7 @@ export default function ResultsScreen() {
                 >
                   {position}
                 </AppText>
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: 10 }}>
                   {positionCandidates.map((candidate) => {
                     const finalFillWidth =
                       maxVotes > 0 ? (candidate.votes / maxVotes) * 100 : 0;
@@ -166,32 +166,30 @@ export default function ResultsScreen() {
                       candidate,
                       positionCandidates,
                     );
-                    const showValueInside = finalFillWidth >= 18;
-                    const useDarkTextOnBar =
-                      barColor === "#facc15" || barColor === "#9ca3af";
                     const width = (
                       barsReady ? `${finalFillWidth}%` : "0%"
                     ) as DimensionValue;
+                    const useDarkTextOnBar =
+                      barColor === "#facc15" || barColor === "#9ca3af";
 
                     return (
-                      <View
-                        key={candidate.id}
-                        className="flex-row items-center gap-2"
-                      >
+                      <View key={candidate.id} style={{ gap: 6 }}>
                         <AppText
                           numberOfLines={1}
-                          className="text-[11px]"
+                          className="text-base"
                           style={{
-                            width: 92,
                             fontFamily: "PlusJakartaSans_700Bold",
                             color: colors.foreground,
                           }}
                         >
                           {candidate.name}
                         </AppText>
-                        <View className="min-w-0 flex-1 flex-row items-center gap-1">
+                        <View
+                          className="h-8 w-full"
+                          style={{ backgroundColor: `${colors.muted}66` }}
+                        >
                           <View
-                            className="h-7 shrink-0 items-end justify-center px-2"
+                            className="h-full items-end justify-center px-2.5"
                             style={{
                               width,
                               minWidth:
@@ -199,31 +197,18 @@ export default function ResultsScreen() {
                               backgroundColor: barColor,
                             }}
                           >
-                            {showValueInside ? (
-                              <AppText
-                                className="text-xs leading-none"
-                                style={{
-                                  fontFamily: "PlusJakartaSans_700Bold",
-                                  color: useDarkTextOnBar
-                                    ? "#111111"
-                                    : "#ffffff",
-                                }}
-                              >
-                                {animatedVotes.toLocaleString()}({pct}%)
-                              </AppText>
-                            ) : null}
-                          </View>
-                          {!showValueInside ? (
                             <AppText
-                              className="shrink-0 text-xs"
+                              className="text-sm leading-none"
                               style={{
                                 fontFamily: "PlusJakartaSans_700Bold",
-                                color: colors.foreground,
+                                color: useDarkTextOnBar
+                                  ? "#111111"
+                                  : "#ffffff",
                               }}
                             >
                               {animatedVotes.toLocaleString()}({pct}%)
                             </AppText>
-                          ) : null}
+                          </View>
                         </View>
                       </View>
                     );
@@ -231,8 +216,11 @@ export default function ResultsScreen() {
                 </View>
                 {selectedStationConfig.value === "all" ? (
                   <AppText
-                    className="mt-2 text-xs"
-                    style={{ color: colors.mutedForeground }}
+                    className="mt-3 text-base"
+                    style={{
+                      fontFamily: "PlusJakartaSans_500Medium",
+                      color: colors.mutedForeground,
+                    }}
                   >
                     Recorded total {recordedTotalVotes.toLocaleString()} ·
                     Invalid {recordedInvalidVotes.toLocaleString()}

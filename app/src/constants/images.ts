@@ -3,4 +3,71 @@ export const images = {
   allianceLogo: require("../../assets/images/alliance-logo.jpeg"),
   teamSalvationLogo: require("../../assets/images/team_salvation_logo.png"),
   solutionistLogo: require("../../assets/images/the_solutionist_logo.png"),
+  voterIcon: require("../../assets/icons/voter-729479.png"),
+  invalidVotesIcon: require("../../assets/icons/invalid-votes.png"),
 };
+
+/**
+ * Local candidate portraits — keyed by normalized name.
+ * Includes Alliance + Coalition files under assets/candidates_profiles/.
+ */
+export const candidateProfiles: Record<string, number> = {
+  "adama ndow": require("../../assets/candidates_profiles/alliance/profile_adama_ndow_alliance.jpeg"),
+  "baboucarr mbye": require("../../assets/candidates_profiles/alliance/profile_baboucarr_mbye_alliance.jpeg"),
+  "baboucarr mbaye": require("../../assets/candidates_profiles/alliance/profile_baboucarr_mbye_alliance.jpeg"),
+  "ebrima dem ndow": require("../../assets/candidates_profiles/alliance/profile_ebrima_dem_ndow_alliance.jpeg"),
+  "ebrima mbye": require("../../assets/candidates_profiles/alliance/profile_ebrima_mbye_alliance.jpeg"),
+  "ebrima mbaye": require("../../assets/candidates_profiles/alliance/profile_ebrima_mbye_alliance.jpeg"),
+  "fatou darboe": require("../../assets/candidates_profiles/alliance/profile_fatou_darboe_alliance.jpeg"),
+  "fatou k. sanyang": require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
+  "fatou k sanyang": require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
+  "fatou kinneh sanyang": require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
+  "isatou bah": require("../../assets/candidates_profiles/alliance/profile_isatou_bah_alliance.jpeg"),
+  "ismaila fadera": require("../../assets/candidates_profiles/alliance/profile_ismaila_fadera_alliance.jpeg"),
+  "muhammed bah": require("../../assets/candidates_profiles/alliance/profile_muhammmed_bah_alliance.jpeg"),
+  "muhammmed bah": require("../../assets/candidates_profiles/alliance/profile_muhammmed_bah_alliance.jpeg"),
+  "nyima sanyang": require("../../assets/candidates_profiles/alliance/profile_nyima_sanyang_alliance.jpeg"),
+  "paul m. sanneh": require("../../assets/candidates_profiles/alliance/profile_paul_m_sanneh_alliance.jpeg"),
+  "paul m sanneh": require("../../assets/candidates_profiles/alliance/profile_paul_m_sanneh_alliance.jpeg"),
+  vivian: require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
+  "ousman a. baldeh": require("../../assets/candidates_profiles/coalition/ousman_A_baldeh_coalition.jpg"),
+  "omar m. bah": require("../../assets/candidates_profiles/coalition/profiel_omar_m_bah_coalition.jpg"),
+  "omar m bah": require("../../assets/candidates_profiles/coalition/profiel_omar_m_bah_coalition.jpg"),
+  "assiatou jallow": require("../../assets/candidates_profiles/coalition/profile_assiatou_jallow_coalition.jpg"),
+  "kolawole sheye victor": require("../../assets/candidates_profiles/coalition/profile_kolawole_sheye_victor_coalition.jpg"),
+  "momodou l. keita": require("../../assets/candidates_profiles/coalition/profile_momodou_l_keita_coalition.jpg"),
+  "momodou l keita": require("../../assets/candidates_profiles/coalition/profile_momodou_l_keita_coalition.jpg"),
+  "seray sidibeh": require("../../assets/candidates_profiles/coalition/profile_seray_sidibeh_coalition.jpg"),
+  "ebrima susso": require("../../assets/candidates_profiles/coalition/profile_ebrima_susso_coalition.jpg"),
+  "bakary mbaye": require("../../assets/candidates_profiles/coalition/profile_backary_mbye_coaltion.jpg"),
+  "bakary mbye": require("../../assets/candidates_profiles/coalition/profile_backary_mbye_coaltion.jpg"),
+  "backary mbye": require("../../assets/candidates_profiles/coalition/profile_backary_mbye_coaltion.jpg"),
+  "alieu jallow": require("../../assets/candidates_profiles/coalition/profile_alieu_jallow_coalition.jpeg"),
+  "cherno m.b. jallow": require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
+  "cherno m. b. jallow": require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
+  "cherno a. b. jallow": require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
+  "cherno a.b. jallow": require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
+  "musa badjie": require("../../assets/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg"),
+};
+
+/** @deprecated Prefer candidatePhotoFor — kept for existing imports. */
+export const allianceProfiles = candidateProfiles;
+
+export type CandidatePhotoSource = number | { uri: string };
+
+export function resolveCandidatePhoto(
+  photo: string | number,
+): CandidatePhotoSource {
+  if (typeof photo === "number") return photo;
+  return { uri: photo };
+}
+
+export function candidatePhotoFor(name: string): number | undefined {
+  const key = name.trim().toLowerCase().replace(/\s+/g, " ");
+  return candidateProfiles[key];
+}
+
+/** @deprecated Prefer candidatePhotoFor */
+export function alliancePhotoFor(name: string): number | undefined {
+  return candidatePhotoFor(name);
+}

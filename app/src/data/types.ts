@@ -13,7 +13,7 @@ export interface Candidate {
   faculty: string;
   party: string;
   independentColor?: string;
-  photo: string;
+  photo: string | number;
   bannerImage?: string;
   manifesto: string;
   manifestoPdfDataUrl?: string;

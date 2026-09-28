@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { ChevronDown } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
+import { resolveCandidatePhoto } from "@/constants/images";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 export type SelectOption = {
@@ -17,6 +18,7 @@ type Props = {
   options: SelectOption[];
   onChange: (value: string) => void;
   compact?: boolean;
+  large?: boolean;
 };
 
 export function SelectField({
@@ -24,6 +26,7 @@ export function SelectField({
   options,
   onChange,
   compact = false,
+  large = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const { colors } = useThemeColors();
@@ -36,18 +39,18 @@ export function SelectField({
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        className={`flex-row items-center justify-between rounded-lg px-3 ${
-          compact ? "h-10" : "h-11"
-        }`}
+        className="flex-row items-center justify-between rounded-lg px-3"
         style={{
           backgroundColor: colors.muted,
-          flex: compact ? undefined : 1,
-          width: compact ? "100%" : undefined,
+          flex: compact || large ? undefined : 1,
+          width: compact || large ? "100%" : undefined,
+          height: large ? 46 : compact ? 40 : 48,
+          paddingHorizontal: large ? 14 : 12,
         }}
       >
         <AppText
           numberOfLines={1}
-          className="mr-2 flex-1 text-base"
+          className={`mr-2 flex-1 ${compact || large ? "text-base" : "text-lg"}`}
           style={{
             fontFamily: "PlusJakartaSans_700Bold",
             color: colors.foreground,
@@ -55,7 +58,10 @@ export function SelectField({
         >
           {selected?.label ?? value}
         </AppText>
-        <ChevronDown size={16} color={colors.mutedForeground} />
+        <ChevronDown
+          size={compact ? 16 : large ? 18 : 20}
+          color={colors.mutedForeground}
+        />
       </Pressable>
 
       <Modal
@@ -126,13 +132,13 @@ export function PhotoPreviewModal({
   alt,
   onClose,
 }: {
-  uri: string | null;
+  uri: string | number | null;
   alt?: string;
   onClose: () => void;
 }) {
   return (
     <Modal
-      visible={Boolean(uri)}
+      visible={uri !== null && uri !== undefined}
       transparent
       animationType="fade"
       onRequestClose={onClose}
@@ -141,9 +147,9 @@ export function PhotoPreviewModal({
         className="flex-1 items-center justify-center bg-black/85 px-4"
         onPress={onClose}
       >
-        {uri ? (
+        {uri !== null && uri !== undefined ? (
           <Image
-            source={{ uri }}
+            source={resolveCandidatePhoto(uri)}
             style={{ width: "100%", height: "70%", borderRadius: 12 }}
             contentFit="contain"
             accessibilityLabel={alt}

@@ -24,11 +24,11 @@ export function PageHeader({ title, showBack = false }: Props) {
             className="rounded-full p-1"
             style={{ marginLeft: -4 }}
           >
-            <ArrowLeft size={20} color={colors.foreground} />
+            <ArrowLeft size={22} color={colors.foreground} />
           </Pressable>
         ) : null}
         <AppText
-          className="text-lg tracking-tight"
+          className="text-2xl tracking-tight"
           style={{
             fontFamily: "PlusJakartaSans_700Bold",
             color: colors.foreground,

@@ -66,7 +66,7 @@ export function AppMenu() {
               <View className="flex-row items-center gap-3">
                 <Image
                   source={images.logo}
-                  style={{ width: 44, height: 44, borderRadius: 12 }}
+                  style={{ width: 48, height: 48, borderRadius: 12 }}
                   resizeMode="cover"
                 />
                 <AppText
@@ -80,9 +80,9 @@ export function AppMenu() {
                 </AppText>
               </View>
 
-              <View className="mt-3">
+              <View className="mt-4">
                 <AppText
-                  className="mb-1 text-[11px] uppercase"
+                  className="mb-1.5 text-xs uppercase"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     letterSpacing: 2.2,
@@ -92,12 +92,12 @@ export function AppMenu() {
                   Help Center
                 </AppText>
                 <Pressable
-                  className="flex-row items-center gap-3 rounded-xl px-2 py-2.5"
+                  className="flex-row items-center gap-3 rounded-xl px-2 py-3"
                   onPress={() => setOpen(false)}
                 >
-                  <HelpCircle size={16} color={colors.mutedForeground} />
+                  <HelpCircle size={18} color={colors.mutedForeground} />
                   <AppText
-                    className="text-sm"
+                    className="text-base"
                     style={{ color: colors.foreground }}
                   >
                     FAQ | Ask a question
@@ -108,7 +108,7 @@ export function AppMenu() {
               <View className="mt-10 gap-8">
                 <View>
                   <AppText
-                    className="mb-3 text-[11px] uppercase"
+                    className="mb-3 text-xs uppercase"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
                       letterSpacing: 2.2,
@@ -118,14 +118,14 @@ export function AppMenu() {
                     APP PREFERENCES
                   </AppText>
                   <View
-                    className="flex-row items-center justify-between rounded-xl border px-3 py-3"
+                    className="flex-row items-center justify-between rounded-xl border px-3.5 py-3.5"
                     style={{
                       borderColor: colors.border,
                       backgroundColor: colors.card,
                     }}
                   >
                     <AppText
-                      className="text-sm"
+                      className="text-base"
                       style={{
                         fontFamily: "PlusJakartaSans_500Medium",
                         color: colors.foreground,
@@ -144,7 +144,7 @@ export function AppMenu() {
 
                 <View>
                   <AppText
-                    className="mb-3 text-[11px] uppercase"
+                    className="mb-3 text-xs uppercase"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
                       letterSpacing: 2.2,
@@ -154,12 +154,12 @@ export function AppMenu() {
                     App Info
                   </AppText>
                   <Pressable
-                    className="flex-row items-center gap-3 rounded-xl px-2 py-2.5"
+                    className="flex-row items-center gap-3 rounded-xl px-2 py-3"
                     onPress={() => setOpen(false)}
                   >
-                    <Info size={16} color={colors.mutedForeground} />
+                    <Info size={18} color={colors.mutedForeground} />
                     <AppText
-                      className="text-sm"
+                      className="text-base"
                       style={{ color: colors.foreground }}
                     >
                       About
@@ -173,7 +173,7 @@ export function AppMenu() {
                 style={{ borderTopColor: colors.border }}
               >
                 <AppText
-                  className="text-xs uppercase"
+                  className="text-sm uppercase"
                   style={{
                     fontFamily: "PlusJakartaSans_700Bold",
                     letterSpacing: 1.4,
@@ -183,7 +183,7 @@ export function AppMenu() {
                   BROUGHT TO YOU BY ASSANLAYE
                 </AppText>
                 <AppText
-                  className="mt-1 text-xs"
+                  className="mt-1.5 text-sm"
                   style={{ color: colors.mutedForeground }}
                 >
                   Crafted with ❤️ by Alassan Saine
