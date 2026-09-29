@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Search } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
@@ -54,6 +55,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function PartiesScreen() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const { colors } = useThemeColors();
   const navClearance = useFloatingNavClearance();
@@ -156,6 +158,7 @@ export default function PartiesScreen() {
                 {row.map((party) => (
                   <Pressable
                     key={party.id}
+                    onPress={() => router.push(`/parties/${party.id}`)}
                     className="items-center gap-2.5"
                     style={{ flex: 1 }}
                   >
