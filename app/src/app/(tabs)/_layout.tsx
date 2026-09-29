@@ -26,6 +26,10 @@ export default function TabsLayout() {
           <Tabs.Screen name="candidates" />
           <Tabs.Screen name="results" />
           <Tabs.Screen name="parties" />
+          <Tabs.Screen
+            name="announcements"
+            options={{ href: null }}
+          />
         </Tabs>
 
         <BottomNav />

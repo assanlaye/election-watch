@@ -132,7 +132,7 @@ export function PhotoPreviewModal({
   alt,
   onClose,
 }: {
-  uri: string | number | null;
+  uri: string | number | { uri?: string } | null;
   alt?: string;
   onClose: () => void;
 }) {

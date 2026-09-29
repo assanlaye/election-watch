@@ -13,7 +13,8 @@ export interface Candidate {
   faculty: string;
   party: string;
   independentColor?: string;
-  photo: string | number;
+  /** Local require id/object (native/web) or remote URL string. */
+  photo: string | number | { uri?: string };
   bannerImage?: string;
   manifesto: string;
   manifestoPdfDataUrl?: string;

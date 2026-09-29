@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { useRouter } from "expo-router";
 
 import { CandidateCard } from "@/components/CandidateCard";
 import { useFloatingNavClearance } from "@/components/BottomNav";
@@ -12,6 +13,7 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { getPositionRank } from "@/lib/positions";
 
 export default function CandidatesScreen() {
+  const router = useRouter();
   const {
     data: { candidates, positions },
   } = usePublicAppData();
@@ -19,7 +21,7 @@ export default function CandidatesScreen() {
   const navClearance = useFloatingNavClearance();
   const [activePosition, setActivePosition] = useState("All");
   const [preview, setPreview] = useState<{
-    src: string | number;
+    src: string | number | { uri?: string };
     alt: string;
   } | null>(null);
 
@@ -101,6 +103,7 @@ export default function CandidatesScreen() {
                 key={candidate.id}
                 candidate={candidate}
                 positionCandidates={positionCandidates}
+                onPress={() => router.push(`/candidates/${candidate.id}`)}
                 onPhotoPress={() =>
                   setPreview({ src: candidate.photo, alt: candidate.name })
                 }

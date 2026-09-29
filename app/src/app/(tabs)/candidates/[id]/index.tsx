@@ -1,0 +1,486 @@
+import { useMemo, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { Image } from "expo-image";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { ArrowLeft } from "lucide-react-native";
+
+import { AppText } from "@/components/AppText";
+import { useFloatingNavClearance } from "@/components/BottomNav";
+import { PageHeader } from "@/components/PageHeader";
+import { PhotoPreviewModal } from "@/components/SelectField";
+import { getFacultyDisplayName } from "@/constants/faculties";
+import { resolveCandidatePhoto } from "@/constants/images";
+import { BrandColors } from "@/constants/themeColors";
+import { ELECTION_YEAR } from "@/data/types";
+import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { useThemeColors } from "@/hooks/useThemeColors";
+
+const DEFAULT_CANDIDATE_BANNER =
+  "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1400&q=80";
+
+type DetailTab = "profile" | "manifesto" | "achievements";
+
+const TABS: { key: DetailTab; label: string }[] = [
+  { key: "profile", label: "Profile" },
+  { key: "manifesto", label: "Manifesto" },
+  { key: "achievements", label: "Track Record" },
+];
+
+export default function CandidateDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const { colors, isDark } = useThemeColors();
+  const navClearance = useFloatingNavClearance();
+  const {
+    data: { candidates },
+  } = usePublicAppData();
+
+  const [activeTab, setActiveTab] = useState<DetailTab>("profile");
+  const [showPreview, setShowPreview] = useState(false);
+
+  const candidate = useMemo(
+    () => candidates.find((c) => c.id === id),
+    [candidates, id],
+  );
+
+  const firstName = candidate?.name.split(" ")[0] ?? "Candidate";
+  const fallbackTimeline = useMemo(
+    () => [
+      {
+        year: "2021",
+        title: "Began Student Leadership Journey",
+        tag: "FIRST MANDATE",
+        description: `${firstName} started representing peers in faculty-level committees and built a reputation for practical problem solving.`,
+      },
+      {
+        year: "2022",
+        title: "Launched Academic Support Drive",
+        tag: "CAMPUS IMPACT",
+        description:
+          "Organized peer-led revision clinics and departmental support sessions that improved student participation ahead of semester exams.",
+      },
+      {
+        year: "2024",
+        title: "Expanded Welfare & Inclusion Projects",
+        tag: "COMMUNITY FIRST",
+        description:
+          "Coordinated student welfare outreach and inclusive engagement programs across faculties to improve access and representation.",
+      },
+      {
+        year: "2025",
+        title: "Built Cross-Faculty Coalition",
+        tag: "NATIONWIDE NETWORK",
+        description:
+          "Formed partnerships across student bodies to push policy ideas focused on transparency, safety, and better campus services.",
+      },
+    ],
+    [firstName],
+  );
+
+  const achievementTimeline =
+    candidate?.achievements && candidate.achievements.length > 0
+      ? candidate.achievements
+      : fallbackTimeline;
+
+  if (!candidate) {
+    return (
+      <View className="flex-1" style={{ backgroundColor: colors.background }}>
+        <PageHeader title="Not Found" showBack />
+        <View className="px-4 py-12">
+          <AppText
+            className="text-center text-base"
+            style={{ color: colors.mutedForeground }}
+          >
+            Candidate not found.
+          </AppText>
+        </View>
+      </View>
+    );
+  }
+
+  const bannerUri = candidate.bannerImage || DEFAULT_CANDIDATE_BANNER;
+  const photoSource = resolveCandidatePhoto(candidate.photo);
+
+  return (
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: navClearance }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ position: "relative" }}>
+          <Image
+            source={{ uri: bannerUri }}
+            style={{ width, height: 176 }}
+            contentFit="cover"
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              backgroundColor: "rgba(15, 23, 42, 0.35)",
+            }}
+          />
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            hitSlop={8}
+            style={{
+              position: "absolute",
+              left: 16,
+              top: 16,
+              zIndex: 10,
+              borderRadius: 999,
+              backgroundColor: "rgba(0,0,0,0.35)",
+              padding: 8,
+            }}
+          >
+            <ArrowLeft size={20} color="#ffffff" />
+          </Pressable>
+
+          <Pressable
+            onPress={() => setShowPreview(true)}
+            style={{
+              position: "absolute",
+              left: width / 2 - 64,
+              bottom: -64,
+              height: 128,
+              width: 128,
+              borderRadius: 64,
+              overflow: "hidden",
+              borderWidth: 4,
+              borderColor: "#ffffff",
+              backgroundColor: colors.muted,
+              elevation: 4,
+              shadowColor: "#000",
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 4 },
+            }}
+          >
+            <Image
+              source={photoSource}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+            />
+          </Pressable>
+        </View>
+
+        <View className="items-center px-4" style={{ paddingTop: 80 }}>
+          <AppText
+            className="text-center text-xl"
+            style={{
+              fontFamily: "PlusJakartaSans_800ExtraBold",
+              color: colors.foreground,
+            }}
+          >
+            {candidate.name}
+          </AppText>
+          <View
+            className="mt-2 rounded-full px-3 py-1"
+            style={{ backgroundColor: BrandColors.electionNavy }}
+          >
+            <AppText
+              className="text-xs"
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                color: "#ffffff",
+              }}
+            >
+              For {candidate.position}
+            </AppText>
+          </View>
+        </View>
+
+        <View
+          className="mt-6 border-b"
+          style={{
+            backgroundColor: colors.card,
+            borderBottomColor: colors.border,
+          }}
+        >
+          <View className="flex-row">
+            {TABS.map((tab) => {
+              const active = activeTab === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setActiveTab(tab.key)}
+                  className="flex-1 items-center py-3"
+                >
+                  <AppText
+                    className="text-sm"
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      color: active
+                        ? isDark
+                          ? colors.mutedForeground
+                          : BrandColors.electionNavy
+                        : colors.mutedForeground,
+                    }}
+                  >
+                    {tab.label}
+                  </AppText>
+                  {active ? (
+                    <View
+                      style={{
+                        position: "absolute",
+                        bottom: 0,
+                        width: 64,
+                        height: 3.5,
+                        borderTopLeftRadius: 999,
+                        borderTopRightRadius: 999,
+                        backgroundColor: BrandColors.electionNavy,
+                      }}
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View className="px-4 py-5">
+          {activeTab === "profile" ? (
+            <View
+              className="overflow-hidden rounded-xl border"
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              {(
+                [
+                  ["Fullname:", candidate.name],
+                  ["Major:", candidate.department],
+                  ["Year:", candidate.year],
+                  ["Faculty:", getFacultyDisplayName(candidate.faculty)],
+                ] as const
+              ).map(([label, value], index, arr) => (
+                <View
+                  key={label}
+                  className="px-4 py-4"
+                  style={{
+                    borderBottomWidth: index < arr.length - 1 ? 1 : 0,
+                    borderBottomColor: colors.border,
+                  }}
+                >
+                  <AppText
+                    className="text-sm"
+                    style={{ color: colors.mutedForeground }}
+                  >
+                    {label}
+                  </AppText>
+                  <AppText
+                    className="mt-1 text-base"
+                    style={{
+                      fontFamily:
+                        label === "Faculty:"
+                          ? "PlusJakartaSans_700Bold"
+                          : "PlusJakartaSans_600SemiBold",
+                      color: colors.foreground,
+                      lineHeight: label === "Faculty:" ? 22 : undefined,
+                    }}
+                  >
+                    {value}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {activeTab === "manifesto" ? (
+            <View
+              className="overflow-hidden rounded-xl border"
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              <View className="flex-row items-center justify-between gap-3 px-4 py-4">
+                <View className="min-w-0 flex-1">
+                  <AppText
+                    className="text-sm"
+                    style={{ color: colors.mutedForeground }}
+                  >
+                    Election
+                  </AppText>
+                  <AppText
+                    numberOfLines={1}
+                    className="mt-1 text-base"
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      color: colors.foreground,
+                    }}
+                  >
+                    {firstName} {ELECTION_YEAR}-manifesto
+                  </AppText>
+                </View>
+                <Pressable
+                  onPress={() =>
+                    router.push(
+                      `/candidates/${candidate.id}/manifesto/${ELECTION_YEAR}`,
+                    )
+                  }
+                  hitSlop={8}
+                >
+                  <AppText
+                    className="text-base"
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      color: isDark
+                        ? colors.foreground
+                        : BrandColors.electionNavy,
+                    }}
+                  >
+                    View
+                  </AppText>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          {activeTab === "achievements" ? (
+            <View
+              className="overflow-hidden rounded-2xl border"
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              <View
+                className="border-b px-5 py-4"
+                style={{ borderBottomColor: colors.border }}
+              >
+                <AppText
+                  className="text-[10px] uppercase"
+                  style={{
+                    letterSpacing: 2.5,
+                    color: colors.mutedForeground,
+                  }}
+                >
+                  Track Record Timeline
+                </AppText>
+                <AppText
+                  className="mt-1 text-base"
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    color: colors.foreground,
+                  }}
+                >
+                  Track Record of {candidate.name}
+                </AppText>
+              </View>
+
+              <View className="relative px-5 pb-5 pt-4">
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    left: 40,
+                    top: 16,
+                    bottom: 20,
+                    width: 1,
+                    backgroundColor: BrandColors.info,
+                    opacity: 0.45,
+                  }}
+                />
+
+                <View style={{ gap: 24 }}>
+                  {achievementTimeline.map((item, index) => {
+                    const isLast = index === achievementTimeline.length - 1;
+                    return (
+                      <View
+                        key={`${item.year}-${item.title}`}
+                        style={{ paddingLeft: 56, position: "relative" }}
+                      >
+                        <View
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            top: 6,
+                            height: 12,
+                            width: 12,
+                            borderRadius: 6,
+                            borderWidth: 1.5,
+                            borderColor: isLast
+                              ? BrandColors.info
+                              : "rgba(59, 143, 232, 0.6)",
+                            backgroundColor: isLast
+                              ? BrandColors.info
+                              : colors.background,
+                          }}
+                        />
+                        <AppText
+                          className="text-xs"
+                          style={{
+                            fontFamily: "PlusJakartaSans_500Medium",
+                            letterSpacing: 2,
+                            color: colors.mutedForeground,
+                          }}
+                        >
+                          {item.year}
+                        </AppText>
+                        <AppText
+                          className="mt-1 text-base"
+                          style={{
+                            fontFamily: "PlusJakartaSans_600SemiBold",
+                            color: colors.foreground,
+                          }}
+                        >
+                          {item.title}
+                        </AppText>
+                        {item.tag ? (
+                          <View
+                            className="mt-2 self-start rounded-md border px-2 py-1"
+                            style={{
+                              borderColor: colors.border,
+                              backgroundColor: colors.background,
+                            }}
+                          >
+                            <AppText
+                              className="text-[10px] uppercase"
+                              style={{
+                                fontFamily: "PlusJakartaSans_600SemiBold",
+                                letterSpacing: 2,
+                                color: colors.mutedForeground,
+                              }}
+                            >
+                              {item.tag}
+                            </AppText>
+                          </View>
+                        ) : null}
+                        <AppText
+                          className="mt-2 text-sm leading-5"
+                          style={{ color: colors.mutedForeground }}
+                        >
+                          {item.description}
+                        </AppText>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <PhotoPreviewModal
+        uri={showPreview ? candidate.photo : null}
+        alt={candidate.name}
+        onClose={() => setShowPreview(false)}
+      />
+    </View>
+  );
+}

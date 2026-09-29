@@ -540,8 +540,11 @@ export default function HomeScreen() {
               </View>
               <View style={{ gap: 12 }}>
                 {previewCandidates.map((candidate) => (
-                  <View
+                  <Pressable
                     key={candidate.id}
+                    onPress={() =>
+                      router.push(`/candidates/${candidate.id}`)
+                    }
                     className="flex-row items-center gap-4 rounded-xl border p-4"
                     style={{
                       backgroundColor: colors.card,
@@ -571,13 +574,14 @@ export default function HomeScreen() {
                         {candidate.party}
                       </AppText>
                     </View>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
             </View>
 
             <View className="mt-8 px-4">
               <Pressable
+                onPress={() => router.push("/announcements")}
                 className="flex-row items-center justify-between rounded-xl p-5"
                 style={{ backgroundColor: BrandColors.electionNavy }}
               >
@@ -681,7 +685,13 @@ export default function HomeScreen() {
                   ) as DimensionValue;
 
                   return (
-                    <View key={candidate.id} style={{ gap: 6 }}>
+                    <Pressable
+                      key={candidate.id}
+                      onPress={() =>
+                        router.push(`/candidates/${candidate.id}`)
+                      }
+                      style={{ gap: 6 }}
+                    >
                       <View className="min-w-0 flex-row items-center gap-2.5">
                         <Image
                           source={resolveCandidatePhoto(candidate.photo)}
@@ -728,7 +738,7 @@ export default function HomeScreen() {
                           </AppText>
                         </View>
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
                 <AppText

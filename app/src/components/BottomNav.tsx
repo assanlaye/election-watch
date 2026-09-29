@@ -178,11 +178,9 @@ export function BottomNav() {
     return false;
   };
 
-  const activeIndex = Math.max(
-    0,
-    tabs.findIndex((tab) => isActive(tab.name, tab.href)),
-  );
-  const activeTab = tabs[activeIndex] ?? tabs[0];
+  const matchedIndex = tabs.findIndex((tab) => isActive(tab.name, tab.href));
+  const activeIndex = matchedIndex >= 0 ? matchedIndex : -1;
+  const activeTab = activeIndex >= 0 ? tabs[activeIndex] : null;
 
   const onBarLayout = (event: LayoutChangeEvent) => {
     const next = event.nativeEvent.layout.width - BAR_INSET * 2;
@@ -191,10 +189,15 @@ export function BottomNav() {
     }
   };
 
-  const idleCount = tabs.length - 1;
+  const idleCount = activeTab ? tabs.length - 1 : tabs.length;
   const idleWidth =
     innerWidth > 0
-      ? Math.max(40, (innerWidth - activeTab.activeWidth) / idleCount)
+      ? Math.max(
+          40,
+          activeTab
+            ? (innerWidth - activeTab.activeWidth) / idleCount
+            : innerWidth / idleCount,
+        )
       : 48;
 
   const bottom = FLOATING_NAV_BOTTOM_GAP + Math.max(insets.bottom, 8);
@@ -218,7 +221,7 @@ export function BottomNav() {
               key={tab.href}
               tab={tab}
               active={active}
-              width={active ? activeTab.activeWidth : idleWidth}
+              width={active && activeTab ? activeTab.activeWidth : idleWidth}
               onPress={() => router.replace(tab.href as Href)}
             />
           );

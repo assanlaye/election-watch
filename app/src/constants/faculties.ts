@@ -65,3 +65,12 @@ export const getFacultyAcronym = (faculty: string): string => {
     .join("")
     .slice(0, 5);
 };
+
+/** Full faculty label with acronym, matching Marble UTG profile display. */
+export const getFacultyDisplayName = (faculty: string): string => {
+  const normalized = normalizeFacultyName(faculty);
+  const acronym = getFacultyAcronym(normalized);
+  if (!acronym) return normalized;
+  if (normalized.includes(`(${acronym})`)) return normalized;
+  return `${normalized} (${acronym})`;
+};

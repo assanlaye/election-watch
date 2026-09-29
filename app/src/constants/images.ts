@@ -11,7 +11,7 @@ export const images = {
  * Local candidate portraits — keyed by normalized name.
  * Includes Alliance + Coalition files under assets/candidates_profiles/.
  */
-export const candidateProfiles: Record<string, number> = {
+export const candidateProfiles: Record<string, number | string | { uri: string }> = {
   "adama ndow": require("../../assets/candidates_profiles/alliance/profile_adama_ndow_alliance.jpeg"),
   "baboucarr mbye": require("../../assets/candidates_profiles/alliance/profile_baboucarr_mbye_alliance.jpeg"),
   "baboucarr mbaye": require("../../assets/candidates_profiles/alliance/profile_baboucarr_mbye_alliance.jpeg"),
@@ -53,21 +53,52 @@ export const candidateProfiles: Record<string, number> = {
 /** @deprecated Prefer candidatePhotoFor — kept for existing imports. */
 export const allianceProfiles = candidateProfiles;
 
-export type CandidatePhotoSource = number | { uri: string };
+export type CandidatePhotoSource = number | string | { uri: string };
 
+/**
+ * Normalize local (`require`) and remote photo values for expo-image.
+ * On web, Metro often returns `{ uri: string }` (or a string URL) instead of a numeric asset id.
+ */
 export function resolveCandidatePhoto(
-  photo: string | number,
-): CandidatePhotoSource {
+  photo: string | number | { uri?: unknown; default?: unknown } | null | undefined,
+): number | { uri: string } {
+  if (photo == null) return images.logo;
+
   if (typeof photo === "number") return photo;
-  return { uri: photo };
+
+  if (typeof photo === "string") {
+    return photo.length > 0 ? { uri: photo } : images.logo;
+  }
+
+  if (typeof photo === "object") {
+    if (typeof photo.uri === "string" && photo.uri.length > 0) {
+      return { uri: photo.uri };
+    }
+    if (typeof photo.uri === "number") return photo.uri;
+    if (typeof photo.default === "number") return photo.default;
+    if (typeof photo.default === "string" && photo.default.length > 0) {
+      return { uri: photo.default };
+    }
+    if (
+      photo.default &&
+      typeof photo.default === "object" &&
+      typeof (photo.default as { uri?: unknown }).uri === "string"
+    ) {
+      return { uri: (photo.default as { uri: string }).uri };
+    }
+  }
+
+  return images.logo;
 }
 
-export function candidatePhotoFor(name: string): number | undefined {
+export function candidatePhotoFor(
+  name: string,
+): CandidatePhotoSource | undefined {
   const key = name.trim().toLowerCase().replace(/\s+/g, " ");
   return candidateProfiles[key];
 }
 
 /** @deprecated Prefer candidatePhotoFor */
-export function alliancePhotoFor(name: string): number | undefined {
+export function alliancePhotoFor(name: string): CandidatePhotoSource | undefined {
   return candidatePhotoFor(name);
 }
