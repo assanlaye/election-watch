@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HelpCircle, Info, Menu as MenuIcon } from "lucide-react-native";
 
@@ -17,6 +18,7 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { useThemeStore } from "@/store/themeStore";
 
 export function AppMenu() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useThemeColors();
@@ -30,6 +32,12 @@ export function AppMenu() {
       useNativeDriver: true,
     }).start();
   }, [open, slide]);
+
+  const closeAndGo = (href: "/faq" | "/about") => {
+    setOpen(false);
+    // Let the drawer close briefly before navigating.
+    setTimeout(() => router.push(href), 180);
+  };
 
   return (
     <>
@@ -93,7 +101,7 @@ export function AppMenu() {
                 </AppText>
                 <Pressable
                   className="flex-row items-center gap-3 rounded-xl px-2 py-3"
-                  onPress={() => setOpen(false)}
+                  onPress={() => closeAndGo("/faq")}
                 >
                   <HelpCircle size={18} color={colors.mutedForeground} />
                   <AppText
@@ -155,7 +163,7 @@ export function AppMenu() {
                   </AppText>
                   <Pressable
                     className="flex-row items-center gap-3 rounded-xl px-2 py-3"
-                    onPress={() => setOpen(false)}
+                    onPress={() => closeAndGo("/about")}
                   >
                     <Info size={18} color={colors.mutedForeground} />
                     <AppText

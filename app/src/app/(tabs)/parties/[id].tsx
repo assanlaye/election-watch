@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Mail, Phone, Globe } from "lucide-react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
@@ -12,7 +13,45 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getPositionRank } from "@/lib/positions";
 
-type PartyTab = "info" | "candidates";
+type PartyTab = "info" | "candidates" | "contacts";
+
+type PartyContact = {
+  label: string;
+  value: string;
+  href?: string;
+  icon: "mail" | "phone" | "web" | "whatsapp";
+};
+
+function WhatsAppIcon({
+  size = 20,
+  color = "#25D366",
+}: {
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        fill={color}
+        d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.24c-.24.68-1.4 1.25-1.93 1.33-.49.07-1.11.1-1.79-.11-.41-.13-.94-.31-1.61-.6-2.84-1.23-4.69-4.1-4.83-4.29-.14-.19-1.13-1.5-1.13-2.86 0-1.36.71-2.03.96-2.31.25-.28.54-.35.72-.35h.52c.17 0 .39-.06.61.47.24.56.81 1.97.88 2.11.07.14.12.31.02.5-.1.19-.14.31-.28.48-.14.17-.3.37-.42.5-.14.14-.29.29-.12.56.17.28.75 1.23 1.6 2 .69.62 1.28.82 1.56.92.28.1.44.08.6-.05.17-.14.71-.83.9-1.11.19-.28.38-.23.64-.14.26.1 1.66.78 1.94.92.28.14.47.21.54.33.07.12.07.69-.17 1.37z"
+      />
+    </Svg>
+  );
+}
+
+function withAlpha(hex: string, alpha: number) {
+  const normalized = hex.replace("#", "");
+  if (normalized.length !== 6) return hex;
+  const r = Number.parseInt(normalized.slice(0, 2), 16);
+  const g = Number.parseInt(normalized.slice(2, 4), 16);
+  const b = Number.parseInt(normalized.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function normalizeRouteId(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return (raw ?? "").trim().toLowerCase();
+}
 
 type PartyDetailItem = {
   id: string;
@@ -25,6 +64,7 @@ type PartyDetailItem = {
   placeholderBg?: string;
   placeholderText?: string;
   matchNames: string[];
+  contacts: PartyContact[];
 };
 
 const PARTY_DETAILS: Record<string, PartyDetailItem> = {
@@ -36,6 +76,44 @@ const PARTY_DETAILS: Record<string, PartyDetailItem> = {
     color: BrandColors.alliance,
     logo: images.allianceLogo,
     matchNames: ["alliance"],
+    contacts: [
+      {
+        label: "Email",
+        value: "allianceutg@gmail.com",
+        href: "mailto:allianceutg@gmail.com",
+        icon: "mail",
+      },
+      {
+        label: "Phone",
+        value: "+220 83 5020099",
+        href: "tel:+220835020099",
+        icon: "phone",
+      },
+      {
+        label: "Phone",
+        value: "+220 83 3776490",
+        href: "tel:+220833776490",
+        icon: "phone",
+      },
+      {
+        label: "Phone",
+        value: "+220 83 3667037",
+        href: "tel:+220833667037",
+        icon: "phone",
+      },
+      {
+        label: "WhatsApp Community",
+        value: "Alliance Big Family",
+        href: "https://chat.whatsapp.com/Km6SkEFv1BMDtBVwyU3vgd?mode=gi_t",
+        icon: "whatsapp",
+      },
+      {
+        label: "Website",
+        value: "utginterschoolalliance.lovable.app",
+        href: "https://utginterschoolalliance.lovable.app/",
+        icon: "web",
+      },
+    ],
   },
   coalition: {
     id: "coalition",
@@ -45,6 +123,26 @@ const PARTY_DETAILS: Record<string, PartyDetailItem> = {
     color: BrandColors.coalition,
     logoGallery: [images.teamSalvationLogo, images.solutionistLogo],
     matchNames: ["coalition", "the coalition"],
+    contacts: [
+      {
+        label: "Campaign Email",
+        value: "coalition@utgsu.gm",
+        href: "mailto:coalition@utgsu.gm",
+        icon: "mail",
+      },
+      {
+        label: "Campaign Hotline",
+        value: "+220 300 2002",
+        href: "tel:+2203002002",
+        icon: "phone",
+      },
+      {
+        label: "Social / Updates",
+        value: "@CoalitionUTG",
+        href: "https://www.instagram.com/",
+        icon: "web",
+      },
+    ],
   },
 };
 
@@ -67,20 +165,28 @@ export default function PartyDetailScreen() {
   } = usePublicAppData();
   const [activeTab, setActiveTab] = useState<PartyTab>("info");
 
-  const partyId = (id ?? "").toLowerCase();
+  const partyId = normalizeRouteId(id);
 
   const party = useMemo(() => {
-    if (PARTY_DETAILS[partyId]) return PARTY_DETAILS[partyId];
+    const catalog = PARTY_DETAILS[partyId];
+    if (catalog) return catalog;
 
     const camp = partyCamps.find((item) => item.id.toLowerCase() === partyId);
     if (camp) {
+      const fromCatalog = PARTY_DETAILS[camp.id.toLowerCase()];
       return {
         id: camp.id,
-        name: camp.name,
-        shortName: camp.shortName || camp.name,
-        motto: camp.motto,
-        color: camp.color,
-        matchNames: [camp.name.toLowerCase(), camp.shortName.toLowerCase()],
+        name: fromCatalog?.name ?? camp.name,
+        shortName: fromCatalog?.shortName ?? camp.shortName ?? camp.name,
+        motto: fromCatalog?.motto ?? camp.motto,
+        color: fromCatalog?.color ?? camp.color,
+        logo: fromCatalog?.logo,
+        logoGallery: fromCatalog?.logoGallery,
+        matchNames: fromCatalog?.matchNames ?? [
+          camp.name.toLowerCase(),
+          camp.shortName.toLowerCase(),
+        ],
+        contacts: fromCatalog?.contacts ?? [],
       } satisfies PartyDetailItem;
     }
 
@@ -91,13 +197,17 @@ export default function PartyDetailScreen() {
     );
     if (fromCandidates?.party) {
       const name = fromCandidates.party.trim();
+      const fromCatalog = PARTY_DETAILS[partyId];
       return {
         id: partyId,
-        name,
-        shortName: name,
-        motto: "Student leadership for campus progress",
-        color: BrandColors.electionNavy,
-        matchNames: [name.toLowerCase()],
+        name: fromCatalog?.name ?? name,
+        shortName: fromCatalog?.shortName ?? name,
+        motto: fromCatalog?.motto ?? "Student leadership for campus progress",
+        color: fromCatalog?.color ?? BrandColors.electionNavy,
+        logo: fromCatalog?.logo,
+        logoGallery: fromCatalog?.logoGallery,
+        matchNames: fromCatalog?.matchNames ?? [name.toLowerCase()],
+        contacts: fromCatalog?.contacts ?? [],
       } satisfies PartyDetailItem;
     }
 
@@ -117,15 +227,17 @@ export default function PartyDetailScreen() {
 
   const flagBearer = partyCandidates.find((c) => c.position === "President");
 
-  const underlineStyle = {
+  const underlineStyle = (width: number) => ({
     position: "absolute" as const,
     bottom: 0,
-    width: 64,
-    height: 3.5,
+    left: "50%" as const,
+    marginLeft: -(width / 2),
+    width,
+    height: 4,
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
     backgroundColor: BrandColors.electionNavy,
-  };
+  });
 
   if (!party) {
     return (
@@ -167,16 +279,16 @@ export default function PartyDetailScreen() {
           borderBottomColor: colors.border,
         }}
       >
-        <View className="flex-row items-center gap-2 px-3 py-3">
+        <View className="flex-row items-center gap-2 px-3 py-3.5">
           <Pressable
             onPress={() => router.back()}
             hitSlop={8}
             className="rounded-lg p-2"
           >
-            <ChevronLeft size={22} color={colors.foreground} />
+            <ChevronLeft size={24} color={colors.foreground} />
           </Pressable>
           <AppText
-            className="text-base tracking-wide"
+            className="text-xl tracking-wide"
             style={{
               fontFamily: "PlusJakartaSans_600SemiBold",
               color: colors.foreground,
@@ -191,22 +303,22 @@ export default function PartyDetailScreen() {
         className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 24,
+          paddingTop: 28,
           paddingBottom: navClearance,
-          gap: 24,
+          gap: 28,
         }}
         showsVerticalScrollIndicator={false}
       >
         <View className="items-center">
           {party.logoGallery && party.logoGallery.length > 0 ? (
-            <View className="flex-row items-center justify-center gap-3">
+            <View className="flex-row items-center justify-center gap-3.5">
               {party.logoGallery.map((logo, index) => (
                 <View
                   key={`${party.id}-logo-${index}`}
                   className="overflow-hidden rounded-full border-4"
                   style={{
-                    width: 96,
-                    height: 96,
+                    width: 112,
+                    height: 112,
                     borderColor: colors.border,
                     backgroundColor: colors.card,
                   }}
@@ -223,8 +335,8 @@ export default function PartyDetailScreen() {
             <View
               className="overflow-hidden rounded-full border-4"
               style={{
-                width: 128,
-                height: 128,
+                width: 152,
+                height: 152,
                 borderColor: colors.border,
                 backgroundColor: colors.card,
               }}
@@ -239,14 +351,14 @@ export default function PartyDetailScreen() {
             <View
               className="items-center justify-center rounded-full border-4"
               style={{
-                width: 128,
-                height: 128,
+                width: 152,
+                height: 152,
                 borderColor: colors.border,
                 backgroundColor: party.placeholderBg || colors.card,
               }}
             >
               <AppText
-                className="px-3 text-center text-xl"
+                className="px-3 text-center text-2xl"
                 style={{
                   fontFamily: "PlusJakartaSans_700Bold",
                   color: party.placeholderBg ? "#ffffff" : colors.foreground,
@@ -264,19 +376,20 @@ export default function PartyDetailScreen() {
         >
           {(
             [
-              ["info", "Info"],
-              ["candidates", "Candidates"],
+              ["info", "Info", 56],
+              ["candidates", "Candidates", 100],
+              ["contacts", "Contacts", 88],
             ] as const
-          ).map(([tab, label]) => {
+          ).map(([tab, label, underlineWidth]) => {
             const active = activeTab === tab;
             return (
               <Pressable
                 key={tab}
                 onPress={() => setActiveTab(tab)}
-                className="flex-1 items-center py-3"
+                className="flex-1 items-center py-3.5"
               >
                 <AppText
-                  className="text-sm"
+                  className="text-base"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     color: active
@@ -288,7 +401,7 @@ export default function PartyDetailScreen() {
                 >
                   {label}
                 </AppText>
-                {active ? <View style={underlineStyle} /> : null}
+                {active ? <View style={underlineStyle(underlineWidth)} /> : null}
               </Pressable>
             );
           })}
@@ -309,10 +422,12 @@ export default function PartyDetailScreen() {
                 style={{
                   backgroundColor: colors.card,
                   borderColor: colors.border,
+                  paddingVertical: 18,
+                  paddingHorizontal: 16,
                 }}
               >
                 <AppText
-                  className="text-xs uppercase"
+                  className="text-sm uppercase"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     letterSpacing: 1.2,
@@ -322,7 +437,7 @@ export default function PartyDetailScreen() {
                   {label}
                 </AppText>
                 <AppText
-                  className="mt-2 text-sm"
+                  className="mt-2.5 text-base"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     color: colors.foreground,
@@ -335,14 +450,16 @@ export default function PartyDetailScreen() {
 
             {flagBearer ? (
               <View
-                className="rounded-xl border p-4"
+                className="rounded-xl border"
                 style={{
                   backgroundColor: colors.card,
                   borderColor: colors.border,
+                  paddingVertical: 18,
+                  paddingHorizontal: 16,
                 }}
               >
                 <AppText
-                  className="text-xs uppercase"
+                  className="text-sm uppercase"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     letterSpacing: 1.2,
@@ -355,15 +472,15 @@ export default function PartyDetailScreen() {
                   onPress={() =>
                     router.push(`/candidates/${flagBearer.id}`)
                   }
-                  className="mt-2 flex-row items-center gap-3 rounded-lg p-2"
+                  className="mt-2.5 flex-row items-center gap-3 rounded-lg p-2"
                 >
                   <Image
                     source={resolveCandidatePhoto(flagBearer.photo)}
-                    style={{ width: 40, height: 40, borderRadius: 8 }}
+                    style={{ width: 48, height: 48, borderRadius: 10 }}
                     resizeMode="cover"
                   />
                   <AppText
-                    className="text-sm"
+                    className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
                       color: colors.foreground,
@@ -376,14 +493,16 @@ export default function PartyDetailScreen() {
             ) : null}
 
             <View
-              className="rounded-xl border p-4"
+              className="rounded-xl border"
               style={{
                 backgroundColor: colors.card,
                 borderColor: colors.border,
+                paddingVertical: 18,
+                paddingHorizontal: 16,
               }}
             >
               <AppText
-                className="text-xs uppercase"
+                className="text-sm uppercase"
                 style={{
                   fontFamily: "PlusJakartaSans_600SemiBold",
                   letterSpacing: 1.2,
@@ -393,20 +512,22 @@ export default function PartyDetailScreen() {
                 Color
               </AppText>
               <View
-                className="mt-3 rounded-lg border-2"
+                className="mt-3.5 rounded-lg border-2"
                 style={{
-                  width: 48,
-                  height: 48,
+                  width: 56,
+                  height: 56,
                   borderColor: colors.border,
                   backgroundColor: party.color,
                 }}
               />
             </View>
           </View>
-        ) : (
+        ) : null}
+
+        {activeTab === "candidates" ? (
           <View style={{ gap: 16 }}>
             <AppText
-              className="px-1 text-lg"
+              className="px-1 text-xl"
               style={{
                 fontFamily: "PlusJakartaSans_700Bold",
                 color: colors.foreground,
@@ -432,14 +553,126 @@ export default function PartyDetailScreen() {
               </View>
             ) : (
               <AppText
-                className="py-4 text-center text-sm"
+                className="py-4 text-center text-base"
                 style={{ color: colors.mutedForeground }}
               >
                 No candidates from this party
               </AppText>
             )}
           </View>
-        )}
+        ) : null}
+
+        {activeTab === "contacts" ? (
+          party.contacts.length > 0 ? (
+            <View
+              className="overflow-hidden rounded-xl border"
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              {party.contacts.map((contact, index) => {
+                const iconColor =
+                  contact.icon === "whatsapp"
+                    ? "#25D366"
+                    : isDark
+                      ? colors.mutedForeground
+                      : BrandColors.electionNavy;
+                const iconBg =
+                  contact.icon === "whatsapp"
+                    ? withAlpha("#25D366", 0.12)
+                    : colors.muted;
+
+                return (
+                  <Pressable
+                    key={`${party.id}-${contact.icon}-${index}-${contact.value}`}
+                    disabled={!contact.href}
+                    onPress={() => {
+                      if (contact.href) void Linking.openURL(contact.href);
+                    }}
+                    style={({ pressed }) => ({
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 14,
+                      paddingVertical: 16,
+                      paddingHorizontal: 16,
+                      borderBottomWidth:
+                        index < party.contacts.length - 1 ? 1 : 0,
+                      borderBottomColor: colors.border,
+                      backgroundColor: pressed
+                        ? colors.muted
+                        : "transparent",
+                      opacity: contact.href ? 1 : 0.55,
+                    })}
+                  >
+                    <View
+                      className="items-center justify-center rounded-full"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        backgroundColor: iconBg,
+                      }}
+                    >
+                      {contact.icon === "whatsapp" ? (
+                        <WhatsAppIcon size={22} />
+                      ) : contact.icon === "mail" ? (
+                        <Mail size={20} color={iconColor} />
+                      ) : contact.icon === "phone" ? (
+                        <Phone size={20} color={iconColor} />
+                      ) : (
+                        <Globe size={20} color={iconColor} />
+                      )}
+                    </View>
+
+                    <View className="min-w-0 flex-1">
+                      <AppText
+                        className="text-sm"
+                        style={{
+                          fontFamily: "PlusJakartaSans_500Medium",
+                          color: colors.mutedForeground,
+                        }}
+                      >
+                        {contact.label}
+                      </AppText>
+                      <AppText
+                        className="mt-1 text-base"
+                        numberOfLines={2}
+                        style={{
+                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          color: colors.foreground,
+                        }}
+                      >
+                        {contact.value}
+                      </AppText>
+                    </View>
+
+                    {contact.href ? (
+                      <ChevronRight
+                        size={20}
+                        color={colors.mutedForeground}
+                      />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <View
+              className="rounded-xl border px-4 py-5"
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              <AppText
+                className="text-center text-base"
+                style={{ color: colors.mutedForeground }}
+              >
+                No contacts available for this party.
+              </AppText>
+            </View>
+          )
+        ) : null}
       </ScrollView>
     </View>
   );

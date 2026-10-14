@@ -23,7 +23,6 @@ export default function ResultsScreen() {
       positions,
       pollingStations: adminPollingStations,
       recordedTotalVotes,
-      recordedInvalidVotes,
     },
   } = usePublicAppData();
   const { colors } = useThemeColors();
@@ -92,7 +91,7 @@ export default function ResultsScreen() {
         <PageHeader title="Live Results" />
 
         <View className="gap-5 px-4 py-4">
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 8 }}>
             <SelectField
               large
               value={selectedPosition}
@@ -149,83 +148,91 @@ export default function ResultsScreen() {
                   {position}
                 </AppText>
                 <View style={{ gap: 10 }}>
-                  {positionCandidates.map((candidate) => {
-                    const finalFillWidth =
-                      maxVotes > 0 ? (candidate.votes / maxVotes) * 100 : 0;
-                    const animatedVotes = Math.round(
-                      candidate.votes * displayProgress,
-                    );
-                    const animatedTotal = Math.round(
-                      totalVotes * displayProgress,
-                    );
-                    const pct =
-                      animatedTotal > 0
-                        ? Math.round((animatedVotes / animatedTotal) * 100)
-                        : 0;
-                    const barColor = getCandidateBarColor(
-                      candidate,
-                      positionCandidates,
-                    );
-                    const width = (
-                      barsReady ? `${finalFillWidth}%` : "0%"
-                    ) as DimensionValue;
-                    const useDarkTextOnBar =
-                      barColor === "#facc15" || barColor === "#9ca3af";
+                  {positionCandidates.length === 0 ? (
+                    <AppText
+                      style={{
+                        fontFamily: "PlusJakartaSans_500Medium",
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      No candidates for this faculty
+                    </AppText>
+                  ) : (
+                    positionCandidates.map((candidate) => {
+                      const finalFillWidth =
+                        maxVotes > 0 ? (candidate.votes / maxVotes) * 100 : 0;
+                      const animatedVotes = Math.round(
+                        candidate.votes * displayProgress,
+                      );
+                      const animatedTotal = Math.round(
+                        totalVotes * displayProgress,
+                      );
+                      const pct =
+                        animatedTotal > 0
+                          ? Math.round((animatedVotes / animatedTotal) * 100)
+                          : 0;
+                      const barColor = getCandidateBarColor(
+                        candidate,
+                        positionCandidates,
+                      );
+                      const width = (
+                        barsReady ? `${finalFillWidth}%` : "0%"
+                      ) as DimensionValue;
+                      const useDarkTextOnBar =
+                        barColor === "#facc15" || barColor === "#9ca3af";
 
-                    return (
-                      <View key={candidate.id} style={{ gap: 6 }}>
-                        <AppText
-                          numberOfLines={1}
-                          className="text-base"
-                          style={{
-                            fontFamily: "PlusJakartaSans_700Bold",
-                            color: colors.foreground,
-                          }}
-                        >
-                          {candidate.name}
-                        </AppText>
-                        <View
-                          className="h-8 w-full"
-                          style={{ backgroundColor: `${colors.muted}66` }}
-                        >
-                          <View
-                            className="h-full items-end justify-center px-2.5"
+                      return (
+                        <View key={candidate.id} style={{ gap: 6 }}>
+                          <AppText
+                            numberOfLines={1}
+                            className="text-base"
                             style={{
-                              width,
-                              minWidth:
-                                barsReady && finalFillWidth > 0 ? 2 : 0,
-                              backgroundColor: barColor,
+                              fontFamily: "PlusJakartaSans_700Bold",
+                              color: colors.foreground,
                             }}
                           >
-                            <AppText
-                              className="text-sm leading-none"
+                            {candidate.name}
+                          </AppText>
+                          <View
+                            className="h-8 w-full"
+                            style={{ backgroundColor: `${colors.muted}66` }}
+                          >
+                            <View
+                              className="h-full items-end justify-center px-2.5"
                               style={{
-                                fontFamily: "PlusJakartaSans_700Bold",
-                                color: useDarkTextOnBar
-                                  ? "#111111"
-                                  : "#ffffff",
+                                width,
+                                minWidth:
+                                  barsReady && finalFillWidth > 0 ? 2 : 0,
+                                backgroundColor: barColor,
                               }}
                             >
-                              {animatedVotes.toLocaleString()}({pct}%)
-                            </AppText>
+                              <AppText
+                                className="text-sm leading-none"
+                                style={{
+                                  fontFamily: "PlusJakartaSans_700Bold",
+                                  color: useDarkTextOnBar
+                                    ? "#111111"
+                                    : "#ffffff",
+                                }}
+                              >
+                                {animatedVotes.toLocaleString()}({pct}%)
+                              </AppText>
+                            </View>
                           </View>
                         </View>
-                      </View>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </View>
-                {selectedStationConfig.value === "all" ? (
-                  <AppText
-                    className="mt-3 text-base"
-                    style={{
-                      fontFamily: "PlusJakartaSans_500Medium",
-                      color: colors.mutedForeground,
-                    }}
-                  >
-                    Recorded total {recordedTotalVotes.toLocaleString()} ·
-                    Invalid {recordedInvalidVotes.toLocaleString()}
-                  </AppText>
-                ) : null}
+                <AppText
+                  className="mt-3 text-base"
+                  style={{
+                    fontFamily: "PlusJakartaSans_500Medium",
+                    color: colors.mutedForeground,
+                  }}
+                >
+                  Recorded total {recordedTotalVotes.toLocaleString()}
+                </AppText>
               </View>
             );
           })}

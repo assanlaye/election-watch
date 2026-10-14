@@ -152,11 +152,11 @@ export default function CandidateDetailScreen() {
             onPress={() => setShowPreview(true)}
             style={{
               position: "absolute",
-              left: width / 2 - 64,
-              bottom: -64,
-              height: 128,
-              width: 128,
-              borderRadius: 64,
+              left: width / 2 - 76,
+              bottom: -76,
+              height: 152,
+              width: 152,
+              borderRadius: 76,
               overflow: "hidden",
               borderWidth: 4,
               borderColor: "#ffffff",
@@ -176,9 +176,9 @@ export default function CandidateDetailScreen() {
           </Pressable>
         </View>
 
-        <View className="items-center px-4" style={{ paddingTop: 80 }}>
+        <View className="items-center px-4" style={{ paddingTop: 96 }}>
           <AppText
-            className="text-center text-xl"
+            className="text-center text-2xl"
             style={{
               fontFamily: "PlusJakartaSans_800ExtraBold",
               color: colors.foreground,
@@ -187,11 +187,11 @@ export default function CandidateDetailScreen() {
             {candidate.name}
           </AppText>
           <View
-            className="mt-2 rounded-full px-3 py-1"
+            className="mt-2.5 rounded-full px-3.5 py-1.5"
             style={{ backgroundColor: BrandColors.electionNavy }}
           >
             <AppText
-              className="text-xs"
+              className="text-sm"
               style={{
                 fontFamily: "PlusJakartaSans_600SemiBold",
                 color: "#ffffff",
@@ -212,14 +212,16 @@ export default function CandidateDetailScreen() {
           <View className="flex-row">
             {TABS.map((tab) => {
               const active = activeTab === tab.key;
+              const underlineWidth =
+                tab.key === "achievements" ? 110 : tab.key === "manifesto" ? 90 : 72;
               return (
                 <Pressable
                   key={tab.key}
                   onPress={() => setActiveTab(tab.key)}
-                  className="flex-1 items-center py-3"
+                  className="flex-1 items-center py-3.5"
                 >
                   <AppText
-                    className="text-sm"
+                    className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
                       color: active
@@ -236,8 +238,10 @@ export default function CandidateDetailScreen() {
                       style={{
                         position: "absolute",
                         bottom: 0,
-                        width: 64,
-                        height: 3.5,
+                        left: "50%",
+                        marginLeft: -(underlineWidth / 2),
+                        width: underlineWidth,
+                        height: 4,
                         borderTopLeftRadius: 999,
                         borderTopRightRadius: 999,
                         backgroundColor: BrandColors.electionNavy,
@@ -269,27 +273,28 @@ export default function CandidateDetailScreen() {
               ).map(([label, value], index, arr) => (
                 <View
                   key={label}
-                  className="px-4 py-4"
+                  className="px-4"
                   style={{
+                    paddingVertical: 18,
                     borderBottomWidth: index < arr.length - 1 ? 1 : 0,
                     borderBottomColor: colors.border,
                   }}
                 >
                   <AppText
-                    className="text-sm"
+                    className="text-base"
                     style={{ color: colors.mutedForeground }}
                   >
                     {label}
                   </AppText>
                   <AppText
-                    className="mt-1 text-base"
+                    className="mt-1.5 text-lg"
                     style={{
                       fontFamily:
                         label === "Faculty:"
                           ? "PlusJakartaSans_700Bold"
                           : "PlusJakartaSans_600SemiBold",
                       color: colors.foreground,
-                      lineHeight: label === "Faculty:" ? 22 : undefined,
+                      lineHeight: label === "Faculty:" ? 26 : undefined,
                     }}
                   >
                     {value}
@@ -307,17 +312,17 @@ export default function CandidateDetailScreen() {
                 borderColor: colors.border,
               }}
             >
-              <View className="flex-row items-center justify-between gap-3 px-4 py-4">
+              <View className="flex-row items-center justify-between gap-3 px-4 py-5">
                 <View className="min-w-0 flex-1">
                   <AppText
-                    className="text-sm"
+                    className="text-base"
                     style={{ color: colors.mutedForeground }}
                   >
                     Election
                   </AppText>
                   <AppText
                     numberOfLines={1}
-                    className="mt-1 text-base"
+                    className="mt-1.5 text-lg"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
                       color: colors.foreground,
@@ -335,7 +340,7 @@ export default function CandidateDetailScreen() {
                   hitSlop={8}
                 >
                   <AppText
-                    className="text-base"
+                    className="text-lg"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
                       color: isDark
@@ -359,12 +364,13 @@ export default function CandidateDetailScreen() {
               }}
             >
               <View
-                className="border-b px-5 py-4"
+                className="border-b px-5 py-5"
                 style={{ borderBottomColor: colors.border }}
               >
                 <AppText
-                  className="text-[10px] uppercase"
+                  className="text-xs uppercase"
                   style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
                     letterSpacing: 2.5,
                     color: colors.mutedForeground,
                   }}
@@ -372,7 +378,7 @@ export default function CandidateDetailScreen() {
                   Track Record Timeline
                 </AppText>
                 <AppText
-                  className="mt-1 text-base"
+                  className="mt-1.5 text-lg"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     color: colors.foreground,
@@ -382,37 +388,37 @@ export default function CandidateDetailScreen() {
                 </AppText>
               </View>
 
-              <View className="relative px-5 pb-5 pt-4">
+              <View className="relative px-5 pb-6 pt-5">
                 <View
                   pointerEvents="none"
                   style={{
                     position: "absolute",
-                    left: 40,
-                    top: 16,
-                    bottom: 20,
-                    width: 1,
+                    left: 42,
+                    top: 18,
+                    bottom: 24,
+                    width: 1.5,
                     backgroundColor: BrandColors.info,
                     opacity: 0.45,
                   }}
                 />
 
-                <View style={{ gap: 24 }}>
+                <View style={{ gap: 28 }}>
                   {achievementTimeline.map((item, index) => {
                     const isLast = index === achievementTimeline.length - 1;
                     return (
                       <View
                         key={`${item.year}-${item.title}`}
-                        style={{ paddingLeft: 56, position: "relative" }}
+                        style={{ paddingLeft: 60, position: "relative" }}
                       >
                         <View
                           style={{
                             position: "absolute",
                             left: 0,
                             top: 6,
-                            height: 12,
-                            width: 12,
-                            borderRadius: 6,
-                            borderWidth: 1.5,
+                            height: 14,
+                            width: 14,
+                            borderRadius: 7,
+                            borderWidth: 2,
                             borderColor: isLast
                               ? BrandColors.info
                               : "rgba(59, 143, 232, 0.6)",
@@ -422,7 +428,7 @@ export default function CandidateDetailScreen() {
                           }}
                         />
                         <AppText
-                          className="text-xs"
+                          className="text-sm"
                           style={{
                             fontFamily: "PlusJakartaSans_500Medium",
                             letterSpacing: 2,
@@ -432,7 +438,7 @@ export default function CandidateDetailScreen() {
                           {item.year}
                         </AppText>
                         <AppText
-                          className="mt-1 text-base"
+                          className="mt-1.5 text-lg"
                           style={{
                             fontFamily: "PlusJakartaSans_600SemiBold",
                             color: colors.foreground,
@@ -442,14 +448,14 @@ export default function CandidateDetailScreen() {
                         </AppText>
                         {item.tag ? (
                           <View
-                            className="mt-2 self-start rounded-md border px-2 py-1"
+                            className="mt-2.5 self-start rounded-md border px-2.5 py-1.5"
                             style={{
                               borderColor: colors.border,
                               backgroundColor: colors.background,
                             }}
                           >
                             <AppText
-                              className="text-[10px] uppercase"
+                              className="text-xs uppercase"
                               style={{
                                 fontFamily: "PlusJakartaSans_600SemiBold",
                                 letterSpacing: 2,
@@ -461,7 +467,7 @@ export default function CandidateDetailScreen() {
                           </View>
                         ) : null}
                         <AppText
-                          className="mt-2 text-sm leading-5"
+                          className="mt-2.5 text-base leading-6"
                           style={{ color: colors.mutedForeground }}
                         >
                           {item.description}

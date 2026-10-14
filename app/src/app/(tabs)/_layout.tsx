@@ -30,6 +30,8 @@ export default function TabsLayout() {
             name="announcements"
             options={{ href: null }}
           />
+          <Tabs.Screen name="faq" options={{ href: null }} />
+          <Tabs.Screen name="about" options={{ href: null }} />
         </Tabs>
 
         <BottomNav />

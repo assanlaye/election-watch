@@ -1,194 +1,564 @@
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
+import { ChevronLeft } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import Animated, {
+  Easing,
+  Extrapolation,
+  FadeIn,
+  FadeOut,
+  interpolate,
+  interpolateColor,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
 import {
-  CandidateIllustration,
-  ReadyIllustration,
-  ResultsIllustration,
-  TrackResultsIllustration,
+  CANDIDATES_LIST_BURY,
+  CandidatesCluster,
+  LiveResultsCluster,
+  ReadyCluster,
+  VOTE_CARD_BURY,
+  VoteFromHomeVisual,
 } from "@/components/OnboardingIllustrations";
+import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
-import { useThemeColors } from "@/hooks/useThemeColors";
 import { setOnboardingDone } from "@/lib/storage";
+
+const BUTTON_BG = "#162B5A";
+const BUTTON_FG = "#FFFFFF";
+const CARD_BG = "#F4F6FA";
+
+/** Overlapping crossfade — no blank gap between slides */
+const CROSS_MS = 560;
+const CROSS_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
 const slides = [
   {
-    title: "Stay Informed",
-    subtitle: "Track Election Results Live",
+    title: "All-in-one live election updates",
     description:
-      "Follow your university election results in real-time with live vote counts, leaderboards, and position-by-position breakdowns.",
+      "Follow campus races in real time with vote counts, leaderboards, and clear position breakdowns.",
+    Cluster: LiveResultsCluster,
   },
   {
     title: "Meet the Candidates",
-    subtitle: "Know Who You're Voting For",
     description:
-      "Explore candidate profiles, read their manifestos, and understand their vision before making your choice.",
+      "Explore real profiles, parties, and manifestos so you know who you're supporting before results roll in.",
+    Cluster: CandidatesCluster,
   },
   {
-    title: "Live Results",
-    subtitle: "Real-Time Election Updates",
-    description:
-      "Track results as they come in with live vote counts, progress bars, and position-by-position breakdowns.",
+    title: "Vote from anywhere",
+    description: "Cast your ballot for campus leaders — no queues, just your choice.",
+    Cluster: VoteFromHomeVisual,
   },
   {
-    title: "You're All Set!",
-    subtitle: "Ready to Get Started?",
+    title: "Stay close to every campus race",
     description:
-      "Stay informed with announcements, explore candidates, and be part of the democratic process on campus.",
+      "Get announcements, party contacts, and election news so you never miss what matters at UTG.",
+    Cluster: ReadyCluster,
   },
 ] as const;
 
-function SlideIllustration({ index }: { index: number }) {
-  switch (index) {
-    case 0:
-      return <TrackResultsIllustration />;
-    case 1:
-      return <CandidateIllustration />;
-    case 2:
-      return <ResultsIllustration />;
-    default:
-      return <ReadyIllustration />;
-  }
+function Dot({
+  index,
+  current,
+  onPress,
+}: {
+  index: number;
+  current: number;
+  onPress: () => void;
+}) {
+  const progress = useSharedValue(index === current ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = withSpring(index === current ? 1 : 0, {
+      damping: 18,
+      stiffness: 220,
+      mass: 0.7,
+    });
+  }, [current, index, progress]);
+
+  const style = useAnimatedStyle(() => ({
+    width: interpolate(progress.value, [0, 1], [8, 28]),
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      ["#C8D0DE", BrandColors.electionNavy],
+    ),
+  }));
+
+  return (
+    <Pressable onPress={onPress} hitSlop={10}>
+      <Animated.View style={[styles.dot, style]} />
+    </Pressable>
+  );
 }
 
 export default function OnboardingScreen() {
   const [current, setCurrent] = useState(0);
+  const [outgoing, setOutgoing] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeColors();
+
+  // 0 → 1 during an overlapping crossfade
+  const cross = useSharedValue(1);
+  const overlapping = useSharedValue(0);
+  const cascadeIn = useSharedValue(0); // incoming is candidates list
+  const voteBg = useSharedValue(0);
+
   const slide = slides[current];
+  const outSlide = outgoing != null ? slides[outgoing] : null;
+  const isFirst = current === 0 && outgoing == null;
   const isLast = current === slides.length - 1;
+  const isCandidatesSlide = current === 1 || outgoing === 1;
+  const isVoteSlide = current === 2;
+  const Cluster = slide.Cluster;
+  const OutgoingCluster = outSlide?.Cluster;
+  const chromeColor = isVoteSlide
+    ? "rgba(15,23,41,0.85)"
+    : "rgba(255,255,255,0.95)";
+  const candidatesBury = isCandidatesSlide ? CANDIDATES_LIST_BURY : 0;
+  const voteBury = isVoteSlide ? VOTE_CARD_BURY : 0;
+
+  const endCrossfade = useCallback(() => {
+    setOutgoing(null);
+    overlapping.value = 0;
+    cross.value = 1;
+    cascadeIn.value = 0;
+    setBusy(false);
+  }, [cascadeIn, cross, overlapping]);
+
+  const animateTo = useCallback(
+    (next: number) => {
+      if (busy || next === current || next < 0 || next >= slides.length) return;
+      setBusy(true);
+
+      const from = current;
+      setOutgoing(from);
+      setCurrent(next);
+
+      overlapping.value = 1;
+      cascadeIn.value = next === 1 ? 1 : 0;
+      cross.value = 0;
+
+      voteBg.value = withTiming(next === 2 ? 1 : 0, {
+        duration: CROSS_MS,
+        easing: CROSS_EASE,
+      });
+
+      cross.value = withTiming(
+        1,
+        { duration: CROSS_MS, easing: CROSS_EASE },
+        (finished) => {
+          if (finished) runOnJS(endCrossfade)();
+        },
+      );
+    },
+    [busy, cascadeIn, cross, current, endCrossfade, overlapping, voteBg],
+  );
 
   const finish = async () => {
     await setOnboardingDone();
     router.replace("/home");
   };
 
+  const outgoingClusterStyle = useAnimatedStyle(() => {
+    if (overlapping.value === 0) return { opacity: 0 };
+    const t = cross.value;
+    return {
+      opacity: interpolate(t, [0, 0.85], [1, 0], Extrapolation.CLAMP),
+      transform: [
+        {
+          scale: interpolate(t, [0, 1], [1, 0.94], Extrapolation.CLAMP),
+        },
+        {
+          translateY: interpolate(t, [0, 1], [0, -14], Extrapolation.CLAMP),
+        },
+      ],
+    };
+  });
+
+  const incomingClusterStyle = useAnimatedStyle(() => {
+    if (overlapping.value === 0) {
+      return { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] };
+    }
+    // Candidates cascade handles its own entrance — keep wrapper fully visible
+    if (cascadeIn.value === 1) {
+      return { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] };
+    }
+    const t = cross.value;
+    return {
+      opacity: interpolate(t, [0.15, 1], [0, 1], Extrapolation.CLAMP),
+      transform: [
+        {
+          scale: interpolate(t, [0, 1], [0.96, 1], Extrapolation.CLAMP),
+        },
+        {
+          translateY: interpolate(t, [0, 1], [16, 0], Extrapolation.CLAMP),
+        },
+      ],
+    };
+  });
+
+  const outgoingCopyStyle = useAnimatedStyle(() => {
+    if (overlapping.value === 0) return { opacity: 0 };
+    const t = cross.value;
+    return {
+      opacity: interpolate(t, [0, 0.55], [1, 0], Extrapolation.CLAMP),
+      transform: [
+        {
+          translateY: interpolate(t, [0, 1], [0, -10], Extrapolation.CLAMP),
+        },
+      ],
+    };
+  });
+
+  const incomingCopyStyle = useAnimatedStyle(() => {
+    if (overlapping.value === 0) {
+      return { opacity: 1, transform: [{ translateY: 0 }] };
+    }
+    const t = cross.value;
+    return {
+      opacity: interpolate(t, [0.25, 0.95], [0, 1], Extrapolation.CLAMP),
+      transform: [
+        {
+          translateY: interpolate(t, [0.25, 1], [12, 0], Extrapolation.CLAMP),
+        },
+      ],
+    };
+  });
+
+  const farabaStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(voteBg.value, [0, 1], [0.72, 0], Extrapolation.CLAMP),
+  }));
+
+  const lifestyleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(voteBg.value, [0, 1], [0, 0.88], Extrapolation.CLAMP),
+  }));
+
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(voteBg.value, [0, 1], [1, 0], Extrapolation.CLAMP),
+  }));
+
   return (
-    <View
-      className="flex-1 items-center justify-between px-6"
-      style={{
-        backgroundColor: colors.background,
-        paddingTop: insets.top + 24,
-        paddingBottom: insets.bottom + 24,
-      }}
-    >
-      <View className="w-full flex-row justify-end">
-        {!isLast ? (
-          <Pressable onPress={() => void finish()}>
-            <AppText
-              className="text-sm"
-              style={{
-                fontFamily: "PlusJakartaSans_500Medium",
-                color: colors.mutedForeground,
-              }}
+    <View style={styles.root}>
+      <View style={[styles.campusBg, { pointerEvents: "none" }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, farabaStyle]}>
+          <Image
+            source={images.utgFaraba}
+            style={styles.campusImage}
+            resizeMode="cover"
+          />
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, lifestyleStyle]}>
+          <Image
+            source={images.onboardingVoteHome}
+            style={[styles.campusImage, { height: "108%", top: "-8%" }]}
+            resizeMode="cover"
+          />
+        </Animated.View>
+        <Animated.View style={[styles.photoScrim, scrimStyle]} />
+      </View>
+
+      <View style={[styles.stage, { paddingTop: insets.top + 28 }]}>
+        <View style={styles.topBar}>
+          <View style={styles.topBarSide}>
+            {!isFirst ? (
+              <Animated.View
+                entering={FadeIn.duration(220)}
+                exiting={FadeOut.duration(160)}
+              >
+                <Pressable
+                  onPress={() => animateTo(current - 1)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                  style={styles.backBtn}
+                  disabled={busy}
+                >
+                  <ChevronLeft
+                    size={22}
+                    color={BrandColors.electionNavy}
+                    strokeWidth={2.5}
+                  />
+                </Pressable>
+              </Animated.View>
+            ) : null}
+          </View>
+
+          <View style={[styles.topBarSide, { alignItems: "flex-end" }]}>
+            {!isLast ? (
+              <Pressable
+                onPress={() => void finish()}
+                hitSlop={10}
+                disabled={busy}
+              >
+                <AppText style={[styles.skip, { color: chromeColor }]}>
+                  Skip
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.clusterWrap,
+            isVoteSlide
+              ? {
+                  justifyContent: "flex-end",
+                  marginBottom: -voteBury,
+                  paddingBottom: 0,
+                }
+              : null,
+            isCandidatesSlide
+              ? {
+                  justifyContent: "flex-end",
+                  marginBottom: -candidatesBury,
+                  paddingBottom: 0,
+                }
+              : null,
+          ]}
+        >
+          {OutgoingCluster ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.clusterLayer,
+                outgoing === 1 || outgoing === 2
+                  ? styles.clusterLayerBottom
+                  : null,
+                outgoingClusterStyle,
+              ]}
             >
-              Skip
-            </AppText>
-          </Pressable>
-        ) : (
-          <View className="h-5" />
-        )}
+              <OutgoingCluster />
+            </Animated.View>
+          ) : null}
+          <Animated.View
+            style={[
+              styles.clusterLayer,
+              current === 1 || current === 2
+                ? styles.clusterLayerBottom
+                : null,
+              incomingClusterStyle,
+            ]}
+          >
+            <Cluster />
+          </Animated.View>
+        </View>
       </View>
 
       <View
-        className="w-full max-w-sm flex-1 items-center justify-center gap-6"
-        style={{ marginTop: -16 }}
+        style={[
+          styles.card,
+          { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+        ]}
       >
-        <View className="w-full items-center">
-          <SlideIllustration index={current} />
+        <View style={styles.copyStack}>
+          {outSlide ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.copyLayer, styles.copyOutgoing, outgoingCopyStyle]}
+            >
+              <AppText style={styles.title}>{outSlide.title}</AppText>
+              <AppText style={styles.description}>{outSlide.description}</AppText>
+            </Animated.View>
+          ) : null}
+          <Animated.View style={[styles.copyLayer, incomingCopyStyle]}>
+            <AppText style={styles.title}>{slide.title}</AppText>
+            <AppText style={styles.description}>{slide.description}</AppText>
+          </Animated.View>
         </View>
-        <View className="items-center gap-3">
-          <AppText
-            className="text-xs uppercase tracking-widest"
-            style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
-              color: BrandColors.gold,
-            }}
-          >
-            {slide.subtitle}
-          </AppText>
-          <AppText
-            className="text-center text-2xl"
-            style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
-              color: colors.foreground,
-            }}
-          >
-            {slide.title}
-          </AppText>
-          <AppText
-            className="text-center text-sm leading-relaxed"
-            style={{ color: colors.mutedForeground }}
-          >
-            {slide.description}
-          </AppText>
-        </View>
-      </View>
 
-      <View className="w-full max-w-sm gap-5">
-        <View className="flex-row items-center justify-center gap-2">
-          {slides.map((_, i) => (
-            <Pressable
-              key={i}
-              onPress={() => setCurrent(i)}
-              style={{
-                height: 8,
-                width: i === current ? 28 : 8,
-                borderRadius: 999,
-                backgroundColor:
-                  i === current
-                    ? BrandColors.electionNavy
-                    : `${colors.mutedForeground}4D`,
-              }}
+        <View style={styles.dots}>
+          {slides.map((_, index) => (
+            <Dot
+              key={index}
+              index={index}
+              current={current}
+              onPress={() => animateTo(index)}
             />
           ))}
         </View>
 
-        <View className="flex-row items-center gap-3">
-          {current > 0 ? (
-            <Pressable
-              onPress={() => setCurrent((c) => c - 1)}
-              className="h-12 w-12 items-center justify-center rounded-xl border"
-              style={{
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-              }}
-            >
-              <ChevronLeft size={16} color={colors.foreground} />
-            </Pressable>
-          ) : null}
+        <View style={styles.ctaChrome}>
           <Pressable
             onPress={() => {
+              if (busy) return;
               if (isLast) void finish();
-              else setCurrent((c) => c + 1);
+              else animateTo(current + 1);
             }}
-            className="h-12 flex-1 flex-row items-center justify-center rounded-xl"
-            style={{ backgroundColor: BrandColors.electionNavy }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.ctaPressable,
+              pressed ? styles.ctaPressed : null,
+            ]}
           >
-            <AppText
-              className="text-base"
-              style={{
-                fontFamily: "PlusJakartaSans_700Bold",
-                color: "#ffffff",
-              }}
-            >
+            <AppText style={styles.ctaLabel} pointerEvents="none">
               {isLast ? "Get Started" : "Continue"}
             </AppText>
-            {!isLast ? (
-              <ChevronRight
-                size={16}
-                color="#ffffff"
-                style={{ marginLeft: 4 }}
-              />
-            ) : null}
           </Pressable>
         </View>
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#1a2a1a",
+  },
+  campusBg: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 0,
+  },
+  campusImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  photoScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(8, 14, 28, 0.32)",
+  },
+  stage: {
+    flex: 1,
+    zIndex: 1,
+    overflow: "visible",
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  topBarSide: {
+    width: 44,
+    alignItems: "flex-start",
+    justifyContent: "center",
+    minHeight: 36,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  skip: {
+    fontFamily: "PlusJakartaSans_500Medium",
+    fontSize: 14,
+  },
+  clusterWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  clusterLayer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clusterLayerBottom: {
+    justifyContent: "flex-end",
+  },
+  card: {
+    backgroundColor: CARD_BG,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    paddingHorizontal: 28,
+    paddingTop: 28,
+    zIndex: 2,
+    elevation: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+  },
+  copyStack: {
+    minHeight: 118,
+    position: "relative",
+  },
+  copyLayer: {
+    width: "100%",
+  },
+  copyOutgoing: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+  },
+  title: {
+    fontFamily: "PlusJakartaSans_800ExtraBold",
+    fontSize: 28,
+    lineHeight: 34,
+    color: "#0F1729",
+    letterSpacing: -0.4,
+  },
+  description: {
+    marginTop: 12,
+    marginBottom: 4,
+    fontFamily: "PlusJakartaSans_400Regular",
+    fontSize: 15,
+    lineHeight: 23,
+    color: "#5B6475",
+  },
+  dots: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 20,
+    marginBottom: 20,
+  },
+  dot: {
+    height: 8,
+    borderRadius: 999,
+  },
+  ctaChrome: {
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: BUTTON_BG,
+    overflow: "hidden",
+    alignSelf: "stretch",
+  },
+  ctaPressable: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaPressed: {
+    backgroundColor: "#0F1F45",
+  },
+  ctaLabel: {
+    fontFamily: "PlusJakartaSans_700Bold",
+    fontSize: 16,
+    lineHeight: 20,
+    color: BUTTON_FG,
+    textAlign: "center",
+    includeFontPadding: false,
+    textAlignVertical: "center",
+  },
+});

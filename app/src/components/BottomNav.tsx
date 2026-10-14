@@ -63,7 +63,7 @@ const tabs = [
 
 /** Side / bottom gap around the floating capsule. */
 export const FLOATING_NAV_SIDE_INSET = 16;
-export const FLOATING_NAV_BOTTOM_GAP = 12;
+export const FLOATING_NAV_BOTTOM_GAP = 4;
 
 export const FLOATING_NAV_BAR_HEIGHT = 56;
 const BAR_INSET = 4;

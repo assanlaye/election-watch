@@ -5,6 +5,8 @@ export const images = {
   solutionistLogo: require("../../assets/images/the_solutionist_logo.png"),
   voterIcon: require("../../assets/icons/voter-729479.png"),
   invalidVotesIcon: require("../../assets/icons/invalid-votes.png"),
+  utgFaraba: require("../../assets/images/utg-faraba.jpg"),
+  onboardingVoteHome: require("../../assets/images/onboarding-vote-home.jpg"),
 };
 
 /**
@@ -30,10 +32,11 @@ export const candidateProfiles: Record<string, number | string | { uri: string }
   "paul m. sanneh": require("../../assets/candidates_profiles/alliance/profile_paul_m_sanneh_alliance.jpeg"),
   "paul m sanneh": require("../../assets/candidates_profiles/alliance/profile_paul_m_sanneh_alliance.jpeg"),
   vivian: require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
-  "ousman a. baldeh": require("../../assets/candidates_profiles/coalition/ousman_A_baldeh_coalition.jpg"),
+  "vivian mendy": require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
+  "ousman a. baldeh": require("../../assets/candidates_profiles/coalition/profile_ousman_A_baldeh_coalition.jpg"),
   "omar m. bah": require("../../assets/candidates_profiles/coalition/profiel_omar_m_bah_coalition.jpg"),
   "omar m bah": require("../../assets/candidates_profiles/coalition/profiel_omar_m_bah_coalition.jpg"),
-  "assiatou jallow": require("../../assets/candidates_profiles/coalition/profile_assiatou_jallow_coalition.jpg"),
+  "assiatou jallow": require("../../assets/candidates_profiles/coalition/profile_assiatou_jallow_coalition.jpeg"),
   "kolawole sheye victor": require("../../assets/candidates_profiles/coalition/profile_kolawole_sheye_victor_coalition.jpg"),
   "momodou l. keita": require("../../assets/candidates_profiles/coalition/profile_momodou_l_keita_coalition.jpg"),
   "momodou l keita": require("../../assets/candidates_profiles/coalition/profile_momodou_l_keita_coalition.jpg"),

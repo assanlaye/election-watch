@@ -34,16 +34,9 @@ export interface Announcement {
   approvalStatus?: "approved" | "pending" | "rejected";
   createdByRole?: "superadmin" | "polling_officer";
   createdByUsername?: string;
-  stationId?: string;
   approvedAt?: string;
   approvedBy?: string;
 }
-
-export type PollingStation = {
-  id: string;
-  name: string;
-  location: string;
-};
 
 export type PartyCamp = {
   id: string;
@@ -54,6 +47,12 @@ export type PartyCamp = {
   flagBearerName: string;
   logoDataUrl?: string;
   isActive: boolean;
+};
+
+export type PollingStation = {
+  id: string;
+  name: string;
+  location: string;
 };
 
 export type UserAppData = {
@@ -71,6 +70,9 @@ export type UserAppData = {
 export const ELECTION_TITLE = "UTGSU";
 export const ELECTION_YEAR = "2026";
 
+/** Demo close time for the live overview countdown (ISO). */
+export const ELECTION_CLOSES_AT = "2026-10-20T18:00:00.000Z";
+
 export const POSITIONS = [
   "President",
   "Vice President",
@@ -79,7 +81,7 @@ export const POSITIONS = [
   "Information & Communications Minister",
   "Education & Research Minister",
   "Welfare & Culture Minister",
-  "Technical & Logistic Minister",
+  "Technical & Logistics Minister",
   "Agriculture & Environment Minister",
   "Gender & Health Minister",
   "Sports Minister",

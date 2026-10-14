@@ -14,6 +14,8 @@ type Props = {
   positionCandidates: Candidate[];
   onPress?: () => void;
   onPhotoPress?: () => void;
+  /** Smaller proportions for onboarding only — does not affect the Candidates tab. */
+  compact?: boolean;
 };
 
 function CandidateCardComponent({
@@ -21,9 +23,127 @@ function CandidateCardComponent({
   positionCandidates,
   onPress,
   onPhotoPress,
+  compact = false,
 }: Props) {
   const { colors } = useThemeColors();
   const badgeColor = getCandidateBarColor(candidate, positionCandidates);
+
+  if (compact) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 22,
+          borderRadius: 12,
+          borderWidth: 1,
+          padding: 12,
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+        }}
+      >
+        <Pressable onPress={onPhotoPress}>
+          <Image
+            source={resolveCandidatePhoto(candidate.photo)}
+            style={{ width: 60, height: 72, borderRadius: 11 }}
+            contentFit="cover"
+          />
+        </Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <AppText
+                numberOfLines={1}
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: 14,
+                  color: colors.foreground,
+                }}
+              >
+                {candidate.name}
+              </AppText>
+              <AppText
+                numberOfLines={1}
+                style={{
+                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontSize: 12,
+                  color: colors.foreground,
+                }}
+              >
+                For {candidate.position}
+              </AppText>
+            </View>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 12,
+                color: colors.mutedForeground,
+                flexShrink: 0,
+              }}
+            >
+              {candidate.year}
+            </AppText>
+          </View>
+          <View
+            style={{
+              marginTop: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                borderRadius: 4,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                backgroundColor: badgeColor,
+              }}
+            >
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: 10,
+                  lineHeight: 12,
+                  color: "#ffffff",
+                }}
+              >
+                {getFacultyAcronym(candidate.faculty)}
+              </AppText>
+            </View>
+            <View
+              style={{
+                borderRadius: 4,
+                borderWidth: 1,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderColor: badgeColor,
+              }}
+            >
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontSize: 10,
+                  lineHeight: 12,
+                  color: badgeColor,
+                }}
+              >
+                {candidate.party || "Independent"}
+              </AppText>
+            </View>
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
