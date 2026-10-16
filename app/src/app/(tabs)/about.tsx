@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
@@ -54,13 +55,17 @@ export default function AboutScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 20,
           paddingBottom: navClearance,
-          gap: 20,
         }}
         showsVerticalScrollIndicator={false}
       >
+        <ContentShell
+          style={{
+            paddingHorizontal: 16,
+            paddingTop: 20,
+            gap: 20,
+          }}
+        >
         <View
           className="rounded-xl border p-4"
           style={{
@@ -270,6 +275,7 @@ export default function AboutScreen() {
             </AppText>
           </Pressable>
         </View>
+        </ContentShell>
       </ScrollView>
     </View>
   );

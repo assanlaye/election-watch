@@ -5,6 +5,7 @@ import { Search } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
@@ -108,6 +109,7 @@ export default function PartiesScreen() {
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+        <ContentShell>
         <View className="px-4 pt-6">
           <AppText
             className="text-2xl tracking-tight"
@@ -236,6 +238,7 @@ export default function PartiesScreen() {
             </View>
           ) : null}
         </View>
+        </ContentShell>
       </ScrollView>
     </View>
   );

@@ -1,8 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View, type LayoutChangeEvent } from "react-native";
 
 import { AppText } from "@/components/AppText";
-import { BrandColors } from "@/constants/themeColors";
+import { DotMatrixDisplay } from "@/components/DotMatrixDisplay";
+
+/**
+ * Size the 5×7 LED row to reference proportions:
+ * display spans most of the band; ~one-digit margin each side.
+ * HH:MM:SS → 36 lit cols + intra gaps + 7 char gaps.
+ */
+function ledMetrics(panelWidth: number) {
+  if (panelWidth <= 0) {
+    return { cell: 4.85, gap: 1.4, charGap: 5.2, padH: 16 };
+  }
+  const padH = Math.max(14, Math.round(panelWidth * 0.04));
+  const inner = panelWidth - padH * 2;
+  const target = inner * 0.9;
+  const cell = Math.min(5.3, Math.max(4.6, target / 52));
+  const gap = cell * 0.3;
+  const charGap = cell * 1.12;
+  return { cell, gap, charGap, padH };
+}
 
 type CountdownParts = {
   hours: string;
@@ -34,6 +52,8 @@ function getCountdownParts(closesAt: Date, now: Date): CountdownParts {
   };
 }
 
+const VOTE_RED = "#FF3B30";
+
 export function LiveElectionCard({
   union,
   year,
@@ -54,6 +74,7 @@ export function LiveElectionCard({
   const [parts, setParts] = useState(() =>
     getCountdownParts(closeDate, new Date()),
   );
+  const [panelW, setPanelW] = useState(0);
 
   useEffect(() => {
     const tick = () => setParts(getCountdownParts(closeDate, new Date()));
@@ -62,50 +83,62 @@ export function LiveElectionCard({
     return () => clearInterval(id);
   }, [closeDate]);
 
-  const units = [
-    { label: "Hours", value: parts.hours },
-    { label: "Minutes", value: parts.minutes },
-    { label: "Seconds", value: parts.seconds },
-  ];
+  const led = `${parts.hours}:${parts.minutes}:${parts.seconds}`;
+  const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
+
+  const onLedLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && Math.abs(w - panelW) > 1) setPanelW(w);
+  };
 
   return (
     <View
       style={{
         width: "100%",
-        backgroundColor: BrandColors.electionNavy,
-        borderRadius: 20,
-        padding: 18,
-        gap: 14,
+        backgroundColor: "#FFFFFF",
+        borderRadius: 28,
         overflow: "hidden",
+        shadowColor: "#000",
+        shadowOpacity: 0.12,
+        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 8,
       }}
     >
+      {/* Header only — LED below is edge-to-edge L/R/bottom */}
       <View
         style={{
           flexDirection: "row",
-          alignItems: "center",
+          alignItems: "flex-start",
           justifyContent: "space-between",
           gap: 12,
+          paddingTop: 16,
+          paddingHorizontal: 18,
+          paddingBottom: 14,
         }}
       >
-        <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
+        <View style={{ flex: 1, gap: 4, minWidth: 0, paddingTop: 2 }}>
           <AppText
             numberOfLines={1}
             style={{
               fontFamily: "PlusJakartaSans_800ExtraBold",
-              fontSize: 18,
-              color: "#ffffff",
+              fontSize: 22,
+              lineHeight: 28,
+              color: "#0F1729",
+              letterSpacing: -0.3,
             }}
           >
             {union} {year}
           </AppText>
           <AppText
+            numberOfLines={1}
             style={{
               fontFamily: "PlusJakartaSans_500Medium",
-              fontSize: 15,
-              color: "#A8C5FF",
+              fontSize: 14,
+              color: "#9CA3AF",
             }}
           >
-            {parts.closed ? "Voting has ended" : "Closes in"}
+            {parts.closed ? "Voting ended" : "Close in"}
           </AppText>
         </View>
 
@@ -114,75 +147,62 @@ export function LiveElectionCard({
           disabled={parts.closed}
           accessibilityRole="button"
           accessibilityLabel="Vote"
+          style={{
+            backgroundColor: parts.closed ? "#C5CBD6" : VOTE_RED,
+            borderRadius: 999,
+            paddingVertical: 10,
+            paddingHorizontal: 20,
+            minWidth: 88,
+            alignItems: "center",
+            justifyContent: "center",
+            ...(!parts.closed
+              ? {
+                  shadowColor: VOTE_RED,
+                  shadowOpacity: 0.55,
+                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 4 },
+                  ...(Platform.OS === "android" ? { elevation: 6 } : null),
+                }
+              : null),
+          }}
         >
-          <View
+          <AppText
             style={{
-              backgroundColor: parts.closed ? "#C5CBD6" : "#FFFFFF",
-              borderRadius: 999,
-              paddingVertical: 11,
-              paddingHorizontal: 22,
-              minWidth: 96,
-              alignItems: "center",
-              justifyContent: "center",
+              fontFamily: "PlusJakartaSans_700Bold",
+              fontSize: 15,
+              color: "#FFFFFF",
+              includeFontPadding: false,
             }}
           >
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_700Bold",
-                fontSize: 16,
-                color: parts.closed ? "#6B7280" : BrandColors.electionNavy,
-                includeFontPadding: false,
-              }}
-            >
-              Vote
-            </AppText>
-          </View>
+            Vote
+          </AppText>
         </Pressable>
       </View>
 
+      {/*
+        Black band ≈ 40–45% of card. Digits scale to panel width
+        (bigger than 4.25, under the previous 5.5 overshoot).
+      */}
       <View
+        onLayout={onLedLayout}
         style={{
-          flexDirection: "row",
-          alignItems: "stretch",
-          borderTopWidth: 1,
-          borderTopColor: "rgba(255,255,255,0.15)",
-          paddingTop: 12,
+          backgroundColor: "#0A0A0A",
+          paddingVertical: 18,
+          paddingHorizontal: metrics.padH,
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: 92,
+          borderTopLeftRadius: 22,
+          borderTopRightRadius: 22,
         }}
       >
-        {units.map((unit, index) => (
-          <View
-            key={unit.label}
-            style={{
-              flex: 1,
-              alignItems: "center",
-              borderLeftWidth: index === 0 ? 0 : 1,
-              borderLeftColor: "rgba(255,255,255,0.15)",
-            }}
-          >
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_800ExtraBold",
-                fontSize: 28,
-                lineHeight: 34,
-                color: "#ffffff",
-              }}
-            >
-              {unit.value}
-            </AppText>
-            <AppText
-              numberOfLines={1}
-              style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
-                fontSize: 13,
-                letterSpacing: 0.2,
-                color: "#A8C5FF",
-                marginTop: 4,
-              }}
-            >
-              {unit.label}
-            </AppText>
-          </View>
-        ))}
+        <DotMatrixDisplay
+          value={led}
+          cellSize={metrics.cell}
+          gap={metrics.gap}
+          charGap={metrics.charGap}
+          surround={0}
+        />
       </View>
     </View>
   );

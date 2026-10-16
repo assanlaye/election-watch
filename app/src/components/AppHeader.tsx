@@ -4,6 +4,7 @@ import { BellRing } from "lucide-react-native";
 
 import { AppMenu } from "@/components/AppMenu";
 import { AppText } from "@/components/AppText";
+import { UserProfileButton } from "@/components/UserProfileButton";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
@@ -17,13 +18,13 @@ export function AppHeader() {
 
   return (
     <View
-      className="h-16 flex-row items-center gap-3 border-b px-3"
+      className="h-16 flex-row items-center gap-2 border-b px-3"
       style={{
         backgroundColor: colors.card,
         borderBottomColor: colors.border,
       }}
     >
-      <AppMenu />
+      <UserProfileButton />
       <AppText
         className="ml-1 flex-1 truncate text-xl tracking-wide"
         numberOfLines={1}
@@ -60,6 +61,7 @@ export function AppHeader() {
           ) : null}
         </View>
       </Pressable>
+      <AppMenu />
     </View>
   );
 }

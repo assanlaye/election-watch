@@ -1,0 +1,53 @@
+/** Official UTG student email domain. */
+export const UTG_EMAIL_DOMAIN = "utg.edu.gm";
+
+export function isUtgEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  return normalized.endsWith(`@${UTG_EMAIL_DOMAIN}`);
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/** Digits only — mat numbers are numeric. */
+export function normalizeMatNumber(matNumber: string): string {
+  return matNumber.replace(/\D/g, "");
+}
+
+/**
+ * Split full name into first + last (middle names ignored for email initials).
+ * Requires at least two words.
+ */
+export function parseStudentName(
+  fullName: string,
+): { firstName: string; lastName: string } | null {
+  const parts = fullName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length < 2) return null;
+  return {
+    firstName: parts[0],
+    lastName: parts[parts.length - 1],
+  };
+}
+
+/**
+ * Alassan Saine + 22226129 → as22226129@utg.edu.gm
+ * First letter of first name + first letter of last name + mat + domain.
+ */
+export function buildUtgEmail(
+  fullName: string,
+  matNumber: string,
+): string | null {
+  const parsed = parseStudentName(fullName);
+  const mat = normalizeMatNumber(matNumber);
+  if (!parsed || !mat) return null;
+
+  const a = parsed.firstName[0]?.toLowerCase();
+  const b = parsed.lastName[0]?.toLowerCase();
+  if (!a || !b || !/[a-z]/.test(a) || !/[a-z]/.test(b)) return null;
+
+  return `${a}${b}${mat}@${UTG_EMAIL_DOMAIN}`;
+}

@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HelpCircle, Info, Menu as MenuIcon } from "lucide-react-native";
+import { HelpCircle, Info, MoreHorizontal } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { IosToggle } from "@/components/IosToggle";
@@ -23,11 +23,12 @@ export function AppMenu() {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useThemeColors();
   const setMode = useThemeStore((s) => s.setMode);
-  const slide = useRef(new Animated.Value(-320)).current;
+  // Slide in from the right (menu trigger is on the right)
+  const slide = useRef(new Animated.Value(320)).current;
 
   useEffect(() => {
     Animated.timing(slide, {
-      toValue: open ? 0 : -320,
+      toValue: open ? 0 : 320,
       duration: 220,
       useNativeDriver: true,
     }).start();
@@ -45,8 +46,9 @@ export function AppMenu() {
         accessibilityLabel="Open menu"
         onPress={() => setOpen(true)}
         className="h-10 w-10 items-center justify-center"
+        hitSlop={8}
       >
-        <MenuIcon size={20} color={colors.foreground} />
+        <MoreHorizontal size={22} color={colors.foreground} />
       </Pressable>
 
       <Modal
@@ -58,13 +60,17 @@ export function AppMenu() {
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.backdrop}>
+          <Pressable
+            style={styles.scrim}
+            onPress={() => setOpen(false)}
+          />
           <Animated.View
             style={[
               styles.panel,
               {
                 transform: [{ translateX: slide }],
                 backgroundColor: colors.background,
-                borderRightColor: colors.border,
+                borderLeftColor: colors.border,
                 paddingTop: Math.max(insets.top, 16) + 16,
                 paddingBottom: Math.max(insets.bottom, 16) + 8,
               },
@@ -199,11 +205,6 @@ export function AppMenu() {
               </View>
             </View>
           </Animated.View>
-
-          <Pressable
-            style={styles.scrim}
-            onPress={() => setOpen(false)}
-          />
         </View>
       </Modal>
     </>
@@ -219,7 +220,7 @@ const styles = StyleSheet.create({
     height: "100%",
     width: "88%",
     maxWidth: 384,
-    borderRightWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 24,
   },
   panelInner: {

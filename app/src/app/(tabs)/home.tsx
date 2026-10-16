@@ -14,6 +14,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { LiveElectionCard } from "@/components/LiveElectionCard";
 import { SelectField } from "@/components/SelectField";
 import { ALL_FACULTIES, normalizeFacultyName } from "@/constants/faculties";
@@ -24,6 +25,7 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
 import { getPositionRank } from "@/lib/positions";
+import { useBallotStore } from "@/store/ballotStore";
 
 function RegisteredVotersIcon({
   size = 22,
@@ -291,6 +293,7 @@ export default function HomeScreen() {
       onTouchEnd={onTouchEnd}
     >
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+        <ContentShell>
         <View
           className="border-b px-4 pb-4 pt-6"
           style={{
@@ -362,7 +365,18 @@ export default function HomeScreen() {
               <LiveElectionCard
                 union={selectedUnion || ELECTION_TITLE}
                 year={selectedYear || ELECTION_YEAR}
-                onVote={() => router.push("/candidates")}
+                onVote={() => {
+                  void (async () => {
+                    const store = useBallotStore.getState();
+                    if (!store.hydrated) await store.hydrate();
+                    if (useBallotStore.getState().cast) {
+                      useBallotStore.getState().showDone();
+                      router.push("/vote/ballot");
+                      return;
+                    }
+                    router.push("/vote");
+                  })();
+                }}
               />
 
               <View className="flex-row" style={{ gap: 12 }}>
@@ -770,6 +784,7 @@ export default function HomeScreen() {
             </View>
           </>
         )}
+        </ContentShell>
       </ScrollView>
     </View>
   );

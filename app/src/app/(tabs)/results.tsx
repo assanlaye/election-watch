@@ -3,6 +3,7 @@ import { ScrollView, View, type DimensionValue } from "react-native";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { PageHeader } from "@/components/PageHeader";
 import { SelectField } from "@/components/SelectField";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
@@ -88,6 +89,7 @@ export default function ResultsScreen() {
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+        <ContentShell>
         <PageHeader title="Live Results" />
 
         <View className="gap-5 px-4 py-4">
@@ -237,6 +239,7 @@ export default function ResultsScreen() {
             );
           })}
         </View>
+        </ContentShell>
       </ScrollView>
     </View>
   );

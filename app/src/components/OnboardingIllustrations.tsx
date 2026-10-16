@@ -1,19 +1,15 @@
-import { useEffect, useMemo } from "react";
-import { Dimensions, Image, View } from "react-native";
+import { useMemo } from "react";
+import { Image, useWindowDimensions, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   Easing,
-  Extrapolation,
   FadeIn,
   FadeInDown,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSpring,
-  withTiming,
 } from "react-native-reanimated";
+
+/** Match onboarding footer copy crossfade (opacity + slight rise). */
+const FOOTER_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const FOOTER_MS = 560;
 
 import { AppText } from "@/components/AppText";
 import { CandidateCard } from "@/components/CandidateCard";
@@ -23,7 +19,6 @@ import { dummyUserAppData } from "@/data/dummy";
 import { ELECTION_TITLE, ELECTION_YEAR, type Announcement } from "@/data/types";
 
 const p = candidateProfiles;
-const SCREEN_W = Dimensions.get("window").width;
 
 type Frame = {
   source: number | string | { uri: string };
@@ -31,8 +26,6 @@ type Frame = {
   top: number;
   left: number;
 };
-
-const ORBIT_PERIOD_MS = 28000;
 
 function portraitShadow(size: number) {
   return {
@@ -63,118 +56,29 @@ function PortraitImage({ source, size }: { source: Frame["source"]; size: number
   );
 }
 
-/** Fixed hub portrait — pops in, stays put. */
-function CenterPortrait({
+/** Static honeycomb portrait at a fixed hex slot. */
+function StaticPortrait({
   source,
   size,
-  hubX,
-  hubY,
+  left,
+  top,
 }: {
   source: Frame["source"];
   size: number;
-  hubX: number;
-  hubY: number;
+  left: number;
+  top: number;
 }) {
-  const progress = useSharedValue(0);
-
-  useEffect(() => {
-    progress.value = withDelay(
-      50,
-      withSpring(1, { damping: 13, stiffness: 160, mass: 0.8 }),
-    );
-  }, [progress]);
-
-  const style = useAnimatedStyle(() => {
-    const t = progress.value;
-    return {
-      opacity: interpolate(t, [0, 0.2, 1], [0, 1, 1], Extrapolation.CLAMP),
-      transform: [
-        {
-          scale: interpolate(t, [0, 1], [0.45, 1], Extrapolation.CLAMP),
-        },
-      ],
-    };
-  });
-
   return (
-    <Animated.View
-      style={[
-        {
-          position: "absolute",
-          left: hubX - size / 2,
-          top: hubY - size / 2,
-          ...portraitShadow(size),
-        },
-        style,
-      ]}
+    <View
+      style={{
+        position: "absolute",
+        left,
+        top,
+        ...portraitShadow(size),
+      }}
     >
       <PortraitImage source={source} size={size} />
-    </Animated.View>
-  );
-}
-
-/**
- * Ring portrait — blooms out from the hub, then slowly orbits while staying upright.
- */
-function OrbitPortrait({
-  source,
-  size,
-  hubX,
-  hubY,
-  radius,
-  baseAngleDeg,
-  index,
-  orbit,
-}: {
-  source: Frame["source"];
-  size: number;
-  hubX: number;
-  hubY: number;
-  radius: number;
-  baseAngleDeg: number;
-  index: number;
-  orbit: Animated.SharedValue<number>;
-}) {
-  const enter = useSharedValue(0);
-
-  useEffect(() => {
-    enter.value = withDelay(
-      160 + index * 75,
-      withSpring(1, { damping: 15, stiffness: 140, mass: 0.8 }),
-    );
-  }, [enter, index]);
-
-  const style = useAnimatedStyle(() => {
-    const t = enter.value;
-    const angle =
-      ((baseAngleDeg + orbit.value * 360) * Math.PI) / 180;
-    const r = radius * interpolate(t, [0, 1], [0.2, 1], Extrapolation.CLAMP);
-    return {
-      opacity: interpolate(t, [0, 0.15, 1], [0, 1, 1], Extrapolation.CLAMP),
-      transform: [
-        { translateX: Math.cos(angle) * r },
-        { translateY: Math.sin(angle) * r },
-        {
-          scale: interpolate(t, [0, 1], [0.55, 1], Extrapolation.CLAMP),
-        },
-      ],
-    };
-  });
-
-  return (
-    <Animated.View
-      style={[
-        {
-          position: "absolute",
-          left: hubX - size / 2,
-          top: hubY - size / 2,
-          ...portraitShadow(size),
-        },
-        style,
-      ]}
-    >
-      <PortraitImage source={source} size={size} />
-    </Animated.View>
+    </View>
   );
 }
 
@@ -185,7 +89,8 @@ function HoneycombCluster({
   center: Frame["source"];
   ring: Frame["source"][];
 }) {
-  const width = Math.min(SCREEN_W, 440);
+  const { width: windowW } = useWindowDimensions();
+  const width = Math.min(windowW, 440);
   const height = width * 1.08;
   const size = width * 0.3;
   const centerSize = width * 0.34;
@@ -193,23 +98,6 @@ function HoneycombCluster({
   const cy = height / 2;
   const radius = width * 0.36;
   const angles = [-90, -30, 30, 90, 150, 210];
-
-  const orbit = useSharedValue(0);
-
-  useEffect(() => {
-    // Start orbit after the ring has mostly assembled
-    orbit.value = withDelay(
-      900,
-      withRepeat(
-        withTiming(1, {
-          duration: ORBIT_PERIOD_MS,
-          easing: Easing.linear,
-        }),
-        -1,
-        false,
-      ),
-    );
-  }, [orbit]);
 
   return (
     <View
@@ -220,25 +108,23 @@ function HoneycombCluster({
         justifyContent: "center",
       }}
     >
-      {/* Ring under center so hub stays on top */}
-      {ring.map((source, index) => (
-        <OrbitPortrait
-          key={`orbit-${index}`}
-          source={source}
-          size={size}
-          hubX={cx}
-          hubY={cy}
-          radius={radius}
-          baseAngleDeg={angles[index]!}
-          index={index}
-          orbit={orbit}
-        />
-      ))}
-      <CenterPortrait
+      {ring.map((source, index) => {
+        const angle = (angles[index]! * Math.PI) / 180;
+        return (
+          <StaticPortrait
+            key={`ring-${index}`}
+            source={source}
+            size={size}
+            left={cx + Math.cos(angle) * radius - size / 2}
+            top={cy + Math.sin(angle) * radius - size / 2}
+          />
+        );
+      })}
+      <StaticPortrait
         source={center}
         size={centerSize}
-        hubX={cx}
-        hubY={cy}
+        left={cx - centerSize / 2}
+        top={cy - centerSize / 2}
       />
     </View>
   );
@@ -301,11 +187,12 @@ export function CandidatesCluster() {
     return map;
   }, [candidates]);
 
-  const width = Math.min(SCREEN_W - 40, 360);
+  const { width: windowW } = useWindowDimensions();
+  const width = Math.min(windowW - 40, 360);
   const fadeH = Math.round(CANDIDATES_LIST_BURY * 2.4);
 
   return (
-    <View style={{ width, alignSelf: "center" }}>
+    <View pointerEvents="none" style={{ width, alignSelf: "center" }}>
       <View style={{ gap: 10 }}>
         {preview.map((candidate, index) => (
           <Animated.View
@@ -329,11 +216,8 @@ export function CandidatesCluster() {
         ))}
       </View>
 
-      <Animated.View
+      <View
         pointerEvents="none"
-        entering={FadeIn.delay(
-          STAGGER_BASE_MS + preview.length * STAGGER_MS + 40,
-        ).duration(480)}
         style={{
           position: "absolute",
           left: -20,
@@ -353,7 +237,7 @@ export function CandidatesCluster() {
           locations={[0, 0.2, 0.45, 0.72, 1]}
           style={{ flex: 1 }}
         />
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -470,21 +354,24 @@ function OnboardingNotifCard({
   );
 }
 
-/** How much of the LiveElectionCard tucks under the white sheet (countdown hidden). */
-export const VOTE_CARD_BURY = 78;
+/** How much of the LiveElectionCard tucks under the white sheet (LED panel hidden). */
+export const VOTE_CARD_BURY = 104;
 
 /**
  * Vote from home — stacked iPhone notifications + LiveElectionCard docked
  * at the bottom so only the title row + Vote pill peek above the sheet.
  */
 export function VoteFromHomeVisual() {
-  const width = SCREEN_W;
-  const height = Math.round(Math.min(SCREEN_W * 1.08, 460));
+  const { width: windowW } = useWindowDimensions();
+  // Cap like honeycomb — don't span full iPad width
+  const width = Math.min(windowW - 48, 420);
+  const height = Math.round(Math.min(width * 1.08, 460));
   const front = dummyUserAppData.announcements.find((a) => a.id === "a3");
   const back = dummyUserAppData.announcements.find((a) => a.id === "a1");
 
   return (
     <View
+      pointerEvents="none"
       style={{
         width,
         height,
@@ -553,8 +440,14 @@ export function VoteFromHomeVisual() {
         </View>
       ) : null}
 
-      {/* Docked under the white sheet — edge-to-edge, title + Vote peek */}
-      <View
+      {/* Same motion as “Vote from anywhere” footer: fade + slight rise */}
+      <Animated.View
+        entering={FadeIn.duration(FOOTER_MS)
+          .easing(FOOTER_EASE)
+          .withInitialValues({
+            opacity: 0,
+            transform: [{ translateY: 12 }],
+          })}
         style={{
           position: "absolute",
           left: 0,
@@ -569,7 +462,7 @@ export function VoteFromHomeVisual() {
         }}
       >
         <LiveElectionCard union={ELECTION_TITLE} year={ELECTION_YEAR} />
-      </View>
+      </Animated.View>
     </View>
   );
 }

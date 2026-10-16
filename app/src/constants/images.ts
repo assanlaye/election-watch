@@ -6,6 +6,7 @@ export const images = {
   voterIcon: require("../../assets/icons/voter-729479.png"),
   invalidVotesIcon: require("../../assets/icons/invalid-votes.png"),
   utgFaraba: require("../../assets/images/utg-faraba.jpg"),
+  voteHeaderStudents: require("../../assets/images/vote-header-students.jpg"),
   onboardingVoteHome: require("../../assets/images/onboarding-vote-home.jpg"),
 };
 

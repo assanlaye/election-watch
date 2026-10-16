@@ -1,19 +1,22 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useRouter } from "expo-router";
 
 import { CandidateCard } from "@/components/CandidateCard";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { PageHeader } from "@/components/PageHeader";
 import { PhotoPreviewModal } from "@/components/SelectField";
 import { AppText } from "@/components/AppText";
 import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { TABLET_MIN } from "@/lib/layout";
 import { getPositionRank } from "@/lib/positions";
 
 export default function CandidatesScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const {
     data: { candidates, positions },
   } = usePublicAppData();
@@ -24,6 +27,8 @@ export default function CandidatesScreen() {
     src: string | number | { uri?: string };
     alt: string;
   } | null>(null);
+
+  const isTablet = width >= TABLET_MIN;
 
   const orderedPositions = useMemo(
     () => [...positions].sort((a, b) => getPositionRank(a) - getPositionRank(b)),
@@ -58,59 +63,84 @@ export default function CandidatesScreen() {
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
-        <PageHeader title="Candidates" />
+        <ContentShell>
+          <PageHeader title="Candidates" />
 
-        <View className="px-4 py-3.5">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View className="flex-row gap-2.5">
-              {["All", ...orderedPositions].map((pos) => {
-                const active = activePosition === pos;
-                return (
-                  <Pressable
-                    key={pos}
-                    onPress={() => setActivePosition(pos)}
-                    className="shrink-0 rounded-full px-4 py-2.5"
-                    style={{
-                      backgroundColor: active
-                        ? BrandColors.electionNavy
-                        : colors.muted,
-                    }}
-                  >
-                    <AppText
-                      className="text-sm"
+          <View className="px-4 py-3.5">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View className="flex-row gap-2.5">
+                {["All", ...orderedPositions].map((pos) => {
+                  const active = activePosition === pos;
+                  return (
+                    <Pressable
+                      key={pos}
+                      onPress={() => setActivePosition(pos)}
+                      className="shrink-0 rounded-full px-4 py-2.5"
                       style={{
-                        fontFamily: "PlusJakartaSans_600SemiBold",
-                        color: active
-                          ? "#ffffff"
-                          : colors.mutedForeground,
+                        backgroundColor: active
+                          ? BrandColors.electionNavy
+                          : colors.muted,
                       }}
                     >
-                      {pos}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
-        </View>
+                      <AppText
+                        className="text-sm"
+                        style={{
+                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          color: active
+                            ? "#ffffff"
+                            : colors.mutedForeground,
+                        }}
+                      >
+                        {pos}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
 
-        <View className="gap-3 px-4">
-          {filtered.map((candidate) => {
-            const positionCandidates =
-              sortedByPosition[candidate.position] ?? [];
-            return (
-              <CandidateCard
-                key={candidate.id}
-                candidate={candidate}
-                positionCandidates={positionCandidates}
-                onPress={() => router.push(`/candidates/${candidate.id}`)}
-                onPhotoPress={() =>
-                  setPreview({ src: candidate.photo, alt: candidate.name })
-                }
-              />
-            );
-          })}
-        </View>
+          <View
+            className="px-4"
+            style={
+              isTablet
+                ? {
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    marginHorizontal: -6,
+                  }
+                : { gap: 12 }
+            }
+          >
+            {filtered.map((candidate) => {
+              const positionCandidates =
+                sortedByPosition[candidate.position] ?? [];
+              return (
+                <View
+                  key={candidate.id}
+                  style={
+                    isTablet
+                      ? {
+                          width: "50%",
+                          paddingHorizontal: 6,
+                          marginBottom: 12,
+                        }
+                      : { width: "100%" }
+                  }
+                >
+                  <CandidateCard
+                    candidate={candidate}
+                    positionCandidates={positionCandidates}
+                    onPress={() => router.push(`/candidates/${candidate.id}`)}
+                    onPhotoPress={() =>
+                      setPreview({ src: candidate.photo, alt: candidate.name })
+                    }
+                  />
+                </View>
+              );
+            })}
+          </View>
+        </ContentShell>
       </ScrollView>
 
       <PhotoPreviewModal

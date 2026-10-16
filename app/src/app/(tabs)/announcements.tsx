@@ -4,6 +4,7 @@ import { AlertCircle, Award, Info } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { PageHeader } from "@/components/PageHeader";
 import { BrandColors } from "@/constants/themeColors";
 import type { Announcement } from "@/data/types";
@@ -132,6 +133,7 @@ export default function AnnouncementsScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
+        <ContentShell>
         <PageHeader title="Announcements" />
 
         <View style={{ paddingHorizontal: 16, gap: 12 }}>
@@ -156,6 +158,7 @@ export default function AnnouncementsScreen() {
             ))
           )}
         </View>
+        </ContentShell>
       </ScrollView>
     </View>
   );

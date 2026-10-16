@@ -1,13 +1,46 @@
-import { View } from "react-native";
-import { Tabs } from "expo-router";
+import { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
+import { Tabs, useRouter } from "expo-router";
+import { useAuth } from "@clerk/expo";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
+import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { getOnboardingDone } from "@/lib/storage";
 
 export default function TabsLayout() {
   const { colors } = useThemeColors();
+  const { isLoaded, isSignedIn } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoaded || isSignedIn) return;
+
+    let cancelled = false;
+    void (async () => {
+      const onboardingDone = await getOnboardingDone();
+      if (cancelled) return;
+      // Unsigned: onboarding first, then auth — never jump straight past intro.
+      router.replace(onboardingDone ? "/sign-in" : "/onboarding");
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn, router]);
+
+  if (!isLoaded || !isSignedIn) {
+    return (
+      <View
+        className="flex-1 items-center justify-center"
+        style={{ backgroundColor: colors.background }}
+      >
+        <ActivityIndicator color={BrandColors.electionNavy} />
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -26,10 +59,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="candidates" />
           <Tabs.Screen name="results" />
           <Tabs.Screen name="parties" />
-          <Tabs.Screen
-            name="announcements"
-            options={{ href: null }}
-          />
+          <Tabs.Screen name="announcements" options={{ href: null }} />
           <Tabs.Screen name="faq" options={{ href: null }} />
           <Tabs.Screen name="about" options={{ href: null }} />
         </Tabs>

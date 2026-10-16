@@ -16,6 +16,7 @@ import {
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { ContentShell } from "@/components/ContentShell";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
@@ -127,13 +128,17 @@ export default function FaqScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 20,
           paddingBottom: navClearance,
-          gap: 12,
         }}
         showsVerticalScrollIndicator={false}
       >
+        <ContentShell
+          style={{
+            paddingHorizontal: 16,
+            paddingTop: 20,
+            gap: 12,
+          }}
+        >
         {FAQ_ITEMS.map((item, index) => {
           const open = openIndex === index;
           return (
@@ -207,6 +212,7 @@ export default function FaqScreen() {
             </AppText>
           </Pressable>
         </View>
+        </ContentShell>
       </ScrollView>
 
       <Modal

@@ -21,3 +21,27 @@ export async function getStoredTheme(): Promise<ThemeMode | null> {
 export async function setStoredTheme(theme: ThemeMode): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.theme, theme);
 }
+
+export async function getBallotCast(): Promise<boolean> {
+  const value = await AsyncStorage.getItem(STORAGE_KEYS.ballotCast);
+  return value === "true";
+}
+
+export async function setBallotCast(station?: string): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEYS.ballotCast, "true");
+  if (station) {
+    await AsyncStorage.setItem(STORAGE_KEYS.ballotStation, station);
+  }
+}
+
+export async function getBallotStation(): Promise<string | null> {
+  return AsyncStorage.getItem(STORAGE_KEYS.ballotStation);
+}
+
+/** Clears local ballot lock so the same account can vote again (testing). */
+export async function clearBallotCast(): Promise<void> {
+  await AsyncStorage.multiRemove([
+    STORAGE_KEYS.ballotCast,
+    STORAGE_KEYS.ballotStation,
+  ]);
+}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Image,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -110,6 +110,7 @@ export default function OnboardingScreen() {
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: winW, height: winH } = useWindowDimensions();
 
   // 0 → 1 during an overlapping crossfade
   const cross = useSharedValue(1);
@@ -125,9 +126,8 @@ export default function OnboardingScreen() {
   const isVoteSlide = current === 2;
   const Cluster = slide.Cluster;
   const OutgoingCluster = outSlide?.Cluster;
-  const chromeColor = isVoteSlide
-    ? "rgba(15,23,41,0.85)"
-    : "rgba(255,255,255,0.95)";
+  // Always light — campus photos (and the green fallback) are dark.
+  const chromeColor = "rgba(255,255,255,0.95)";
   const candidatesBury = isCandidatesSlide ? CANDIDATES_LIST_BURY : 0;
   const voteBury = isVoteSlide ? VOTE_CARD_BURY : 0;
 
@@ -149,7 +149,8 @@ export default function OnboardingScreen() {
       setCurrent(next);
 
       overlapping.value = 1;
-      cascadeIn.value = next === 1 ? 1 : 0;
+      // Candidates + vote visuals own their entrance (footer-like for vote card)
+      cascadeIn.value = next === 1 || next === 2 ? 1 : 0;
       cross.value = 0;
 
       voteBg.value = withTiming(next === 2 ? 1 : 0, {
@@ -170,7 +171,7 @@ export default function OnboardingScreen() {
 
   const finish = async () => {
     await setOnboardingDone();
-    router.replace("/home");
+    router.replace("/sign-in");
   };
 
   const outgoingClusterStyle = useAnimatedStyle(() => {
@@ -193,7 +194,7 @@ export default function OnboardingScreen() {
     if (overlapping.value === 0) {
       return { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] };
     }
-    // Candidates cascade handles its own entrance — keep wrapper fully visible
+    // Candidates / vote handle their own entrance — keep wrapper fully visible
     if (cascadeIn.value === 1) {
       return { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] };
     }
@@ -253,26 +254,46 @@ export default function OnboardingScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.campusBg, { pointerEvents: "none" }]}>
-        <Animated.View style={[StyleSheet.absoluteFill, farabaStyle]}>
-          <Image
-            source={images.utgFaraba}
-            style={styles.campusImage}
-            resizeMode="cover"
-          />
-        </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, lifestyleStyle]}>
-          <Image
-            source={images.onboardingVoteHome}
-            style={[styles.campusImage, { height: "108%", top: "-8%" }]}
-            resizeMode="cover"
-          />
-        </Animated.View>
-        <Animated.View style={[styles.photoScrim, scrimStyle]} />
+      {/*
+        Use Animated.Image (not Image inside opacity-animated Views).
+        Release/Fabric often fails to composite bitmap children when only
+        the wrapper opacity is driven by Reanimated — leaving the green root.
+      */}
+      <View style={styles.campusBg} pointerEvents="none">
+        <Animated.Image
+          source={images.utgFaraba}
+          style={[
+            styles.campusImage,
+            { width: winW, height: winH, opacity: 0.72 },
+            farabaStyle,
+          ]}
+          resizeMode="cover"
+        />
+        <Animated.Image
+          source={images.onboardingVoteHome}
+          style={[
+            styles.campusImage,
+            {
+              width: winW,
+              height: winH * 1.08,
+              top: -winH * 0.08,
+              opacity: 0,
+            },
+            lifestyleStyle,
+          ]}
+          resizeMode="cover"
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.photoScrim, { opacity: 1 }, scrimStyle]}
+        />
       </View>
 
-      <View style={[styles.stage, { paddingTop: insets.top + 28 }]}>
-        <View style={styles.topBar}>
+      <View
+        style={[styles.stage, { paddingTop: insets.top + 28 }]}
+        pointerEvents="box-none"
+      >
+        <View style={styles.topBar} pointerEvents="box-none">
           <View style={styles.topBarSide}>
             {!isFirst ? (
               <Animated.View
@@ -313,6 +334,7 @@ export default function OnboardingScreen() {
         </View>
 
         <View
+          pointerEvents="none"
           style={[
             styles.clusterWrap,
             isVoteSlide
@@ -346,6 +368,7 @@ export default function OnboardingScreen() {
             </Animated.View>
           ) : null}
           <Animated.View
+            pointerEvents="none"
             style={[
               styles.clusterLayer,
               current === 1 || current === 2
@@ -365,7 +388,7 @@ export default function OnboardingScreen() {
           { paddingBottom: Math.max(insets.bottom, 16) + 12 },
         ]}
       >
-        <View style={styles.copyStack}>
+        <View style={styles.copyStack} pointerEvents="box-none">
           {outSlide ? (
             <Animated.View
               pointerEvents="none"
@@ -375,7 +398,10 @@ export default function OnboardingScreen() {
               <AppText style={styles.description}>{outSlide.description}</AppText>
             </Animated.View>
           ) : null}
-          <Animated.View style={[styles.copyLayer, incomingCopyStyle]}>
+          <Animated.View
+            pointerEvents="box-none"
+            style={[styles.copyLayer, incomingCopyStyle]}
+          >
             <AppText style={styles.title}>{slide.title}</AppText>
             <AppText style={styles.description}>{slide.description}</AppText>
           </Animated.View>
@@ -392,6 +418,10 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
+        {/*
+          Navy fill on a View (always paints). Pressable fills it with
+          collapsable={false} so Android doesn't shrink the hit target to the label.
+        */}
         <View style={styles.ctaChrome}>
           <Pressable
             onPress={() => {
@@ -400,6 +430,9 @@ export default function OnboardingScreen() {
               else animateTo(current + 1);
             }}
             accessibilityRole="button"
+            accessibilityLabel={isLast ? "Get Started" : "Continue"}
+            android_ripple={{ color: "rgba(255,255,255,0.14)" }}
+            collapsable={false}
             style={({ pressed }) => [
               styles.ctaPressable,
               pressed ? styles.ctaPressed : null,
@@ -425,9 +458,9 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   campusImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: "100%",
-    height: "100%",
+    position: "absolute",
+    left: 0,
+    top: 0,
   },
   photoScrim: {
     ...StyleSheet.absoluteFillObject,
@@ -539,8 +572,8 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 999,
     backgroundColor: BUTTON_BG,
-    overflow: "hidden",
     alignSelf: "stretch",
+    overflow: "hidden",
   },
   ctaPressable: {
     flex: 1,

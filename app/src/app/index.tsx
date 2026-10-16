@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Image, View } from "react-native";
+import { ActivityIndicator, Image, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useAuth } from "@clerk/expo";
 
 import { AppText } from "@/components/AppText";
 import { images } from "@/constants/images";
@@ -9,31 +10,45 @@ import { getOnboardingDone } from "@/lib/storage";
 
 export default function SplashGate() {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const { isLoaded, isSignedIn } = useAuth();
+  const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 2800);
+    const timer = setTimeout(() => setSplashDone(true), 2800);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!splashDone || !isLoaded) return;
 
     let cancelled = false;
     void (async () => {
-      const done = await getOnboardingDone();
+      // Order is fixed: onboarding → sign-in → tabs (never auth before intro).
+      const onboardingDone = await getOnboardingDone();
       if (cancelled) return;
-      router.replace(done ? "/home" : "/onboarding");
+
+      if (!isSignedIn && !onboardingDone) {
+        router.replace("/onboarding");
+        return;
+      }
+      if (!isSignedIn) {
+        router.replace("/sign-in");
+        return;
+      }
+      router.replace("/home");
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [ready, router]);
+  }, [splashDone, isLoaded, isSignedIn, router]);
 
   return (
     <View className="flex-1 bg-white">
-      <View className="flex-1 items-center justify-center px-6" style={{ marginTop: -64 }}>
+      <View
+        className="flex-1 items-center justify-center px-6"
+        style={{ marginTop: -64 }}
+      >
         <Image
           source={images.logo}
           style={{ width: 80, height: 80 }}
@@ -59,6 +74,12 @@ export default function SplashGate() {
             Watch
           </AppText>
         </View>
+        {splashDone && !isLoaded ? (
+          <ActivityIndicator
+            className="mt-8"
+            color={BrandColors.electionNavy}
+          />
+        ) : null}
       </View>
 
       <View className="items-center px-6 pb-14">

@@ -21,6 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
+import { NAV_MAX } from "@/lib/layout";
 
 const BAR_BG = "#162B5A";
 const ACTIVE_FG = "#162B5A";
@@ -210,10 +211,14 @@ export function BottomNav() {
         {
           paddingHorizontal: FLOATING_NAV_SIDE_INSET,
           bottom,
+          alignItems: "center",
         },
       ]}
     >
-      <View style={[styles.bar, styles.shadow]} onLayout={onBarLayout}>
+      <View
+        style={[styles.bar, styles.shadow, { maxWidth: NAV_MAX }]}
+        onLayout={onBarLayout}
+      >
         {tabs.map((tab, index) => {
           const active = index === activeIndex;
           return (
