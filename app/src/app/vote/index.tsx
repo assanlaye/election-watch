@@ -160,10 +160,24 @@ export default function VoteStationScreen() {
     ? getFacultyAcronym(pendingStation)
     : "";
 
+  const pendingTileIndex = pendingStation
+    ? ALL_FACULTIES.indexOf(pendingStation as (typeof ALL_FACULTIES)[number])
+    : -1;
+  const pendingTile =
+    STATION_TILES[pendingTileIndex >= 0 ? pendingTileIndex : 0] ??
+    STATION_TILES[0];
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Hero header */}
-      <View style={{ width: "100%", overflow: "hidden" }}>
+      <View
+        style={{
+          width: "100%",
+          overflow: "hidden",
+          borderBottomLeftRadius: 28,
+          borderBottomRightRadius: 28,
+        }}
+      >
         <Image
           source={images.voteHeaderStudents}
           style={StyleSheet.absoluteFillObject}
@@ -181,7 +195,7 @@ export default function VoteStationScreen() {
         <View
           style={{
             paddingTop: insets.top + 4,
-            paddingBottom: 20,
+            paddingBottom: 36,
           }}
         >
           <View
@@ -215,12 +229,12 @@ export default function VoteStationScreen() {
                 gap: 6,
               }}
             >
-              <MapPin size={16} color="rgba(255,255,255,0.9)" />
+              <MapPin size={18} color="rgba(255,255,255,0.9)" />
               <AppText
                 style={{
                   fontFamily: "PlusJakartaSans_700Bold",
-                  fontSize: 14,
-                  letterSpacing: 1,
+                  fontSize: 16,
+                  letterSpacing: 0.8,
                   color: "rgba(255,255,255,0.95)",
                   textTransform: "uppercase",
                 }}
@@ -247,12 +261,25 @@ export default function VoteStationScreen() {
               style={{
                 fontFamily: "PlusJakartaSans_400Regular",
                 fontSize: 14,
-                lineHeight: 20,
+                lineHeight: 22,
                 color: "rgba(255,255,255,0.88)",
                 maxWidth: 340,
+                marginBottom: 8,
               }}
             >
-              Choose the school you study at. This will be your polling station.
+              Choose the{" "}
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontSize: 14,
+                  lineHeight: 22,
+                  color: "#0f1729",
+                  backgroundColor: BrandColors.gold,
+                }}
+              >
+                school you study at
+              </AppText>
+              . This will be your polling station.
             </AppText>
           </View>
         </View>
@@ -565,7 +592,7 @@ export default function VoteStationScreen() {
                       justifyContent: "center",
                       paddingVertical: 14,
                       borderRadius: 980,
-                      backgroundColor: BrandColors.electionNavy,
+                      backgroundColor: pendingTile.bg,
                       opacity: pressed ? 0.9 : 1,
                     })}
                   >
@@ -573,7 +600,7 @@ export default function VoteStationScreen() {
                       style={{
                         fontFamily: "PlusJakartaSans_600SemiBold",
                         fontSize: 16,
-                        color: "#ffffff",
+                        color: pendingTile.fg,
                       }}
                     >
                       Confirm

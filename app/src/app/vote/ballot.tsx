@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, ShieldAlert } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 
@@ -235,145 +235,216 @@ export default function VoteBallotScreen() {
       candidate: (typeof candidates)[number];
     }[];
 
+    const SHEET_BG = "#F4F6FA";
+
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <BallotHeader
-          title="Review your ballot"
-          onBack={headerBack}
-          insetTop={insets.top}
-        />
-        <ScrollView
-          contentContainerStyle={{
-            padding: 16,
-            paddingBottom: insets.bottom + 120,
-            gap: 12,
-          }}
-        >
-          <View
-            style={{
-              borderRadius: 16,
-              backgroundColor: "#FEF3C7",
-              borderWidth: 1,
-              borderColor: "#F59E0B",
-              padding: 14,
-              gap: 6,
-            }}
-          >
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_700Bold",
-                fontSize: 14,
-                color: "#92400E",
-              }}
-            >
-              You can only vote once
-            </AppText>
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_400Regular",
-                fontSize: 13,
-                lineHeight: 19,
-                color: "#92400E",
-              }}
-            >
-              Review your choices carefully. After you submit, you cannot change
-              or undo your ballot.
-            </AppText>
-          </View>
-
-          {pollingStation ? (
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_500Medium",
-                fontSize: 13,
-                color: colors.mutedForeground,
-              }}
-            >
-              Station: {pollingStation}
-            </AppText>
-          ) : null}
-
-          {rows.map(({ position, candidate }) => (
-            <View
-              key={position}
-              style={{
-                flexDirection: "row",
-                gap: 12,
-                alignItems: "center",
-                padding: 12,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-              }}
-            >
-              <Image
-                source={resolveCandidatePhoto(candidate.photo)}
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 12,
-                  backgroundColor: colors.muted,
-                }}
-                contentFit="cover"
-              />
-              <View style={{ flex: 1 }}>
-                <AppText
-                  style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
-                    fontSize: 12,
-                    color: colors.mutedForeground,
-                  }}
-                >
-                  {position}
-                </AppText>
-                <AppText
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    fontSize: 15,
-                    color: colors.foreground,
-                  }}
-                >
-                  {candidate.name}
-                </AppText>
-              </View>
-            </View>
-          ))}
-        </ScrollView>
-
+      <View style={{ flex: 1, backgroundColor: BrandColors.electionNavy }}>
+        {/* Title sits on navy — sheet starts below */}
         <View
           style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            padding: 16,
-            paddingBottom: Math.max(insets.bottom, 16) + 8,
-            backgroundColor: colors.card,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
+            paddingTop: insets.top + 20,
+            paddingHorizontal: 16,
+            paddingBottom: 18,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
           }}
         >
           <Pressable
-            onPress={() => void submit()}
+            onPress={headerBack}
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
+            accessibilityLabel="Back"
             style={{
+              width: 40,
+              height: 40,
               alignItems: "center",
-              borderRadius: 999,
-              paddingVertical: 16,
-              backgroundColor: BrandColors.electionNavy,
+              justifyContent: "center",
+              marginLeft: -6,
             }}
           >
+            <ChevronLeft size={26} color="#ffffff" strokeWidth={2.25} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
             <AppText
               style={{
                 fontFamily: "PlusJakartaSans_700Bold",
-                fontSize: 16,
+                fontSize: 20,
+                letterSpacing: -0.3,
                 color: "#ffffff",
               }}
             >
-              Submit ballot
+              Review your ballot
             </AppText>
-          </Pressable>
+            {pollingStation ? (
+              <AppText
+                numberOfLines={2}
+                style={{
+                  marginTop: 8,
+                  fontFamily: "PlusJakartaSans_400Regular",
+                  fontSize: 15,
+                  lineHeight: 20,
+                  color: "rgba(255,255,255,0.78)",
+                }}
+              >
+                {pollingStation}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Light sheet from under the title (onboarding-style top radii) */}
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: SHEET_BG,
+            borderTopLeftRadius: 36,
+            borderTopRightRadius: 36,
+            overflow: "hidden",
+            shadowColor: "#000",
+            shadowOpacity: 0.12,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: -4 },
+            elevation: 12,
+          }}
+        >
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              paddingHorizontal: 20,
+              paddingTop: 24,
+              paddingBottom: 28,
+              gap: 12,
+            }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: 14,
+                borderRadius: 20,
+                backgroundColor: "#EEF2F8",
+                paddingVertical: 16,
+                paddingHorizontal: 16,
+                overflow: "hidden",
+              }}
+            >
+              <View
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 4,
+                  backgroundColor: BrandColors.electionNavy,
+                }}
+              />
+              <ShieldAlert
+                size={22}
+                color={BrandColors.electionNavy}
+                strokeWidth={2.25}
+                style={{ marginTop: 1 }}
+              />
+              <View style={{ flex: 1, gap: 4, paddingRight: 4 }}>
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 14,
+                    color: BrandColors.electionNavy,
+                  }}
+                >
+                  You can only vote once
+                </AppText>
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_400Regular",
+                    fontSize: 13,
+                    lineHeight: 19,
+                    color: "#3D4F6F",
+                  }}
+                >
+                  Review your choices carefully. After you submit, you cannot
+                  change or undo your ballot.
+                </AppText>
+              </View>
+            </View>
+
+            {rows.map(({ position, candidate }) => (
+              <View
+                key={position}
+                style={{
+                  flexDirection: "row",
+                  gap: 16,
+                  alignItems: "center",
+                  paddingVertical: 16,
+                  paddingHorizontal: 16,
+                  borderRadius: 20,
+                  backgroundColor: "#ffffff",
+                }}
+              >
+                <Image
+                  source={resolveCandidatePhoto(candidate.photo)}
+                  style={{
+                    width: 72,
+                    height: 72,
+                    borderRadius: 18,
+                    backgroundColor: "#E6E9F0",
+                  }}
+                  contentFit="cover"
+                />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <AppText
+                    style={{
+                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontSize: 13,
+                      color: "#5B6475",
+                    }}
+                  >
+                    {position}
+                  </AppText>
+                  <AppText
+                    numberOfLines={2}
+                    style={{
+                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontSize: 17,
+                      lineHeight: 22,
+                      color: "#0F1729",
+                    }}
+                  >
+                    {candidate.name}
+                  </AppText>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+
+          <View
+            style={{
+              paddingHorizontal: 24,
+              paddingTop: 12,
+              paddingBottom: Math.max(insets.bottom, 16) + 8,
+            }}
+          >
+            <Pressable
+              onPress={() => void submit()}
+              style={{
+                alignItems: "center",
+                borderRadius: 999,
+                paddingVertical: 16,
+                backgroundColor: BrandColors.electionNavy,
+              }}
+            >
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: 16,
+                  color: "#ffffff",
+                }}
+              >
+                Submit ballot
+              </AppText>
+            </Pressable>
+          </View>
         </View>
       </View>
     );
@@ -395,13 +466,20 @@ export default function VoteBallotScreen() {
     );
   }
 
+  const step = positionIndex + 1;
+  const totalSteps = ballotPositions.length;
+  const percentComplete =
+    totalSteps > 0 ? Math.round((step / totalSteps) * 100) : 0;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <BallotHeader
         title={`Vote For ${currentPosition}`}
         onBack={headerBack}
         insetTop={insets.top}
-        subtitle={`${positionIndex + 1} of ${ballotPositions.length}`}
+        step={step}
+        totalSteps={totalSteps}
+        percentComplete={percentComplete}
       />
       <ScrollView
         contentContainerStyle={{
@@ -424,49 +502,65 @@ export default function VoteBallotScreen() {
   );
 }
 
+const PROGRESS_ACTIVE = "#E85A3C";
+
 function BallotHeader({
   title,
-  subtitle,
   onBack,
   insetTop,
+  step,
+  totalSteps,
+  percentComplete,
 }: {
   title: string;
-  subtitle?: string;
   onBack: () => void;
   insetTop: number;
+  step?: number;
+  totalSteps?: number;
+  percentComplete?: number;
 }) {
   const { colors } = useThemeColors();
+  const showProgress =
+    typeof step === "number" &&
+    typeof totalSteps === "number" &&
+    totalSteps > 0 &&
+    typeof percentComplete === "number";
+
   return (
     <View
       style={{
         paddingTop: insetTop + 8,
         paddingHorizontal: 16,
-        paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-        backgroundColor: colors.card,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
+        paddingBottom: showProgress ? 14 : 12,
+        backgroundColor: colors.background,
+        gap: 12,
       }}
     >
-      <Pressable
-        onPress={onBack}
-        hitSlop={10}
-        accessibilityLabel="Back"
+      <View
         style={{
-          width: 40,
-          height: 40,
+          flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
+          gap: 4,
         }}
       >
-        <ChevronLeft size={24} color={colors.foreground} />
-      </Pressable>
-      <View style={{ flex: 1 }}>
+        <Pressable
+          onPress={onBack}
+          hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
+          accessibilityLabel="Back"
+          style={{
+            width: 40,
+            height: 40,
+            alignItems: "center",
+            justifyContent: "center",
+            marginLeft: -6,
+          }}
+        >
+          <ChevronLeft size={26} color={colors.foreground} strokeWidth={2.25} />
+        </Pressable>
         <AppText
           numberOfLines={1}
           style={{
+            flex: 1,
             fontFamily: "PlusJakartaSans_700Bold",
             fontSize: 17,
             color: colors.foreground,
@@ -474,18 +568,72 @@ function BallotHeader({
         >
           {title}
         </AppText>
-        {subtitle ? (
-          <AppText
+      </View>
+
+      {showProgress ? (
+        <View style={{ gap: 10 }}>
+          <View
             style={{
-              fontFamily: "PlusJakartaSans_400Regular",
-              fontSize: 12,
-              color: colors.mutedForeground,
+              flexDirection: "row",
+              alignItems: "baseline",
+              justifyContent: "space-between",
             }}
           >
-            {subtitle}
-          </AppText>
-        ) : null}
-      </View>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_500Medium",
+                fontSize: 14,
+                color: colors.foreground,
+              }}
+            >
+              Step {step} of {totalSteps}
+            </AppText>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 14,
+                color: colors.foreground,
+              }}
+            >
+              {percentComplete}%{" "}
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_400Regular",
+                  fontSize: 14,
+                  color: colors.mutedForeground,
+                }}
+              >
+                Complete
+              </AppText>
+            </AppText>
+          </View>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            {Array.from({ length: totalSteps }, (_, i) => {
+              const filled = i < step;
+              return (
+                <View
+                  key={`seg-${i}`}
+                  style={{
+                    flex: 1,
+                    height: 4,
+                    borderRadius: 999,
+                    backgroundColor: filled
+                      ? PROGRESS_ACTIVE
+                      : colors.muted,
+                  }}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
