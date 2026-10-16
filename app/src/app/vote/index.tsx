@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -8,8 +7,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react-native";
+import { ArrowUpRight, ChevronLeft, MapPin, Search, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
@@ -30,9 +30,6 @@ import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
-/** Native pixel size of vote-header-students.jpg — keeps full image uncropped. */
-const HEADER_IMAGE_ASPECT = 1024 / 322;
-
 /** iOS alert–like spring (snappy, slight overshoot settle). */
 const ALERT_SPRING = {
   damping: 18,
@@ -41,19 +38,36 @@ const ALERT_SPRING = {
 };
 
 /**
+ * One unique tile color per station (ordered to match ALL_FACULTIES).
+ * No two backgrounds share the same color.
+ */
+const STATION_TILES = [
+  { bg: BrandColors.electionNavy, fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // FL
+  { bg: "#F2D6C4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SITC
+  { bg: "#D7E4F2", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SAS
+  { bg: "#F07A2A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SAES
+  { bg: "#2E9E3E", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SBPA
+  { bg: "#7B5EA7", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SEA
+  { bg: "#E8C547", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SoE
+  { bg: "#1F8A8A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SJDM
+  { bg: "#C45C7A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SMAH
+] as const;
+
+/**
  * Modern virtual polling station picker — search + one school per row,
  * Apple-style spring confirm dialog.
  */
 export default function VoteStationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useThemeColors();
+  const { colors } = useThemeColors();
   const cast = useBallotStore((s) => s.cast);
   const reset = useBallotStore((s) => s.reset);
   const setStation = useBallotStore((s) => s.setStation);
   const showDone = useBallotStore((s) => s.showDone);
 
   const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [pendingStation, setPendingStation] = useState<string | null>(null);
   const [modalMounted, setModalMounted] = useState(false);
   const afterCloseRef = useRef<(() => void) | undefined>(undefined);
@@ -148,40 +162,34 @@ export default function VoteStationScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Hero header — full uncropped image */}
-      <View
-        style={{
-          width: "100%",
-          aspectRatio: HEADER_IMAGE_ASPECT,
-          justifyContent: "flex-end",
-          overflow: "hidden",
-        }}
-      >
+      {/* Hero header */}
+      <View style={{ width: "100%", overflow: "hidden" }}>
         <Image
           source={images.voteHeaderStudents}
           style={StyleSheet.absoluteFillObject}
-          resizeMode="contain"
+          contentFit="cover"
+          contentPosition="center"
         />
         <View
           pointerEvents="none"
           style={{
             ...StyleSheet.absoluteFillObject,
-            backgroundColor: "rgba(10, 18, 40, 0.58)",
+            backgroundColor: "rgba(8, 14, 32, 0.55)",
           }}
         />
 
         <View
           style={{
-            paddingTop: insets.top + 6,
-            paddingBottom: 22,
+            paddingTop: insets.top + 4,
+            paddingBottom: 20,
           }}
         >
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
-              gap: 4,
-              marginBottom: 16,
+              gap: 2,
+              marginBottom: 18,
               paddingRight: 16,
             }}
           >
@@ -204,16 +212,16 @@ export default function VoteStationScreen() {
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 8,
+                gap: 6,
               }}
             >
-              <MapPin size={22} color="rgba(255,255,255,0.95)" />
+              <MapPin size={16} color="rgba(255,255,255,0.9)" />
               <AppText
                 style={{
                   fontFamily: "PlusJakartaSans_700Bold",
-                  fontSize: 20,
-                  letterSpacing: 0.4,
-                  color: "#ffffff",
+                  fontSize: 14,
+                  letterSpacing: 1,
+                  color: "rgba(255,255,255,0.95)",
                   textTransform: "uppercase",
                 }}
               >
@@ -226,13 +234,14 @@ export default function VoteStationScreen() {
             <AppText
               style={{
                 fontFamily: "PlusJakartaSans_800ExtraBold",
-                fontSize: 28,
-                letterSpacing: -0.6,
+                fontSize: 26,
+                lineHeight: 32,
+                letterSpacing: -0.5,
                 color: "#ffffff",
                 marginBottom: 8,
               }}
             >
-              Choose your{"\n"}polling station
+              Choose your polling station
             </AppText>
             <AppText
               style={{
@@ -240,7 +249,7 @@ export default function VoteStationScreen() {
                 fontSize: 14,
                 lineHeight: 20,
                 color: "rgba(255,255,255,0.88)",
-                maxWidth: 320,
+                maxWidth: 340,
               }}
             >
               Choose the school you study at. This will be your polling station.
@@ -249,45 +258,78 @@ export default function VoteStationScreen() {
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={{
+      {/* Sticky search */}
+      <View
+        style={{
           paddingHorizontal: 16,
-          paddingTop: 18,
-          paddingBottom: insets.bottom + 28,
-          gap: 14,
+          paddingTop: 14,
+          paddingBottom: 10,
+          backgroundColor: colors.background,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
+          gap: 10,
         }}
-        keyboardShouldPersistTaps="handled"
       >
-        {/* Search */}
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: 10,
-            borderRadius: 16,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
+            gap: 12,
+            borderRadius: 980,
+            paddingLeft: 16,
+            paddingRight: 8,
+            paddingVertical: 6,
+            minHeight: 52,
+            backgroundColor: colors.muted,
+            borderWidth: 1.5,
+            borderColor: searchFocused
+              ? BrandColors.electionNavy
+              : "transparent",
           }}
         >
-          <Search size={18} color={colors.mutedForeground} />
+          <Search
+            size={18}
+            color={
+              searchFocused ? BrandColors.electionNavy : colors.mutedForeground
+            }
+            strokeWidth={2.25}
+          />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search school or acronym…"
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            placeholder="Search acronym…"
             placeholderTextColor={colors.mutedForeground}
             autoCorrect={false}
-            autoCapitalize="none"
+            autoCapitalize="characters"
+            returnKeyType="search"
             style={{
               flex: 1,
-              fontFamily: "PlusJakartaSans_400Regular",
-              fontSize: 15,
+              fontFamily: "PlusJakartaSans_500Medium",
+              fontSize: 16,
               color: colors.foreground,
-              padding: 0,
+              paddingVertical: 10,
+              paddingHorizontal: 0,
             }}
           />
+          {query.length > 0 ? (
+            <Pressable
+              onPress={() => setQuery("")}
+              hitSlop={8}
+              accessibilityLabel="Clear search"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.card,
+              }}
+            >
+              <X size={16} color={colors.mutedForeground} strokeWidth={2.5} />
+            </Pressable>
+          ) : null}
         </View>
 
         <AppText
@@ -301,114 +343,115 @@ export default function VoteStationScreen() {
         >
           {filtered.length} station{filtered.length === 1 ? "" : "s"}
         </AppText>
+      </View>
 
-        <View style={{ gap: 10 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: insets.bottom + 28,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            rowGap: 12,
+          }}
+        >
           {filtered.map((faculty) => {
             const acronym = getFacultyAcronym(faculty);
+            const originalIndex = ALL_FACULTIES.indexOf(
+              faculty as (typeof ALL_FACULTIES)[number],
+            );
+            const tile =
+              STATION_TILES[
+                originalIndex >= 0 ? originalIndex : 0
+              ] ?? STATION_TILES[0];
             return (
               <Pressable
                 key={faculty}
                 onPress={() => openAlert(faculty)}
                 accessibilityRole="button"
-                accessibilityLabel={faculty}
+                accessibilityLabel={`${acronym}, ${faculty}`}
                 style={({ pressed }) => ({
-                  width: "100%",
-                  borderRadius: 18,
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: pressed
-                    ? BrandColors.electionNavy
-                    : colors.border,
-                  paddingVertical: 14,
-                  paddingHorizontal: 14,
-                  flexDirection: "row",
+                  width: "48%",
+                  aspectRatio: 1,
+                  borderRadius: 28,
+                  backgroundColor: tile.bg,
                   alignItems: "center",
-                  gap: 14,
-                  opacity: pressed ? 0.92 : 1,
-                  transform: [{ scale: pressed ? 0.985 : 1 }],
+                  justifyContent: "center",
+                  opacity: pressed ? 0.9 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
                 })}
               >
                 <View
+                  pointerEvents="none"
                   style={{
-                    width: 52,
+                    position: "absolute",
+                    top: 12,
+                    right: 12,
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: tile.chip,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <AppText
-                    style={{
-                      fontFamily: "PlusJakartaSans_800ExtraBold",
-                      fontSize: 15,
-                      color: isDark ? BrandColors.info : BrandColors.electionNavy,
-                      letterSpacing: 0.3,
-                    }}
-                  >
-                    {acronym}
-                  </AppText>
+                  <ArrowUpRight
+                    size={15}
+                    color={tile.chipIcon}
+                    strokeWidth={2.5}
+                  />
                 </View>
 
                 <AppText
-                  numberOfLines={2}
                   style={{
-                    flex: 1,
-                    fontFamily: "PlusJakartaSans_600SemiBold",
-                    fontSize: 13,
-                    lineHeight: 17,
-                    color: colors.foreground,
+                    fontFamily: "PlusJakartaSans_800ExtraBold",
+                    fontSize: 22,
+                    letterSpacing: 0.4,
+                    color: tile.fg,
                   }}
                 >
-                  {faculty}
+                  {acronym}
                 </AppText>
-
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 16,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: colors.muted,
-                  }}
-                >
-                  <ChevronRight
-                    size={18}
-                    color={colors.mutedForeground}
-                    strokeWidth={2.25}
-                  />
-                </View>
               </Pressable>
             );
           })}
+        </View>
 
-          {filtered.length === 0 ? (
-            <View
+        {filtered.length === 0 ? (
+          <View
+            style={{
+              paddingVertical: 36,
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <AppText
               style={{
-                paddingVertical: 36,
-                alignItems: "center",
-                gap: 6,
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 16,
+                color: colors.foreground,
               }}
             >
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
-                  fontSize: 16,
-                  color: colors.foreground,
-                }}
-              >
-                No stations found
-              </AppText>
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_400Regular",
-                  fontSize: 14,
-                  color: colors.mutedForeground,
-                }}
-              >
-                Try another school name or acronym
-              </AppText>
-            </View>
-          ) : null}
-        </View>
+              No stations found
+            </AppText>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_400Regular",
+                fontSize: 14,
+                color: colors.mutedForeground,
+              }}
+            >
+              Try another school name or acronym
+            </AppText>
+          </View>
+        ) : null}
       </ScrollView>
 
       <Modal
