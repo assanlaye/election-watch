@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, View, type LayoutChangeEvent } from "react-native";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
 import { DotMatrixDisplay } from "@/components/DotMatrixDisplay";
@@ -59,12 +66,15 @@ export function LiveElectionCard({
   year,
   onVote,
   status = "live",
+  voted = false,
 }: {
   union: string;
   year: string;
   onVote?: () => void;
   /** Archived years show final results — no countdown / vote. */
   status?: "live" | "final";
+  /** Ballot already cast on this device — grey out Vote. */
+  voted?: boolean;
 }) {
   const isFinal = status === "final";
 
@@ -80,6 +90,8 @@ export function LiveElectionCard({
     getCountdownParts(closeDate, new Date()),
   );
   const [panelW, setPanelW] = useState(0);
+  const [displayUnion, setDisplayUnion] = useState(union);
+  const titleOpacity = useSharedValue(1);
 
   useEffect(() => {
     if (isFinal) return;
@@ -89,11 +101,27 @@ export function LiveElectionCard({
     return () => clearInterval(id);
   }, [closeDate, isFinal]);
 
+  // Crossfade union label when it cycles (onboarding) so the swap isn't abrupt.
+  useEffect(() => {
+    if (union === displayUnion) return;
+    const ease = Easing.out(Easing.cubic);
+    titleOpacity.value = withTiming(0, { duration: 200, easing: ease }, (finished) => {
+      if (!finished) return;
+      runOnJS(setDisplayUnion)(union);
+      titleOpacity.value = withTiming(1, { duration: 260, easing: ease });
+    });
+  }, [displayUnion, titleOpacity, union]);
+
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: titleOpacity.value,
+    transform: [{ translateY: (1 - titleOpacity.value) * 4 }],
+  }));
+
   const led = isFinal
     ? "00:00:00"
     : `${parts.hours}:${parts.minutes}:${parts.seconds}`;
   const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
-  const voteClosed = isFinal || parts.closed;
+  const voteClosed = isFinal || parts.closed || voted;
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -127,18 +155,20 @@ export function LiveElectionCard({
         }}
       >
         <View style={{ flex: 1, gap: 4, minWidth: 0, paddingTop: 2 }}>
-          <AppText
-            numberOfLines={1}
-            style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
-              fontSize: 22,
-              lineHeight: 28,
-              color: "#0F1729",
-              letterSpacing: -0.3,
-            }}
-          >
-            {union} {year}
-          </AppText>
+          <Animated.View style={titleStyle}>
+            <AppText
+              numberOfLines={1}
+              style={{
+                fontFamily: "PlusJakartaSans_800ExtraBold",
+                fontSize: 22,
+                lineHeight: 28,
+                color: "#0F1729",
+                letterSpacing: -0.3,
+              }}
+            >
+              {displayUnion} {year}
+            </AppText>
+          </Animated.View>
           <AppText
             numberOfLines={1}
             style={{
@@ -160,7 +190,7 @@ export function LiveElectionCard({
             onPress={voteClosed ? undefined : onVote}
             disabled={voteClosed}
             accessibilityRole="button"
-            accessibilityLabel="Vote"
+            accessibilityLabel={voted ? "Voted" : "Vote"}
             style={{
               backgroundColor: voteClosed ? "#C5CBD6" : VOTE_RED,
               borderRadius: 999,
@@ -188,7 +218,7 @@ export function LiveElectionCard({
                 includeFontPadding: false,
               }}
             >
-              Vote
+              {voted ? "Voted" : "Vote"}
             </AppText>
           </Pressable>
         ) : null}

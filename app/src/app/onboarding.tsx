@@ -26,7 +26,6 @@ import {
   CANDIDATES_LIST_BURY,
   CandidatesCluster,
   LiveResultsCluster,
-  ReadyCluster,
   VoteFromHomeVisual,
 } from "@/components/OnboardingIllustrations";
 import { images } from "@/constants/images";
@@ -61,12 +60,6 @@ const slides = [
     title: "Vote from anywhere",
     description: "Cast your ballot for campus leaders — no queues, just your choice.",
     Cluster: VoteFromHomeVisual,
-  },
-  {
-    title: "Stay close to every campus race",
-    description:
-      "Get announcements, party contacts, and election news so you never miss what matters at UTG.",
-    Cluster: ReadyCluster,
   },
 ] as const;
 

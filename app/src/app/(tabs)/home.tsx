@@ -108,6 +108,9 @@ export default function HomeScreen() {
     setSelectedYear,
   } = usePublicAppData();
 
+  const cast = useBallotStore((s) => s.cast);
+  const hydrateBallot = useBallotStore((s) => s.hydrate);
+
   const [activeTab, setActiveTab] = useState<"overview" | "results">("overview");
   const [selectedUnion, setSelectedUnion] = useState("UTGSU");
   const [facultySearch, setFacultySearch] = useState("");
@@ -121,6 +124,10 @@ export default function HomeScreen() {
   const [displayProgress, setDisplayProgress] = useState(0);
 
   const touchStart = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    void hydrateBallot();
+  }, [hydrateBallot]);
 
   const leaderboardPositions = useMemo(
     () =>
@@ -410,18 +417,10 @@ export default function HomeScreen() {
                 union={selectedUnion || ELECTION_TITLE}
                 year={selectedYear || ELECTION_YEAR}
                 status={electionStatus === "final" ? "final" : "live"}
+                voted={cast}
                 onVote={() => {
-                  if (electionStatus === "final") return;
-                  void (async () => {
-                    const store = useBallotStore.getState();
-                    if (!store.hydrated) await store.hydrate();
-                    if (useBallotStore.getState().cast) {
-                      useBallotStore.getState().showDone();
-                      router.push("/vote/ballot");
-                      return;
-                    }
-                    router.push("/vote");
-                  })();
+                  if (electionStatus === "final" || cast) return;
+                  router.push("/vote");
                 }}
               />
 

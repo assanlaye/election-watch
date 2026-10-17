@@ -34,7 +34,7 @@ const ONBOARDING_UNIONS = [
   "FoUTG",
 ] as const;
 
-const UNION_CYCLE_MS = 2200;
+const UNION_CYCLE_MS = 2800;
 
 const p = candidateProfiles;
 
@@ -172,44 +172,51 @@ export function LiveResultsCluster(_props?: { animateEntrance?: boolean }) {
 /** Compact card height — tuck the last row under the white onboarding sheet. */
 export const CANDIDATES_LIST_BURY = 150;
 
-const STAGGER_MS = 95;
-const STAGGER_BASE_MS = 140;
-const STAGGER_DUR_MS = 480;
+const STAGGER_MS = 110;
+const STAGGER_BASE_MS = 120;
+const STAGGER_DUR_MS = 560;
 const STAGGER_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+/** Start below final seat — rise bottom → top while sliding in from a side. */
+const STAGGER_FROM_Y = 56;
+/** Off-screen horizontal travel (alternates left / right per card). */
+const STAGGER_FROM_X = 72;
 
-/** One-shot stagger — shared values settle at rest and never re-trigger on re-render. */
+/**
+ * One-shot stagger: each card enters from the bottom and from alternating
+ * left/right edges, then settles into place.
+ */
 function StaggerIn({
   index,
   play,
-  fromY,
   children,
 }: {
   index: number;
   play: boolean;
-  fromY?: number;
   children: ReactNode;
 }) {
+  const fromLeft = index % 2 === 0;
+  const startX = play ? (fromLeft ? -STAGGER_FROM_X : STAGGER_FROM_X) : 0;
   const opacity = useSharedValue(play ? 0 : 1);
-  const translateY = useSharedValue(play ? (fromY ?? 16) : 0);
+  const translateX = useSharedValue(startX);
+  const translateY = useSharedValue(play ? STAGGER_FROM_Y : 0);
   const started = useRef(false);
 
   useEffect(() => {
     if (!play || started.current) return;
     started.current = true;
     const delay = STAGGER_BASE_MS + index * STAGGER_MS;
-    opacity.value = withDelay(
-      delay,
-      withTiming(1, { duration: STAGGER_DUR_MS, easing: STAGGER_EASE }),
-    );
-    translateY.value = withDelay(
-      delay,
-      withTiming(0, { duration: STAGGER_DUR_MS, easing: STAGGER_EASE }),
-    );
-  }, [index, opacity, play, translateY]);
+    const timing = { duration: STAGGER_DUR_MS, easing: STAGGER_EASE };
+    opacity.value = withDelay(delay, withTiming(1, timing));
+    translateX.value = withDelay(delay, withTiming(0, timing));
+    translateY.value = withDelay(delay, withTiming(0, timing));
+  }, [index, opacity, play, translateX, translateY]);
 
   const style = useAnimatedStyle(() => ({
     opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+    ],
   }));
 
   return <Animated.View style={style}>{children}</Animated.View>;
@@ -298,22 +305,6 @@ export function CandidatesCluster({
         />
       </View>
     </View>
-  );
-}
-
-export function ReadyCluster(_props?: { animateEntrance?: boolean }) {
-  return (
-    <HoneycombCluster
-      center={p["ebrima dem ndow"]}
-      ring={[
-        p["paul m. sanneh"], // Alliance
-        p["alieu jallow"], // Coalition
-        p["fatou kinneh sanyang"], // Alliance
-        p["cherno m.b. jallow"], // Coalition
-        p["omar m. bah"], // Coalition
-        p["vivian mendy"], // Alliance
-      ]}
-    />
   );
 }
 
@@ -429,6 +420,7 @@ function FadeSlideIn({
   play,
   delay,
   fromY,
+  fromX = 0,
   restOpacity = 1,
   scale = 1,
   style,
@@ -437,31 +429,37 @@ function FadeSlideIn({
   play: boolean;
   delay: number;
   fromY: number;
+  /** Slide in from left (negative) or right (positive). */
+  fromX?: number;
   restOpacity?: number;
   scale?: number;
   style?: ViewStyle;
   children: ReactNode;
 }) {
   const opacity = useSharedValue(play ? 0 : restOpacity);
+  const translateX = useSharedValue(play ? fromX : 0);
   const translateY = useSharedValue(play ? fromY : 0);
   const started = useRef(false);
 
   useEffect(() => {
     if (!play || started.current) return;
     started.current = true;
+    const timing = { duration: NOTIF_MS, easing: NOTIF_EASE };
     opacity.value = withDelay(
       delay,
-      withTiming(restOpacity, { duration: NOTIF_MS, easing: NOTIF_EASE }),
+      withTiming(restOpacity, timing),
     );
-    translateY.value = withDelay(
-      delay,
-      withTiming(0, { duration: NOTIF_MS, easing: NOTIF_EASE }),
-    );
-  }, [delay, opacity, play, restOpacity, translateY]);
+    translateX.value = withDelay(delay, withTiming(0, timing));
+    translateY.value = withDelay(delay, withTiming(0, timing));
+  }, [delay, fromX, opacity, play, restOpacity, translateX, translateY]);
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
-    transform: [{ translateY: translateY.value }, { scale }],
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale },
+    ],
   }));
 
   return <Animated.View style={[style, animStyle]}>{children}</Animated.View>;
@@ -495,17 +493,19 @@ export function VoteFromHomeVisual({
   const unionLabel = ONBOARDING_UNIONS[unionIndex] ?? "UTGSU";
 
   const cardOpacity = useSharedValue(playEntrance ? 0 : 1);
+  const cardY = useSharedValue(playEntrance ? 36 : 0);
   const cardStarted = useRef(false);
   useEffect(() => {
     if (!playEntrance || cardStarted.current) return;
     cardStarted.current = true;
-    cardOpacity.value = withDelay(
-      CARD_FADE_DELAY,
-      withTiming(1, { duration: 420, easing: NOTIF_EASE }),
-    );
-  }, [cardOpacity, playEntrance]);
+    const ease = Easing.bezier(0.22, 1, 0.36, 1);
+    const timing = { duration: 640, easing: ease };
+    cardOpacity.value = withDelay(CARD_FADE_DELAY, withTiming(1, timing));
+    cardY.value = withDelay(CARD_FADE_DELAY, withTiming(0, timing));
+  }, [cardOpacity, cardY, playEntrance]);
   const cardStyle = useAnimatedStyle(() => ({
     opacity: cardOpacity.value,
+    transform: [{ translateY: cardY.value }],
   }));
 
   return (
@@ -528,12 +528,13 @@ export function VoteFromHomeVisual({
             height: 200,
           }}
         >
-          {/* Faded peek sits behind + below the main white banner */}
+          {/* Faded peek — enters from left + bottom */}
           {back ? (
             <FadeSlideIn
               play={playEntrance}
               delay={NOTIF_BACK_DELAY}
-              fromY={18}
+              fromY={48}
+              fromX={-72}
               restOpacity={0.72}
               scale={0.98}
               style={{
@@ -553,12 +554,13 @@ export function VoteFromHomeVisual({
             </FadeSlideIn>
           ) : null}
 
-          {/* Solid white banner — higher on screen, on top of the stack */}
+          {/* Solid white banner — enters from right + bottom */}
           {front ? (
             <FadeSlideIn
               play={playEntrance}
               delay={NOTIF_FRONT_DELAY}
-              fromY={-28}
+              fromY={56}
+              fromX={72}
               style={{
                 position: "absolute",
                 top: 0,
