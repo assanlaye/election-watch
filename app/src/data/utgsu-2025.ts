@@ -1,12 +1,10 @@
-import { candidatePhotoFor } from "@/constants/images";
+import { candidatePhotoFor, images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import type { Candidate, PartyCamp, UserAppData } from "./types";
 
-const remotePhoto = (seed: string) =>
-  `https://api.dicebear.com/9.x/avataaars/png?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
-
-const photoFor = (name: string, seed: string) =>
-  candidatePhotoFor(name) ?? remotePhoto(seed);
+/** Same pattern as dummy.ts (2026): name → candidateProfiles require. */
+const photoFor = (name: string) =>
+  candidatePhotoFor(name) ?? images.unknownAvatar;
 
 type StationRow = {
   ITCA: number;
@@ -50,7 +48,7 @@ const RAW: RawCandidate[] = [
     },
   },
   {
-    name: "Muhammed Ngalian",
+    name: "Muhammed Ngallan",
     position: "President",
     party: "Alliance",
     stations: {
@@ -474,35 +472,6 @@ const slug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-const candidates2025: Candidate[] = RAW.map((row) => {
-  const votes = sumStations(row.stations);
-  return {
-    id: `2025-${slug(row.position)}-${slug(row.name)}`,
-    name: row.name,
-    position: row.position,
-    department: "—",
-    faculty: "—",
-    party: row.party,
-    photo: photoFor(row.name, row.name.replace(/\s+/g, "")),
-    shortManifesto: `${row.party} candidate for ${row.position} (UTGSU 2025).`,
-    manifesto: `${row.name} contested the ${row.position} race for ${row.party} in the 2025 UTGSU election.`,
-    votes,
-    year: "2025",
-  };
-});
-
-const positions2025 = [
-  ...new Set(candidates2025.map((c) => c.position)),
-];
-
-const presidentCandidates = candidates2025.filter(
-  (c) => c.position === "President",
-);
-const presidentVotesCast = presidentCandidates.reduce(
-  (sum, c) => sum + c.votes,
-  0,
-);
-
 const STATION_KEYS = [
   "ITCA",
   "GTTI",
@@ -517,7 +486,29 @@ const STATION_KEYS = [
   "Brikama",
 ] as const;
 
-/** Presidential turnout per polling centre (both candidates combined). */
+const candidates2025: Candidate[] = RAW.map((row) => {
+  const votes = sumStations(row.stations);
+  return {
+    id: `2025-${slug(row.position)}-${slug(row.name)}`,
+    name: row.name,
+    position: row.position,
+    department: "—",
+    faculty: "—",
+    party: row.party,
+    photo: photoFor(row.name),
+    shortManifesto: `${row.party} candidate for ${row.position} (UTGSU 2025).`,
+    manifesto: `${row.name} contested the ${row.position} race for ${row.party} in the 2025 UTGSU election.`,
+    votes,
+    year: "2025",
+  };
+});
+
+const positions2025 = [...new Set(candidates2025.map((c) => c.position))];
+
+const presidentVotesCast = candidates2025
+  .filter((c) => c.position === "President")
+  .reduce((sum, c) => sum + c.votes, 0);
+
 const approvedStationVoteTotalsByName: Record<string, number> = {};
 for (const key of STATION_KEYS) {
   const total = RAW.filter((r) => r.position === "President").reduce(
@@ -534,7 +525,7 @@ const camps2025: PartyCamp[] = [
     shortName: "ALLIANCE",
     motto: "Unity for student progress",
     color: BrandColors.alliance,
-    flagBearerName: "Muhammed Ngalian",
+    flagBearerName: "Muhammed Ngallan",
     isActive: true,
   },
   {

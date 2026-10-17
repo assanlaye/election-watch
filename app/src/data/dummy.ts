@@ -1,13 +1,10 @@
 import { ALL_FACULTIES } from "@/constants/faculties";
-import { candidatePhotoFor } from "@/constants/images";
+import { candidatePhotoFor, images } from "@/constants/images";
 import type { Candidate, PartyCamp, UserAppData } from "./types";
 import { POSITIONS } from "./types";
 
-const remotePhoto = (seed: string) =>
-  `https://api.dicebear.com/9.x/avataaars/png?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
-
-const photoFor = (name: string, seed: string) =>
-  candidatePhotoFor(name) ?? remotePhoto(seed);
+const photoFor = (name: string) =>
+  candidatePhotoFor(name) ?? images.unknownAvatar;
 
 /**
  * UTGSU 2026 candidates.
@@ -22,7 +19,7 @@ const dummyCandidates: Candidate[] = [
     department: "Development Studies",
     faculty: "School of Arts and Sciences",
     party: "Alliance",
-    photo: photoFor("Ismaila Fadera", "IsmailaFadera"),
+    photo: photoFor("Ismaila Fadera"),
     shortManifesto: "Student-first leadership for every faculty.",
     manifesto:
       "I will fight for fair representation, clearer campus services, and a union that listens across all schools.",
@@ -36,7 +33,7 @@ const dummyCandidates: Candidate[] = [
     department: "Political Science",
     faculty: "School of Arts and Sciences",
     party: "Coalition",
-    photo: photoFor("Ousman A. Baldeh", "OusmanBaldeh"),
+    photo: photoFor("Ousman A. Baldeh"),
     shortManifesto: "Practical reforms and stronger student advocacy.",
     manifesto:
       "My focus is visible leadership, stronger advocacy for academic resources, and accountable student government.",
@@ -52,7 +49,7 @@ const dummyCandidates: Candidate[] = [
     department: "Economics",
     faculty: "School of Arts and Sciences",
     party: "Alliance",
-    photo: photoFor("Adama Ndow", "AdamaNdow"),
+    photo: photoFor("Adama Ndow"),
     shortManifesto: "Strong support for student welfare and campus voice.",
     manifesto:
       "As Vice President I will back practical reforms, closer faculty outreach, and accountable union leadership.",
@@ -66,7 +63,7 @@ const dummyCandidates: Candidate[] = [
     department: "Public Administration",
     faculty: "School of Business & Public Administration",
     party: "Coalition",
-    photo: photoFor("Seray Sidibeh", "SeraySidibeh"),
+    photo: photoFor("Seray Sidibeh"),
     shortManifesto: "Open communication with students.",
     manifesto:
       "I will strengthen the link between union leadership and the student body with clear, consistent outreach.",
@@ -82,7 +79,7 @@ const dummyCandidates: Candidate[] = [
     department: "Law",
     faculty: "Faculty of Law",
     party: "Alliance",
-    photo: photoFor("Muhammed Bah", "MuhammedBah"),
+    photo: photoFor("Muhammed Bah"),
     shortManifesto: "Clear records and stronger student communication.",
     manifesto:
       "As Secretary General I will keep union decisions transparent, improve meeting follow-up, and ensure students stay informed.",
@@ -98,7 +95,7 @@ const dummyCandidates: Candidate[] = [
     department: "Accountancy",
     faculty: "School of Business & Public Administration",
     party: "Alliance",
-    photo: photoFor("Baboucarr Mbaye", "BaboucarrMbaye"),
+    photo: photoFor("Baboucarr Mbaye"),
     shortManifesto: "Fair allocation of union funds.",
     manifesto:
       "I will push for transparent budgeting and student-centred spending priorities.",
@@ -112,7 +109,7 @@ const dummyCandidates: Candidate[] = [
     department: "Accounting & Finance",
     faculty: "School of Business & Public Administration",
     party: "Coalition",
-    photo: photoFor("Musa Badjie", "MusaBadjie"),
+    photo: photoFor("Musa Badjie"),
     shortManifesto: "Clear budgets students can trust.",
     manifesto:
       "My focus is responsible spending, published budgets, and fair allocation of union funds across faculties.",
@@ -128,7 +125,7 @@ const dummyCandidates: Candidate[] = [
     department: "Journalism",
     faculty: "School of Journalism & Digital Media",
     party: "Alliance",
-    photo: photoFor("Ebrima Mbaye", "EbrimaMbaye"),
+    photo: photoFor("Ebrima Mbaye"),
     shortManifesto: "Faster updates and stronger campus messaging.",
     manifesto:
       "I will modernize how the union shares news so every student gets timely, clear information.",
@@ -142,7 +139,7 @@ const dummyCandidates: Candidate[] = [
     department: "Information Systems",
     faculty: "School of Information, Technology & Communications",
     party: "Coalition",
-    photo: photoFor("Kolawole Sheye Victor", "KolawoleVictor"),
+    photo: photoFor("Kolawole Sheye Victor"),
     shortManifesto: "Creative outreach backed by digital engagement.",
     manifesto:
       "I want student communication to be engaging, consistent, and easy to find across campus channels.",
@@ -158,7 +155,7 @@ const dummyCandidates: Candidate[] = [
     department: "Economics",
     faculty: "School of Arts and Sciences",
     party: "Alliance",
-    photo: photoFor("Fatou Darboe", "FatouDarboe"),
+    photo: photoFor("Fatou Darboe"),
     shortManifesto: "Better academic support and research access.",
     manifesto:
       "I will push for stronger academic resources, peer support programs, and research opportunities for students.",
@@ -172,7 +169,7 @@ const dummyCandidates: Candidate[] = [
     department: "Biology",
     faculty: "School of Arts and Sciences",
     party: "Coalition",
-    photo: photoFor("Momodou L. Keita", "MomodouKeita"),
+    photo: photoFor("Momodou L. Keita"),
     shortManifesto: "Stronger learning support across faculties.",
     manifesto:
       "My plan focuses on tutoring access, research mentorship, and fair academic advocacy.",
@@ -188,7 +185,7 @@ const dummyCandidates: Candidate[] = [
     department: "Development Studies",
     faculty: "School of Arts and Sciences",
     party: "Alliance",
-    photo: photoFor("Fatou Kinneh Sanyang", "FatouKinnehSanyang"),
+    photo: photoFor("Fatou Kinneh Sanyang"),
     shortManifesto: "Student welfare rooted in community.",
     manifesto:
       "I will prioritize student welfare services and inclusive cultural activities on campus.",
@@ -202,7 +199,7 @@ const dummyCandidates: Candidate[] = [
     department: "Sociology",
     faculty: "School of Arts and Sciences",
     party: "Coalition",
-    photo: photoFor("Assiatou Jallow", "AssiatouJallow"),
+    photo: photoFor("Assiatou Jallow"),
     shortManifesto: "Inclusive welfare and vibrant campus culture.",
     manifesto:
       "I will expand welfare support and cultural programs that bring students together across schools.",
@@ -218,7 +215,7 @@ const dummyCandidates: Candidate[] = [
     department: "Economics",
     faculty: "School of Arts and Sciences",
     party: "Alliance",
-    photo: photoFor("Ebrima Dem Ndow", "EbrimaDemNdow"),
+    photo: photoFor("Ebrima Dem Ndow"),
     shortManifesto: "Efficient technical support for union programs.",
     manifesto:
       "My focus is dependable logistics planning and technical support for student activities.",
@@ -232,7 +229,7 @@ const dummyCandidates: Candidate[] = [
     department: "Engineering",
     faculty: "School of Engineering & Architecture",
     party: "Coalition",
-    photo: photoFor("Ebrima Susso", "EbrimaSusso"),
+    photo: photoFor("Ebrima Susso"),
     shortManifesto: "Reliable logistics and smarter campus systems.",
     manifesto:
       "I will improve event logistics, digital tools, and the practical systems students rely on every day.",
@@ -248,7 +245,7 @@ const dummyCandidates: Candidate[] = [
     department: "General Agriculture",
     faculty: "School of Agriculture & Environment Sciences",
     party: "Alliance",
-    photo: photoFor("Paul M. Sanneh", "PaulSanneh"),
+    photo: photoFor("Paul M. Sanneh"),
     shortManifesto: "Practical environmental action on campus.",
     manifesto:
       "I will champion greener policies and practical support for agriculture and environment students.",
@@ -262,7 +259,7 @@ const dummyCandidates: Candidate[] = [
     department: "Agriculture",
     faculty: "School of Agriculture & Environment Sciences",
     party: "Coalition",
-    photo: photoFor("Alieu Jallow", "AlieuJallow"),
+    photo: photoFor("Alieu Jallow"),
     shortManifesto: "Greener campus and stronger agri programs.",
     manifesto:
       "I will promote campus sustainability, environmental awareness, and support for agriculture students.",
@@ -278,7 +275,7 @@ const dummyCandidates: Candidate[] = [
     department: "Nursing (SMAHS)",
     faculty: "School of Medicine & Allied Health Sciences",
     party: "Alliance",
-    photo: photoFor("Nyima Sanyang", "NyimaSanyang"),
+    photo: photoFor("Nyima Sanyang"),
     shortManifesto: "Health access and gender equity on campus.",
     manifesto:
       "I will champion student health services, gender equity, and safer, more supportive campus spaces.",
@@ -292,7 +289,7 @@ const dummyCandidates: Candidate[] = [
     department: "Public Health",
     faculty: "School of Medicine & Allied Health Sciences",
     party: "Coalition",
-    photo: photoFor("Omar M. Bah", "OmarBah"),
+    photo: photoFor("Omar M. Bah"),
     shortManifesto: "Accessible health support for every student.",
     manifesto:
       "My priority is expanding health outreach and gender-inclusive student support services.",
@@ -308,7 +305,7 @@ const dummyCandidates: Candidate[] = [
     department: "Accountancy (SBPA)",
     faculty: "School of Business & Public Administration",
     party: "Alliance",
-    photo: photoFor("Isatou Bah", "IsatouBah"),
+    photo: photoFor("Isatou Bah"),
     shortManifesto: "Accountability in every union account.",
     manifesto:
       "My focus is rigorous oversight and accessible reporting of how student funds are used.",
@@ -322,7 +319,7 @@ const dummyCandidates: Candidate[] = [
     department: "Accounting & Finance",
     faculty: "School of Business & Public Administration",
     party: "Coalition",
-    photo: photoFor("Bakary Mbaye", "BakaryMbaye"),
+    photo: photoFor("Bakary Mbaye"),
     shortManifesto: "Independent audits students can trust.",
     manifesto:
       "I will ensure transparent review of union finances and publish clear audit findings.",
@@ -338,7 +335,7 @@ const dummyCandidates: Candidate[] = [
     department: "Development Studies",
     faculty: "School of Arts and Sciences",
     party: "Alliance",
-    photo: photoFor("Vivian Mendy", "VivianMendy"),
+    photo: photoFor("Vivian Mendy"),
     shortManifesto: "Stronger sports programs for every faculty.",
     manifesto:
       "I will expand inter-faculty sports, training support, and inclusive athletic opportunities.",
@@ -352,7 +349,7 @@ const dummyCandidates: Candidate[] = [
     department: "Sports Science",
     faculty: "School of Education",
     party: "Coalition",
-    photo: photoFor("Cherno M.B. Jallow", "ChernoJallow"),
+    photo: photoFor("Cherno M.B. Jallow"),
     shortManifesto: "Competitive sports and campus fitness.",
     manifesto:
       "I will build competitive teams, better facilities access, and year-round sports engagement.",

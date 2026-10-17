@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { ChevronDown } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { resolveCandidatePhoto } from "@/constants/images";
+import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 export type SelectOption = {
@@ -19,48 +20,116 @@ type Props = {
   onChange: (value: string) => void;
   compact?: boolean;
   large?: boolean;
+  /** Optional leading icon inside the pill (reference-style). */
+  icon?: ReactNode;
+  accessibilityLabel?: string;
 };
 
+/**
+ * Modern pill select — white face, soft border, optional leading icon,
+ * chevron trailing; navy focus ring while the sheet is open.
+ */
 export function SelectField({
   value,
   options,
   onChange,
   compact = false,
   large = false,
+  icon,
+  accessibilityLabel,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const { colors } = useThemeColors();
+  const { colors, isDark } = useThemeColors();
   const selected = useMemo(
     () => options.find((option) => option.value === value),
     [options, value],
   );
 
+  const height = large ? 48 : compact ? 42 : 48;
+  const faceBg = isDark ? colors.card : "#FFFFFF";
+  const borderIdle = isDark ? colors.border : "#E4E7EE";
+  const borderFocus = isDark
+    ? "rgba(91,140,255,0.55)"
+    : "rgba(22,43,90,0.28)";
+  const glow = isDark
+    ? "transparent"
+    : open
+      ? "rgba(22,43,90,0.12)"
+      : "transparent";
+
   return (
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        className="flex-row items-center justify-between rounded-lg px-3"
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? selected?.label ?? value}
         style={{
-          backgroundColor: colors.muted,
           flex: compact || large ? undefined : 1,
           width: compact || large ? "100%" : undefined,
-          height: large ? 46 : compact ? 40 : 48,
-          paddingHorizontal: large ? 14 : 12,
+          height,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          paddingLeft: icon ? 14 : 16,
+          paddingRight: 12,
+          borderRadius: 999,
+          backgroundColor: faceBg,
+          borderWidth: 1.5,
+          borderColor: open ? borderFocus : borderIdle,
+          shadowColor: "#162B5A",
+          shadowOpacity: open ? 0.12 : 0.06,
+          shadowRadius: open ? 10 : 6,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: open ? 3 : 1,
         }}
       >
+        {/* Focus ring layer */}
+        {open ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: -3,
+              right: -3,
+              bottom: -3,
+              left: -3,
+              borderRadius: 999,
+              borderWidth: 3,
+              borderColor: glow,
+            }}
+          />
+        ) : null}
+
+        {icon ? (
+          <View
+            style={{
+              width: 22,
+              height: 22,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {icon}
+          </View>
+        ) : null}
+
         <AppText
           numberOfLines={1}
-          className={`mr-2 flex-1 ${compact || large ? "text-base" : "text-lg"}`}
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            flex: 1,
+            fontFamily: "PlusJakartaSans_600SemiBold",
+            fontSize: compact ? 14 : large ? 15 : 15,
             color: colors.foreground,
+            includeFontPadding: false,
           }}
         >
           {selected?.label ?? value}
         </AppText>
+
         <ChevronDown
-          size={compact ? 16 : large ? 18 : 20}
+          size={compact ? 16 : 18}
           color={colors.mutedForeground}
+          strokeWidth={2.25}
         />
       </Pressable>
 
@@ -71,24 +140,38 @@ export function SelectField({
         onRequestClose={() => setOpen(false)}
       >
         <Pressable
-          className="flex-1 justify-end bg-black/40"
+          style={{
+            flex: 1,
+            justifyContent: "flex-end",
+            backgroundColor: "rgba(0,0,0,0.4)",
+          }}
           onPress={() => setOpen(false)}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="max-h-[60%] rounded-t-2xl border-t px-2 pb-6 pt-3"
             style={{
+              maxHeight: "60%",
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingHorizontal: 12,
+              paddingTop: 12,
+              paddingBottom: 28,
               backgroundColor: colors.card,
+              borderTopWidth: 1,
               borderTopColor: colors.border,
             }}
           >
-            <View className="mb-2 items-center">
+            <View style={{ alignItems: "center", marginBottom: 10 }}>
               <View
-                className="h-1 w-10 rounded-full"
-                style={{ backgroundColor: colors.border }}
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                }}
               />
             </View>
-            <ScrollView>
+            <ScrollView showsVerticalScrollIndicator={false}>
               {options.map((option) => {
                 const active = option.value === value;
                 return (
@@ -100,10 +183,17 @@ export function SelectField({
                       onChange(option.value);
                       setOpen(false);
                     }}
-                    className="rounded-xl px-4 py-3"
                     style={{
                       opacity: option.disabled ? 0.45 : 1,
-                      backgroundColor: active ? colors.muted : "transparent",
+                      borderRadius: 14,
+                      paddingVertical: 14,
+                      paddingHorizontal: 16,
+                      marginBottom: 4,
+                      backgroundColor: active
+                        ? isDark
+                          ? "rgba(91,140,255,0.14)"
+                          : "rgba(22,43,90,0.08)"
+                        : "transparent",
                     }}
                   >
                     <AppText
@@ -111,7 +201,10 @@ export function SelectField({
                         fontFamily: active
                           ? "PlusJakartaSans_700Bold"
                           : "PlusJakartaSans_500Medium",
-                        color: colors.foreground,
+                        fontSize: 15,
+                        color: active
+                          ? BrandColors.electionNavy
+                          : colors.foreground,
                       }}
                     >
                       {option.label}

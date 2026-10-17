@@ -9,7 +9,14 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react-native";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Landmark,
+  Search,
+  X,
+} from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
@@ -324,13 +331,29 @@ export default function HomeScreen() {
                 value={selectedUnion}
                 options={unions}
                 onChange={setSelectedUnion}
+                accessibilityLabel="Select union"
+                icon={
+                  <Landmark
+                    size={18}
+                    color={BrandColors.electionNavy}
+                    strokeWidth={2.1}
+                  />
+                }
               />
             </View>
-            <View style={{ width: 112 }}>
+            <View style={{ width: 128 }}>
               <SelectField
                 value={selectedYear}
                 options={years}
                 onChange={setSelectedYear}
+                accessibilityLabel="Select election year"
+                icon={
+                  <CalendarDays
+                    size={18}
+                    color={BrandColors.electionNavy}
+                    strokeWidth={2.1}
+                  />
+                }
               />
             </View>
           </View>

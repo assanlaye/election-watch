@@ -10,6 +10,8 @@ export const images = {
   utgFaraba: require("../../assets/images/utg-faraba.jpg"),
   voteHeaderStudents: require("../../assets/images/vote-header-students.jpg"),
   onboardingVoteHome: require("../../assets/images/onboarding-vote-home.jpg"),
+  /** Fallback when a candidate has no local portrait. */
+  unknownAvatar: require("../../assets/images/unknown-avatar.jpg"),
 };
 
 /**
@@ -37,11 +39,33 @@ export const candidateProfiles: Record<string, number | string | { uri: string }
   vivian: require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
   "vivian mendy": require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
   // UTGSU 2025 Alliance portraits
+  "abdoulie darboe": require("../../assets/candidates_profiles/alliance/profile_abdoulie_darboe_Alliance2025.jpg"),
+  "anna sen": require("../../assets/candidates_profiles/alliance/profile_anna_sen_Alliance2025.jpeg"),
+  "foday camara": require("../../assets/candidates_profiles/alliance/profile_foday_camara_Alliance2025.jpg"),
+  "maha m. sowe": require("../../assets/candidates_profiles/alliance/profile_maha_m_sow_Alliance2025.jpg"),
+  "maha m sowe": require("../../assets/candidates_profiles/alliance/profile_maha_m_sow_Alliance2025.jpg"),
+  "maha m. sow": require("../../assets/candidates_profiles/alliance/profile_maha_m_sow_Alliance2025.jpg"),
+  "mamadou kebbeh": require("../../assets/candidates_profiles/alliance/profile_mamadou_kebbeh_Alliance2025.jpg"),
+  "mamudou nyang": require("../../assets/candidates_profiles/alliance/profile_mamudou_nyang_Alliance2025.jpg"),
   "modou lamin drammeh": require("../../assets/candidates_profiles/alliance/profile_momolamin_drammeh_alliance2025.jpeg"),
   "momolamin drammeh": require("../../assets/candidates_profiles/alliance/profile_momolamin_drammeh_alliance2025.jpeg"),
   "momodou lamin drammeh": require("../../assets/candidates_profiles/alliance/profile_momolamin_drammeh_alliance2025.jpeg"),
   "muhammed kasseh": require("../../assets/candidates_profiles/alliance/profile_muhammed_kasseh_Alliance2025.jpeg"),
+  "muhammed ngallan": require("../../assets/candidates_profiles/alliance/profile_muhammed_ngallan_Alliance2025.jpg"),
+  "ousman e. camara": require("../../assets/candidates_profiles/alliance/profile_ousman_Ecamara_Alliance2025.jpg"),
+  "ousman e camara": require("../../assets/candidates_profiles/alliance/profile_ousman_Ecamara_Alliance2025.jpg"),
   "sanjo jassay": require("../../assets/candidates_profiles/alliance/profile_Sanjo Jassay_Alliance2025.jpeg"),
+  "zainabou ndow": require("../../assets/candidates_profiles/alliance/profile_zainabou_ndow_Alliance2025.jpg"),
+  // UTGSU 2025 Coalition portraits
+  "alasana jeng": require("../../assets/candidates_profiles/coalition/profile_Alasana_Jeng_Coalition2025.jpg"),
+  "amadou o. bah": require("../../assets/candidates_profiles/coalition/profile_amadou_o_bah_coalition2025.jpg"),
+  "amadou o bah": require("../../assets/candidates_profiles/coalition/profile_amadou_o_bah_coalition2025.jpg"),
+  "bintou dibba": require("../../assets/candidates_profiles/coalition/profile_bintou_dibba_coaliton2025.jpg"),
+  "ebrima jatta": require("../../assets/candidates_profiles/alliance/profile_ebrima_jatta_coalition2025.jpg"),
+  "ebrima touray": require("../../assets/candidates_profiles/coalition/profile_ebrima_touray_coalition2025.jpg"),
+  "modou k. drammeh": require("../../assets/candidates_profiles/coalition/profile_modou_k_drammeh_Coalition2025.jpg"),
+  "modou k drammeh": require("../../assets/candidates_profiles/coalition/profile_modou_k_drammeh_Coalition2025.jpg"),
+  "modou samba": require("../../assets/candidates_profiles/coalition/profile_modou_samba_Coalition2025.jpg"),
   "ousman a. baldeh": require("../../assets/candidates_profiles/coalition/profile_ousman_A_baldeh_coalition.jpg"),
   "omar m. bah": require("../../assets/candidates_profiles/coalition/profiel_omar_m_bah_coalition.jpg"),
   "omar m bah": require("../../assets/candidates_profiles/coalition/profiel_omar_m_bah_coalition.jpg"),
