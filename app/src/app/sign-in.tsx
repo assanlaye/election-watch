@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
-  TextInput,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -16,13 +15,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 
 import { AppText } from "@/components/AppText";
+import { FloatingLabelInput } from "@/components/FloatingLabelInput";
 import { OtpDigitInput } from "@/components/OtpDigitInput";
+import { PillArrowButton } from "@/components/PillArrowButton";
 import { SignInBentoGrid } from "@/components/SignInBentoGrid";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import {
   buildUtgEmail,
+  clampMatNumberInput,
   isUtgEmail,
+  isValidMatNumber,
+  MAT_NUMBER_LENGTH,
   normalizeEmail,
   normalizeMatNumber,
   parseStudentName,
@@ -32,12 +36,9 @@ import { getOnboardingDone } from "@/lib/storage";
 
 type Step = "details" | "code";
 
-const SHEET_BG = "#FFFFFF";
 const PAGE_BG = "#FFFFFF";
 const MUTED = "#6b7285";
-const INK = "#0f1729";
-const FIELD_BG = "#F4F6FA";
-const FIELD_BORDER = "#E2E6EE";
+const OTP_LENGTH = 6;
 
 export default function SignInScreen() {
   const router = useRouter();
@@ -57,6 +58,7 @@ export default function SignInScreen() {
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
   const [localError, setLocalError] = useState<string | null>(null);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const lastAutoVerified = useRef("");
 
   const busy =
     signInStatus === "fetching" || signUpStatus === "fetching";
@@ -74,6 +76,77 @@ export default function SignInScreen() {
   const navigateHome = useCallback(() => {
     router.replace("/home");
   }, [router]);
+
+  const verifyCode = useCallback(async () => {
+    setLocalError(null);
+    const trimmed = code.trim();
+    if (!trimmed) {
+      setLocalError("Enter the verification code.");
+      return;
+    }
+
+    const syncProfile = async () => {
+      const parsed = parseStudentName(fullName);
+      const mat = normalizeMatNumber(matNumber);
+      if (!parsed || !clerkUser || !isValidMatNumber(mat)) return;
+      try {
+        await clerkUser.update({
+          firstName: parsed.firstName,
+          lastName: parsed.lastName,
+          unsafeMetadata: {
+            ...(clerkUser.unsafeMetadata ?? {}),
+            matNumber: mat,
+          },
+        });
+      } catch {
+        // Profile display still works next session if Dashboard name fields allow it
+      }
+    };
+
+    if (mode === "signIn") {
+      const { error } = await signIn.emailCode.verifyCode({ code: trimmed });
+      if (error) {
+        setLocalError(error.message || "Invalid code.");
+        return;
+      }
+      if (signIn.status === "complete") {
+        await signIn.finalize({
+          navigate: async ({ session }) => {
+            if (session?.currentTask) return;
+            await syncProfile();
+            navigateHome();
+          },
+        });
+      }
+      return;
+    }
+
+    const { error } = await signUp.verifications.verifyEmailCode({
+      code: trimmed,
+    });
+    if (error) {
+      setLocalError(error.message || "Invalid code.");
+      return;
+    }
+    if (signUp.status === "complete") {
+      await signUp.finalize({
+        navigate: async ({ session }) => {
+          if (session?.currentTask) return;
+          await syncProfile();
+          navigateHome();
+        },
+      });
+    }
+  }, [
+    clerkUser,
+    code,
+    fullName,
+    matNumber,
+    mode,
+    navigateHome,
+    signIn,
+    signUp,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +167,17 @@ export default function SignInScreen() {
   useEffect(() => {
     if (isLoaded && isSignedIn) navigateHome();
   }, [isLoaded, isSignedIn, navigateHome]);
+
+  // Auto-verify once all OTP digits are entered.
+  useEffect(() => {
+    if (code.length < OTP_LENGTH) {
+      lastAutoVerified.current = "";
+      return;
+    }
+    if (step !== "code" || busy || lastAutoVerified.current === code) return;
+    lastAutoVerified.current = code;
+    void verifyCode();
+  }, [busy, code, step, verifyCode]);
 
   if (!onboardingChecked || !isLoaded || isSignedIn) {
     return (
@@ -130,8 +214,8 @@ export default function SignInScreen() {
       setLocalError("Enter your full name (first and last).");
       return;
     }
-    if (!mat) {
-      setLocalError("Enter your mat number.");
+    if (!isValidMatNumber(mat)) {
+      setLocalError(`Mat number must be ${MAT_NUMBER_LENGTH} digits.`);
       return;
     }
     if (!address) {
@@ -187,68 +271,6 @@ export default function SignInScreen() {
     setStep("code");
   };
 
-  const verifyCode = async () => {
-    setLocalError(null);
-    const trimmed = code.trim();
-    if (!trimmed) {
-      setLocalError("Enter the verification code.");
-      return;
-    }
-
-    const syncProfile = async () => {
-      const parsed = parseStudentName(fullName);
-      const mat = normalizeMatNumber(matNumber);
-      if (!parsed || !clerkUser) return;
-      try {
-        await clerkUser.update({
-          firstName: parsed.firstName,
-          lastName: parsed.lastName,
-          unsafeMetadata: {
-            ...(clerkUser.unsafeMetadata ?? {}),
-            matNumber: mat,
-          },
-        });
-      } catch {
-        // Profile display still works next session if Dashboard name fields allow it
-      }
-    };
-
-    if (mode === "signIn") {
-      const { error } = await signIn.emailCode.verifyCode({ code: trimmed });
-      if (error) {
-        setLocalError(error.message || "Invalid code.");
-        return;
-      }
-      if (signIn.status === "complete") {
-        await signIn.finalize({
-          navigate: async ({ session }) => {
-            if (session?.currentTask) return;
-            await syncProfile();
-            navigateHome();
-          },
-        });
-      }
-      return;
-    }
-
-    const { error } = await signUp.verifications.verifyEmailCode({
-      code: trimmed,
-    });
-    if (error) {
-      setLocalError(error.message || "Invalid code.");
-      return;
-    }
-    if (signUp.status === "complete") {
-      await signUp.finalize({
-        navigate: async ({ session }) => {
-          if (session?.currentTask) return;
-          await syncProfile();
-          navigateHome();
-        },
-      });
-    }
-  };
-
   const resend = async () => {
     setLocalError(null);
     if (mode === "signIn") {
@@ -256,18 +278,6 @@ export default function SignInScreen() {
       return;
     }
     await signUp.verifications.sendEmailCode();
-  };
-
-  const inputStyle = {
-    backgroundColor: FIELD_BG,
-    borderColor: FIELD_BORDER,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: INK,
-    fontFamily: "PlusJakartaSans_400Regular" as const,
   };
 
   return (
@@ -285,200 +295,207 @@ export default function SignInScreen() {
         />
       ) : null}
       <View style={{ flex: 1 }}>
-        {/* Full-bleed bento — tiles intentionally clip at top & sides */}
-        <SignInBentoGrid />
+        {/* Decorative collage — out of flow so the form can center on the page */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 0,
+          }}
+        >
+          <SignInBentoGrid />
+        </View>
 
         <ScrollView
-          style={{
-            flex: 1,
-            marginTop: -120,
-            backgroundColor: "transparent",
-          }}
+          style={{ flex: 1, zIndex: 1, backgroundColor: "transparent" }}
           contentContainerStyle={{
-            paddingHorizontal: 24,
-            paddingTop: 0,
-            paddingBottom: Math.max(insets.bottom, 16) + 20,
             flexGrow: 1,
+            justifyContent: "center",
+            paddingHorizontal: 24,
+            paddingTop: insets.top + 12,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ alignItems: "center", marginBottom: 12 }}>
-            <Image
-              source={images.logo}
-              style={{ width: 76, height: 76 }}
-              resizeMode="contain"
-              accessibilityLabel="Election Watch"
-            />
-          </View>
-          <AppText
-            style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
-              fontSize: 28,
-              color: BrandColors.electionNavy,
-              letterSpacing: -0.4,
-              textAlign: "center",
-            }}
-          >
-            {step === "details" ? "Sign in to vote" : "Enter your code"}
-          </AppText>
-          <AppText
-            style={{
-              marginTop: 16,
-              fontFamily: "PlusJakartaSans_400Regular",
-              fontSize: 15,
-              lineHeight: 22,
-              color: MUTED,
-              textAlign: "center",
-            }}
-          >
-            {step === "details"
-              ? "Use your full name and mat number. We’ll send a one-time code to your UTG email."
-              : `We sent a code to ${derivedEmail}.`}
-          </AppText>
-
-          {step === "details" ? (
-            <View style={{ marginTop: 22, gap: 12 }}>
-              <TextInput
-                value={fullName}
-                onChangeText={setFullName}
-                autoCapitalize="words"
-                autoCorrect={false}
-                placeholder="Full name (e.g. Alassan Saine)"
-                placeholderTextColor={MUTED}
-                editable={!busy}
-                style={inputStyle}
+          <View>
+            <View style={{ alignItems: "center", marginBottom: 12 }}>
+              <Image
+                source={images.logo}
+                style={{ width: 76, height: 76 }}
+                resizeMode="contain"
+                accessibilityLabel="Election Watch"
               />
-              <TextInput
-                value={matNumber}
-                onChangeText={setMatNumber}
-                keyboardType="number-pad"
-                placeholder="Mat number (e.g. 22226129)"
-                placeholderTextColor={MUTED}
-                editable={!busy}
-                style={inputStyle}
-              />
-              <TextInput
-                value={email}
-                onChangeText={(value) => {
-                  setEmailEdited(true);
-                  setEmail(value);
-                }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                placeholder={`Email (e.g. as22226129@${UTG_EMAIL_DOMAIN})`}
-                placeholderTextColor={MUTED}
-                editable={!busy}
-                style={inputStyle}
-              />
-              <Pressable
-                onPress={() => void sendCode()}
-                disabled={busy}
-                style={{
-                  marginTop: 4,
-                  alignItems: "center",
-                  borderRadius: 999,
-                  paddingVertical: 16,
-                  backgroundColor: BrandColors.electionNavy,
-                  opacity: busy ? 0.7 : 1,
-                }}
-              >
-                {busy ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <AppText
-                    style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
-                      fontSize: 16,
-                      color: "#ffffff",
-                    }}
-                  >
-                    Continue
-                  </AppText>
-                )}
-              </Pressable>
             </View>
-          ) : (
-            <View style={{ marginTop: 22, gap: 12 }}>
-              <OtpDigitInput
-                value={code}
-                onChange={setCode}
-                editable={!busy}
-                autoFocus
-              />
-              <Pressable
-                onPress={() => void verifyCode()}
-                disabled={busy}
-                style={{
-                  alignItems: "center",
-                  borderRadius: 999,
-                  paddingVertical: 16,
-                  backgroundColor: BrandColors.electionNavy,
-                  opacity: busy ? 0.7 : 1,
-                }}
-              >
-                {busy ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <AppText
-                    style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
-                      fontSize: 16,
-                      color: "#ffffff",
-                    }}
-                  >
-                    Verify
-                  </AppText>
-                )}
-              </Pressable>
-              <Pressable onPress={() => void resend()} disabled={busy} hitSlop={8}>
-                <AppText
-                  style={{
-                    textAlign: "center",
-                    fontFamily: "PlusJakartaSans_500Medium",
-                    color: BrandColors.electionNavy,
-                  }}
-                >
-                  Resend code
-                </AppText>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setStep("details");
-                  setCode("");
-                  setLocalError(null);
-                  setMode("signIn");
-                }}
-                hitSlop={8}
-              >
-                <AppText
-                  style={{
-                    textAlign: "center",
-                    fontFamily: "PlusJakartaSans_400Regular",
-                    color: MUTED,
-                  }}
-                >
-                  Use a different name
-                </AppText>
-              </Pressable>
-            </View>
-          )}
-
-          {(localError || fieldError) && (
             <AppText
               style={{
-                marginTop: 14,
-                fontFamily: "PlusJakartaSans_500Medium",
-                color: "#ef4444",
+                fontFamily: "PlusJakartaSans_800ExtraBold",
+                fontSize: 28,
+                color: BrandColors.electionNavy,
+                letterSpacing: -0.4,
                 textAlign: "center",
               }}
             >
-              {localError || fieldError}
+              {step === "details" ? "Sign in to vote" : "Enter your code"}
             </AppText>
-          )}
+            <AppText
+              style={{
+                marginTop: 16,
+                fontFamily: "PlusJakartaSans_400Regular",
+                fontSize: 15,
+                lineHeight: 22,
+                color: MUTED,
+                textAlign: "center",
+              }}
+            >
+              {step === "details"
+                ? "Use your full name and mat number. We’ll send a one-time code to your UTG email."
+                : `We sent a code to ${derivedEmail}.`}
+            </AppText>
 
-          <View nativeID="clerk-captcha" />
+            {step === "details" ? (
+              <View style={{ marginTop: 22, gap: 14 }}>
+                <FloatingLabelInput
+                  label="Full name"
+                  value={fullName}
+                  onChangeText={setFullName}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  editable={!busy}
+                />
+                <FloatingLabelInput
+                  label="Mat number"
+                  value={matNumber}
+                  onChangeText={(value) =>
+                    setMatNumber(clampMatNumberInput(value))
+                  }
+                  keyboardType="number-pad"
+                  maxLength={MAT_NUMBER_LENGTH}
+                  editable={!busy}
+                />
+                <FloatingLabelInput
+                  label="Email"
+                  value={email}
+                  onChangeText={(value) => {
+                    setEmailEdited(true);
+                    setEmail(value);
+                  }}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  editable={!busy}
+                />
+                {busy ? (
+                  <View
+                    style={{
+                      marginTop: 4,
+                      height: 52,
+                      borderRadius: 999,
+                      backgroundColor: BrandColors.electionNavy,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: 0.7,
+                    }}
+                  >
+                    <ActivityIndicator color="#fff" />
+                  </View>
+                ) : (
+                  <PillArrowButton
+                    label="Continue"
+                    backgroundColor={BrandColors.electionNavy}
+                    labelColor="#ffffff"
+                    onPress={() => void sendCode()}
+                    centerLabel
+                    style={{ marginTop: 4 }}
+                  />
+                )}
+              </View>
+            ) : (
+              <View style={{ marginTop: 22, gap: 12 }}>
+                <OtpDigitInput
+                  value={code}
+                  onChange={setCode}
+                  length={OTP_LENGTH}
+                  editable={!busy}
+                  autoFocus
+                />
+                {busy ? (
+                  <View
+                    style={{
+                      height: 52,
+                      borderRadius: 999,
+                      backgroundColor: BrandColors.electionNavy,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: 0.7,
+                    }}
+                  >
+                    <ActivityIndicator color="#fff" />
+                  </View>
+                ) : (
+                  <PillArrowButton
+                    label="Verify"
+                    backgroundColor={BrandColors.electionNavy}
+                    labelColor="#ffffff"
+                    onPress={() => void verifyCode()}
+                    centerLabel
+                  />
+                )}
+                <Pressable
+                  onPress={() => void resend()}
+                  disabled={busy}
+                  hitSlop={8}
+                >
+                  <AppText
+                    style={{
+                      textAlign: "center",
+                      fontFamily: "PlusJakartaSans_500Medium",
+                      color: BrandColors.electionNavy,
+                    }}
+                  >
+                    Resend code
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setStep("details");
+                    setCode("");
+                    setLocalError(null);
+                    setMode("signIn");
+                  }}
+                  hitSlop={8}
+                >
+                  <AppText
+                    style={{
+                      textAlign: "center",
+                      fontFamily: "PlusJakartaSans_400Regular",
+                      color: MUTED,
+                    }}
+                  >
+                    Use a different name
+                  </AppText>
+                </Pressable>
+              </View>
+            )}
+
+            {(localError || fieldError) && (
+              <AppText
+                style={{
+                  marginTop: 14,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  color: "#ef4444",
+                  textAlign: "center",
+                }}
+              >
+                {localError || fieldError}
+              </AppText>
+            )}
+
+            <View nativeID="clerk-captcha" />
+          </View>
         </ScrollView>
       </View>
     </KeyboardAvoidingView>

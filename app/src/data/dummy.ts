@@ -411,6 +411,8 @@ const approvedStationVoteTotalsByName = Object.fromEntries(
 );
 
 export const dummyUserAppData: UserAppData = {
+  electionYear: "2026",
+  status: "live",
   candidates: dummyCandidates,
   positions: [...positionsWithCandidates],
   announcements: [

@@ -12,6 +12,8 @@ type Props = {
   peers: Candidate[];
   onVote: () => void;
   onView: () => void;
+  /** Explicit height so 2 cards can fit the viewport without scrolling. */
+  height?: number;
 };
 
 /**
@@ -21,11 +23,18 @@ export function VoteCandidateCard({
   candidate,
   onVote,
   onView,
+  height = 340,
 }: Props) {
+  const compact = height < 280;
+  const nameSize = compact ? 20 : 24;
+  const padBottom = compact ? 12 : 16;
+  const stackGap = compact ? 10 : 14;
+  const btnPadY = compact ? 9 : 11;
+
   return (
     <View
       style={{
-        height: 340,
+        height,
         borderRadius: 20,
         overflow: "hidden",
         backgroundColor: "#1a1a1a",
@@ -45,13 +54,13 @@ export function VoteCandidateCard({
           "rgba(0,0,0,0.78)",
           "rgba(0,0,0,0.92)",
         ]}
-        locations={[0.35, 0.55, 0.78, 1]}
+        locations={[0.28, 0.5, 0.75, 1]}
         style={{
           position: "absolute",
           left: 0,
           right: 0,
           bottom: 0,
-          height: "62%",
+          height: "68%",
         }}
       />
 
@@ -60,16 +69,17 @@ export function VoteCandidateCard({
           flex: 1,
           justifyContent: "flex-end",
           paddingHorizontal: 16,
-          paddingBottom: 16,
-          gap: 14,
+          paddingBottom: padBottom,
+          gap: stackGap,
         }}
       >
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 3 }}>
           <AppText
             numberOfLines={2}
             style={{
               fontFamily: "PlusJakartaSans_800ExtraBold",
-              fontSize: 24,
+              fontSize: nameSize,
+              lineHeight: nameSize + 4,
               color: "#ffffff",
               letterSpacing: -0.3,
             }}
@@ -102,7 +112,7 @@ export function VoteCandidateCard({
               justifyContent: "center",
               gap: 8,
               borderRadius: 999,
-              paddingVertical: 11,
+              paddingVertical: btnPadY,
               paddingHorizontal: 14,
               backgroundColor: "#ffffff",
             }}
@@ -141,7 +151,7 @@ export function VoteCandidateCard({
               justifyContent: "center",
               gap: 8,
               borderRadius: 999,
-              paddingVertical: 11,
+              paddingVertical: btnPadY,
               paddingHorizontal: 14,
               borderWidth: 1.5,
               borderColor: "rgba(255,255,255,0.95)",

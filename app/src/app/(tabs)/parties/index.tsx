@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Search } from "lucide-react-native";
+import { Search, X } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
@@ -58,7 +58,8 @@ function chunk<T>(items: T[], size: number): T[][] {
 export default function PartiesScreen() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const { colors } = useThemeColors();
+  const [searchFocused, setSearchFocused] = useState(false);
+  const { colors, isDark } = useThemeColors();
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates },
@@ -122,26 +123,71 @@ export default function PartiesScreen() {
           </AppText>
 
           <View
-            className="mt-4 rounded-xl border px-3.5 py-2.5"
+            className="mt-4"
             style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              borderRadius: 980,
+              paddingLeft: 16,
+              paddingRight: 8,
+              paddingVertical: 4,
+              minHeight: 52,
+              backgroundColor: searchFocused
+                ? isDark
+                  ? "rgba(255,255,255,0.06)"
+                  : "#F5F6F8"
+                : isDark
+                  ? colors.muted
+                  : "#EEF0F4",
+              borderWidth: 1.5,
+              borderColor: searchFocused
+                ? BrandColors.electionNavy
+                : "transparent",
             }}
           >
-            <View className="flex-row items-center gap-2.5">
-              <Search size={18} color={colors.mutedForeground} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search political parties"
-                placeholderTextColor={colors.mutedForeground}
-                className="h-10 flex-1 text-base"
+            <Search
+              size={18}
+              color={
+                searchFocused ? BrandColors.electionNavy : "#8B93A7"
+              }
+              strokeWidth={2.25}
+            />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              placeholder="Search political parties"
+              placeholderTextColor="#8B93A7"
+              autoCorrect={false}
+              returnKeyType="search"
+              style={{
+                flex: 1,
+                fontFamily: "PlusJakartaSans_500Medium",
+                fontSize: 16,
+                color: colors.foreground,
+                paddingVertical: 10,
+                paddingHorizontal: 0,
+              }}
+            />
+            {query.length > 0 ? (
+              <Pressable
+                onPress={() => setQuery("")}
+                hitSlop={8}
+                accessibilityLabel="Clear search"
                 style={{
-                  color: colors.foreground,
-                  fontFamily: "PlusJakartaSans_400Regular",
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: isDark ? colors.card : "#FFFFFF",
                 }}
-              />
-            </View>
+              >
+                <X size={16} color="#8B93A7" strokeWidth={2.5} />
+              </Pressable>
+            ) : null}
           </View>
 
           <AppText

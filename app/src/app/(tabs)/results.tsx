@@ -24,7 +24,10 @@ export default function ResultsScreen() {
       positions,
       pollingStations: adminPollingStations,
       recordedTotalVotes,
+      status: electionStatus,
+      electionYear,
     },
+    selectedYear,
   } = usePublicAppData();
   const { colors } = useThemeColors();
   const navClearance = useFloatingNavClearance();
@@ -32,6 +35,11 @@ export default function ResultsScreen() {
   const [selectedStation, setSelectedStation] = useState("all");
   const [barsReady, setBarsReady] = useState(false);
   const [displayProgress, setDisplayProgress] = useState(0);
+
+  useEffect(() => {
+    setSelectedPosition("all");
+    setSelectedStation("all");
+  }, [selectedYear]);
 
   useEffect(() => {
     setBarsReady(false);
@@ -53,7 +61,7 @@ export default function ResultsScreen() {
       clearTimeout(readyTimer);
       cancelAnimationFrame(frame);
     };
-  }, [selectedPosition, selectedStation]);
+  }, [selectedPosition, selectedStation, selectedYear]);
 
   const pollingStationOptions = useMemo(() => {
     const stationLabels =
@@ -90,7 +98,13 @@ export default function ResultsScreen() {
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
         <ContentShell>
-        <PageHeader title="Live Results" />
+        <PageHeader
+          title={
+            electionStatus === "final"
+              ? `${electionYear ?? selectedYear} Results`
+              : "Live Results"
+          }
+        />
 
         <View className="gap-5 px-4 py-4">
           <View style={{ gap: 8 }}>

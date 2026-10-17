@@ -58,11 +58,16 @@ export function LiveElectionCard({
   union,
   year,
   onVote,
+  status = "live",
 }: {
   union: string;
   year: string;
   onVote?: () => void;
+  /** Archived years show final results — no countdown / vote. */
+  status?: "live" | "final";
 }) {
+  const isFinal = status === "final";
+
   // Demo close: 6 hours + random minutes/seconds from mount.
   const closeDate = useMemo(() => {
     const minutes = Math.floor(Math.random() * 60);
@@ -77,14 +82,18 @@ export function LiveElectionCard({
   const [panelW, setPanelW] = useState(0);
 
   useEffect(() => {
+    if (isFinal) return;
     const tick = () => setParts(getCountdownParts(closeDate, new Date()));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [closeDate]);
+  }, [closeDate, isFinal]);
 
-  const led = `${parts.hours}:${parts.minutes}:${parts.seconds}`;
+  const led = isFinal
+    ? "00:00:00"
+    : `${parts.hours}:${parts.minutes}:${parts.seconds}`;
   const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
+  const voteClosed = isFinal || parts.closed;
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -114,7 +123,7 @@ export function LiveElectionCard({
           gap: 12,
           paddingTop: 16,
           paddingHorizontal: 18,
-          paddingBottom: 14,
+          paddingBottom: 24,
         }}
       >
         <View style={{ flex: 1, gap: 4, minWidth: 0, paddingTop: 2 }}>
@@ -134,49 +143,55 @@ export function LiveElectionCard({
             numberOfLines={1}
             style={{
               fontFamily: "PlusJakartaSans_500Medium",
-              fontSize: 14,
+              fontSize: 16,
               color: "#9CA3AF",
             }}
           >
-            {parts.closed ? "Voting ended" : "Close in"}
+            {isFinal
+              ? "Final results"
+              : parts.closed
+                ? "Voting ended"
+                : "Close in"}
           </AppText>
         </View>
 
-        <Pressable
-          onPress={parts.closed ? undefined : onVote}
-          disabled={parts.closed}
-          accessibilityRole="button"
-          accessibilityLabel="Vote"
-          style={{
-            backgroundColor: parts.closed ? "#C5CBD6" : VOTE_RED,
-            borderRadius: 999,
-            paddingVertical: 10,
-            paddingHorizontal: 20,
-            minWidth: 88,
-            alignItems: "center",
-            justifyContent: "center",
-            ...(!parts.closed
-              ? {
-                  shadowColor: VOTE_RED,
-                  shadowOpacity: 0.55,
-                  shadowRadius: 12,
-                  shadowOffset: { width: 0, height: 4 },
-                  ...(Platform.OS === "android" ? { elevation: 6 } : null),
-                }
-              : null),
-          }}
-        >
-          <AppText
+        {!isFinal ? (
+          <Pressable
+            onPress={voteClosed ? undefined : onVote}
+            disabled={voteClosed}
+            accessibilityRole="button"
+            accessibilityLabel="Vote"
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
-              fontSize: 15,
-              color: "#FFFFFF",
-              includeFontPadding: false,
+              backgroundColor: voteClosed ? "#C5CBD6" : VOTE_RED,
+              borderRadius: 999,
+              paddingVertical: 10,
+              paddingHorizontal: 20,
+              minWidth: 88,
+              alignItems: "center",
+              justifyContent: "center",
+              ...(!voteClosed
+                ? {
+                    shadowColor: VOTE_RED,
+                    shadowOpacity: 0.55,
+                    shadowRadius: 12,
+                    shadowOffset: { width: 0, height: 4 },
+                    ...(Platform.OS === "android" ? { elevation: 6 } : null),
+                  }
+                : null),
             }}
           >
-            Vote
-          </AppText>
-        </Pressable>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 15,
+                color: "#FFFFFF",
+                includeFontPadding: false,
+              }}
+            >
+              Vote
+            </AppText>
+          </Pressable>
+        ) : null}
       </View>
 
       {/*

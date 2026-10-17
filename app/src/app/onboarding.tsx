@@ -6,13 +6,12 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ArrowRight, ChevronLeft } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
   Extrapolation,
-  FadeIn,
-  FadeOut,
   interpolate,
   interpolateColor,
   runOnJS,
@@ -28,15 +27,17 @@ import {
   CandidatesCluster,
   LiveResultsCluster,
   ReadyCluster,
-  VOTE_CARD_BURY,
   VoteFromHomeVisual,
 } from "@/components/OnboardingIllustrations";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { setOnboardingDone } from "@/lib/storage";
 
-const BUTTON_BG = "#162B5A";
-const BUTTON_FG = "#FFFFFF";
+const BUTTON_BG = BrandColors.electionNavy;
+/** Glossy circle — light → deep navy for a soft 3D disc. */
+const CTA_DISC_TOP = "#3A4F7A";
+const CTA_DISC_MID = BrandColors.electionNavy;
+const CTA_DISC_BOT = "#0A1224";
 const CARD_BG = "#F4F6FA";
 
 /** Overlapping crossfade — no blank gap between slides */
@@ -108,28 +109,29 @@ export default function OnboardingScreen() {
   const [current, setCurrent] = useState(0);
   const [outgoing, setOutgoing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [clusterMountKey, setClusterMountKey] = useState(0);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
 
-  // 0 → 1 during an overlapping crossfade
   const cross = useSharedValue(1);
   const overlapping = useSharedValue(0);
-  const cascadeIn = useSharedValue(0); // incoming is candidates list
+  const cascadeIn = useSharedValue(0);
   const voteBg = useSharedValue(0);
 
   const slide = slides[current];
   const outSlide = outgoing != null ? slides[outgoing] : null;
   const isFirst = current === 0 && outgoing == null;
   const isLast = current === slides.length - 1;
-  const isCandidatesSlide = current === 1 || outgoing === 1;
-  const isVoteSlide = current === 2;
   const Cluster = slide.Cluster;
   const OutgoingCluster = outSlide?.Cluster;
-  // Always light — campus photos (and the green fallback) are dark.
   const chromeColor = "rgba(255,255,255,0.95)";
-  const candidatesBury = isCandidatesSlide ? CANDIDATES_LIST_BURY : 0;
-  const voteBury = isVoteSlide ? VOTE_CARD_BURY : 0;
+  // Candidates list still tucks via parent translateY. Vote slide docks internally.
+  const incomingBury = current === 1 ? CANDIDATES_LIST_BURY : 0;
+  const outgoingBury = outgoing === 1 ? CANDIDATES_LIST_BURY : 0;
+  // Animate whenever candidates/vote is the active slide (remount key handles replay).
+  // Not tied to `busy` — that flip was restarting layout entrances and wiping cards.
+  const animateEntrance = current === 1 || current === 2;
 
   const endCrossfade = useCallback(() => {
     setOutgoing(null);
@@ -145,13 +147,17 @@ export default function OnboardingScreen() {
       setBusy(true);
 
       const from = current;
-      setOutgoing(from);
-      setCurrent(next);
-
+      // Start crossfade on UI thread before React paints the swap.
+      // Cascade keeps parent locked so child entrance anims don't fight translateY.
       overlapping.value = 1;
-      // Candidates + vote visuals own their entrance (footer-like for vote card)
       cascadeIn.value = next === 1 || next === 2 ? 1 : 0;
       cross.value = 0;
+
+      if (next === 1 || next === 2) {
+        setClusterMountKey((k) => k + 1);
+      }
+      setOutgoing(from);
+      setCurrent(next);
 
       voteBg.value = withTiming(next === 2 ? 1 : 0, {
         duration: CROSS_MS,
@@ -180,11 +186,11 @@ export default function OnboardingScreen() {
     return {
       opacity: interpolate(t, [0, 0.85], [1, 0], Extrapolation.CLAMP),
       transform: [
+        { scale: interpolate(t, [0, 1], [1, 0.94], Extrapolation.CLAMP) },
         {
-          scale: interpolate(t, [0, 1], [1, 0.94], Extrapolation.CLAMP),
-        },
-        {
-          translateY: interpolate(t, [0, 1], [0, -14], Extrapolation.CLAMP),
+          translateY:
+            outgoingBury +
+            interpolate(t, [0, 1], [0, -14], Extrapolation.CLAMP),
         },
       ],
     };
@@ -192,21 +198,26 @@ export default function OnboardingScreen() {
 
   const incomingClusterStyle = useAnimatedStyle(() => {
     if (overlapping.value === 0) {
-      return { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] };
+      return {
+        opacity: 1,
+        transform: [{ scale: 1 }, { translateY: incomingBury }],
+      };
     }
-    // Candidates / vote handle their own entrance — keep wrapper fully visible
     if (cascadeIn.value === 1) {
-      return { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] };
+      return {
+        opacity: 1,
+        transform: [{ scale: 1 }, { translateY: incomingBury }],
+      };
     }
     const t = cross.value;
     return {
       opacity: interpolate(t, [0.15, 1], [0, 1], Extrapolation.CLAMP),
       transform: [
+        { scale: interpolate(t, [0, 1], [0.96, 1], Extrapolation.CLAMP) },
         {
-          scale: interpolate(t, [0, 1], [0.96, 1], Extrapolation.CLAMP),
-        },
-        {
-          translateY: interpolate(t, [0, 1], [16, 0], Extrapolation.CLAMP),
+          translateY:
+            incomingBury +
+            interpolate(t, [0, 1], [16, 0], Extrapolation.CLAMP),
         },
       ],
     };
@@ -254,17 +265,12 @@ export default function OnboardingScreen() {
 
   return (
     <View style={styles.root}>
-      {/*
-        Use Animated.Image (not Image inside opacity-animated Views).
-        Release/Fabric often fails to composite bitmap children when only
-        the wrapper opacity is driven by Reanimated — leaving the green root.
-      */}
       <View style={styles.campusBg} pointerEvents="none">
         <Animated.Image
           source={images.utgFaraba}
           style={[
             styles.campusImage,
-            { width: winW, height: winH, opacity: 0.72 },
+            { width: winW, height: winH },
             farabaStyle,
           ]}
           resizeMode="cover"
@@ -277,7 +283,6 @@ export default function OnboardingScreen() {
               width: winW,
               height: winH * 1.08,
               top: -winH * 0.08,
-              opacity: 0,
             },
             lifestyleStyle,
           ]}
@@ -285,45 +290,23 @@ export default function OnboardingScreen() {
         />
         <Animated.View
           pointerEvents="none"
-          style={[styles.photoScrim, { opacity: 1 }, scrimStyle]}
+          style={[styles.photoScrim, scrimStyle]}
         />
       </View>
 
       <View
-        style={[styles.stage, { paddingTop: insets.top + 28 }]}
+        style={[styles.stage, { paddingTop: insets.top + 24 }]}
         pointerEvents="box-none"
       >
         <View style={styles.topBar} pointerEvents="box-none">
-          <View style={styles.topBarSide}>
-            {!isFirst ? (
-              <Animated.View
-                entering={FadeIn.duration(220)}
-                exiting={FadeOut.duration(160)}
-              >
-                <Pressable
-                  onPress={() => animateTo(current - 1)}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Back"
-                  style={styles.backBtn}
-                  disabled={busy}
-                >
-                  <ChevronLeft
-                    size={22}
-                    color={BrandColors.electionNavy}
-                    strokeWidth={2.5}
-                  />
-                </Pressable>
-              </Animated.View>
-            ) : null}
-          </View>
-
+          <View style={styles.topBarSide} />
           <View style={[styles.topBarSide, { alignItems: "flex-end" }]}>
             {!isLast ? (
               <Pressable
                 onPress={() => void finish()}
                 hitSlop={10}
                 disabled={busy}
+                style={styles.skipBtn}
               >
                 <AppText style={[styles.skip, { color: chromeColor }]}>
                   Skip
@@ -333,26 +316,7 @@ export default function OnboardingScreen() {
           </View>
         </View>
 
-        <View
-          pointerEvents="none"
-          style={[
-            styles.clusterWrap,
-            isVoteSlide
-              ? {
-                  justifyContent: "flex-end",
-                  marginBottom: -voteBury,
-                  paddingBottom: 0,
-                }
-              : null,
-            isCandidatesSlide
-              ? {
-                  justifyContent: "flex-end",
-                  marginBottom: -candidatesBury,
-                  paddingBottom: 0,
-                }
-              : null,
-          ]}
-        >
+        <View pointerEvents="none" style={styles.clusterWrap}>
           {OutgoingCluster ? (
             <Animated.View
               pointerEvents="none"
@@ -360,11 +324,11 @@ export default function OnboardingScreen() {
                 styles.clusterLayer,
                 outgoing === 1 || outgoing === 2
                   ? styles.clusterLayerBottom
-                  : null,
+                  : styles.clusterLayerRaised,
                 outgoingClusterStyle,
               ]}
             >
-              <OutgoingCluster />
+              <OutgoingCluster animateEntrance={false} />
             </Animated.View>
           ) : null}
           <Animated.View
@@ -373,11 +337,14 @@ export default function OnboardingScreen() {
               styles.clusterLayer,
               current === 1 || current === 2
                 ? styles.clusterLayerBottom
-                : null,
+                : styles.clusterLayerRaised,
               incomingClusterStyle,
             ]}
           >
-            <Cluster />
+            <Cluster
+              key={`in-${current}-${clusterMountKey}`}
+              animateEntrance={animateEntrance}
+            />
           </Animated.View>
         </View>
       </View>
@@ -385,7 +352,7 @@ export default function OnboardingScreen() {
       <View
         style={[
           styles.card,
-          { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+          { paddingBottom: Math.max(insets.bottom, 12) + 32 },
         ]}
       >
         <View style={styles.copyStack} pointerEvents="box-none">
@@ -395,7 +362,9 @@ export default function OnboardingScreen() {
               style={[styles.copyLayer, styles.copyOutgoing, outgoingCopyStyle]}
             >
               <AppText style={styles.title}>{outSlide.title}</AppText>
-              <AppText style={styles.description}>{outSlide.description}</AppText>
+              <AppText style={styles.description}>
+                {outSlide.description}
+              </AppText>
             </Animated.View>
           ) : null}
           <Animated.View
@@ -418,11 +387,28 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
-        {/*
-          Navy fill on a View (always paints). Pressable fills it with
-          collapsable={false} so Android doesn't shrink the hit target to the label.
-        */}
-        <View style={styles.ctaChrome}>
+        <View style={styles.ctaRow}>
+          {!isFirst ? (
+            <Pressable
+              onPress={() => animateTo(current - 1)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              disabled={busy}
+              style={({ pressed }) => [
+                styles.backBtn,
+                busy ? styles.ctaDisabled : null,
+                pressed ? styles.ctaHitPressed : null,
+              ]}
+            >
+              <ChevronLeft
+                size={24}
+                color={BrandColors.electionNavy}
+                strokeWidth={2.5}
+              />
+            </Pressable>
+          ) : null}
+
           <Pressable
             onPress={() => {
               if (busy) return;
@@ -431,16 +417,32 @@ export default function OnboardingScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel={isLast ? "Get Started" : "Continue"}
-            android_ripple={{ color: "rgba(255,255,255,0.14)" }}
-            collapsable={false}
+            disabled={busy}
             style={({ pressed }) => [
-              styles.ctaPressable,
-              pressed ? styles.ctaPressed : null,
+              styles.ctaHit,
+              busy ? styles.ctaDisabled : null,
+              pressed ? styles.ctaHitPressed : null,
             ]}
           >
-            <AppText style={styles.ctaLabel} pointerEvents="none">
-              {isLast ? "Get Started" : "Continue"}
-            </AppText>
+            <View
+              style={[
+                styles.ctaFace,
+                busy ? { opacity: 0.85 } : null,
+              ]}
+            >
+              <AppText style={styles.ctaLabel}>
+                {isLast ? "Get Started" : "Continue"}
+              </AppText>
+              <LinearGradient
+                colors={[CTA_DISC_TOP, CTA_DISC_MID, CTA_DISC_BOT]}
+                locations={[0, 0.45, 1]}
+                start={{ x: 0.2, y: 0 }}
+                end={{ x: 0.85, y: 1 }}
+                style={styles.ctaDisc}
+              >
+                <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.4} />
+              </LinearGradient>
+            </View>
           </Pressable>
         </View>
       </View>
@@ -476,30 +478,42 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 4,
+    minHeight: 44,
   },
   topBarSide: {
-    width: 44,
+    minWidth: 72,
     alignItems: "flex-start",
     justifyContent: "center",
-    minHeight: 36,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "rgba(15, 23, 41, 0.08)",
     shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
+  ctaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    width: "100%",
+  },
+  skipBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
   skip: {
-    fontFamily: "PlusJakartaSans_500Medium",
-    fontSize: 14,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontSize: 15,
   },
   clusterWrap: {
     flex: 1,
@@ -512,24 +526,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  /** Honeycomb slides — sit higher so portraits clear the white card. */
+  clusterLayerRaised: {
+    paddingBottom: 72,
+  },
   clusterLayerBottom: {
     justifyContent: "flex-end",
   },
   card: {
+    width: "100%",
+    alignSelf: "stretch",
+    marginHorizontal: 0,
     backgroundColor: CARD_BG,
-    borderTopLeftRadius: 36,
-    borderTopRightRadius: 36,
-    paddingHorizontal: 28,
-    paddingTop: 28,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 24,
+    paddingTop: 26,
     zIndex: 2,
-    elevation: 12,
+    elevation: 16,
     shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -6 },
   },
   copyStack: {
-    minHeight: 118,
+    minHeight: 112,
     position: "relative",
   },
   copyLayer: {
@@ -543,17 +564,16 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: "PlusJakartaSans_800ExtraBold",
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 26,
+    lineHeight: 32,
     color: "#0F1729",
     letterSpacing: -0.4,
   },
   description: {
-    marginTop: 12,
-    marginBottom: 4,
+    marginTop: 10,
     fontFamily: "PlusJakartaSans_400Regular",
     fontSize: 15,
-    lineHeight: 23,
+    lineHeight: 22,
     color: "#5B6475",
   },
   dots: {
@@ -562,36 +582,53 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     marginTop: 20,
-    marginBottom: 20,
+    marginBottom: 14,
   },
   dot: {
     height: 8,
     borderRadius: 999,
   },
-  ctaChrome: {
+  ctaHit: {
+    flex: 1,
+    borderRadius: 999,
+  },
+  ctaHitPressed: {
+    opacity: 0.92,
+  },
+  ctaDisabled: {
+    opacity: 0.7,
+  },
+  ctaFace: {
     height: 56,
+    width: "100%",
     borderRadius: 999,
     backgroundColor: BUTTON_BG,
-    alignSelf: "stretch",
-    overflow: "hidden",
-  },
-  ctaPressable: {
-    flex: 1,
-    width: "100%",
-    height: "100%",
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-  },
-  ctaPressed: {
-    backgroundColor: "#0F1F45",
+    justifyContent: "space-between",
+    paddingLeft: 22,
+    paddingRight: 5,
   },
   ctaLabel: {
     fontFamily: "PlusJakartaSans_700Bold",
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 20,
-    color: BUTTON_FG,
-    textAlign: "center",
+    color: "#FFFFFF",
+    textAlign: "left",
     includeFontPadding: false,
-    textAlignVertical: "center",
+  },
+  ctaDisc: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+    shadowColor: "#000",
+    shadowOpacity: 0.28,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
 });

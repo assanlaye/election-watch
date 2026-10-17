@@ -1,22 +1,40 @@
-import { useMemo } from "react";
-import { Image, useWindowDimensions, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Image, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   Easing,
-  FadeIn,
-  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
 } from "react-native-reanimated";
-
-/** Match onboarding footer copy crossfade (opacity + slight rise). */
-const FOOTER_EASE = Easing.bezier(0.22, 1, 0.36, 1);
-const FOOTER_MS = 560;
 
 import { AppText } from "@/components/AppText";
 import { CandidateCard } from "@/components/CandidateCard";
 import { LiveElectionCard } from "@/components/LiveElectionCard";
 import { candidateProfiles, images } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
-import { ELECTION_TITLE, ELECTION_YEAR, type Announcement } from "@/data/types";
+import { ELECTION_YEAR, type Announcement } from "@/data/types";
+
+/** Same unions as home — cycle the label on the onboarding vote card. */
+const ONBOARDING_UNIONS = [
+  "UTGSU",
+  "AESSA",
+  "AESA",
+  "ECOMANSA",
+  "EDUSA",
+  "ITCA",
+  "JSA",
+  "LSA",
+  "SoSHSA",
+  "SAPEH",
+  "UTG-DA",
+  "UNIGAMSA",
+  "UTG-NSA",
+  "FoUTG",
+] as const;
+
+const UNION_CYCLE_MS = 2200;
 
 const p = candidateProfiles;
 
@@ -135,7 +153,7 @@ function HoneycombCluster({
  * 4 Alliance + 3 Coalition portraits.
  * Faraba campus is painted behind this cluster on onboarding slide 1.
  */
-export function LiveResultsCluster() {
+export function LiveResultsCluster(_props?: { animateEntrance?: boolean }) {
   return (
     <HoneycombCluster
       center={p["ismaila fadera"]}
@@ -154,13 +172,59 @@ export function LiveResultsCluster() {
 /** Compact card height — tuck the last row under the white onboarding sheet. */
 export const CANDIDATES_LIST_BURY = 150;
 
-const STAGGER_MS = 70;
-const STAGGER_BASE_MS = 40;
+const STAGGER_MS = 95;
+const STAGGER_BASE_MS = 140;
+const STAGGER_DUR_MS = 480;
+const STAGGER_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+
+/** One-shot stagger — shared values settle at rest and never re-trigger on re-render. */
+function StaggerIn({
+  index,
+  play,
+  fromY,
+  children,
+}: {
+  index: number;
+  play: boolean;
+  fromY?: number;
+  children: ReactNode;
+}) {
+  const opacity = useSharedValue(play ? 0 : 1);
+  const translateY = useSharedValue(play ? (fromY ?? 16) : 0);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (!play || started.current) return;
+    started.current = true;
+    const delay = STAGGER_BASE_MS + index * STAGGER_MS;
+    opacity.value = withDelay(
+      delay,
+      withTiming(1, { duration: STAGGER_DUR_MS, easing: STAGGER_EASE }),
+    );
+    translateY.value = withDelay(
+      delay,
+      withTiming(0, { duration: STAGGER_DUR_MS, easing: STAGGER_EASE }),
+    );
+  }, [index, opacity, play, translateY]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
 
 /**
  * Meet the Candidates — cards cascade in one-by-one (onboarding only).
+ * Uses shared-value stagger so parent re-renders can't wipe visibility.
  */
-export function CandidatesCluster() {
+export function CandidatesCluster({
+  animateEntrance = false,
+}: {
+  animateEntrance?: boolean;
+}) {
+  const playEntrance = useRef(animateEntrance).current;
   const { candidates } = dummyUserAppData;
 
   const preview = useMemo(() => {
@@ -170,6 +234,7 @@ export function CandidatesCluster() {
       "Fatou Darboe",
       "Assiatou Jallow",
       "Adama Ndow",
+      "Musa Badjie",
     ];
     return names
       .map((name) => candidates.find((c) => c.name === name))
@@ -188,23 +253,17 @@ export function CandidatesCluster() {
   }, [candidates]);
 
   const { width: windowW } = useWindowDimensions();
-  const width = Math.min(windowW - 40, 360);
-  const fadeH = Math.round(CANDIDATES_LIST_BURY * 2.4);
+  // Full-bleed frost so the fade touches both screen edges (no side gutters).
+  const fadeH = Math.round(CANDIDATES_LIST_BURY * 3.4);
 
   return (
-    <View pointerEvents="none" style={{ width, alignSelf: "center" }}>
-      <View style={{ gap: 10 }}>
+    <View
+      pointerEvents="none"
+      style={{ width: windowW, alignSelf: "center" }}
+    >
+      <View style={{ gap: 10, paddingHorizontal: 16 }}>
         {preview.map((candidate, index) => (
-          <Animated.View
-            key={candidate.id}
-            entering={FadeInDown.delay(STAGGER_BASE_MS + index * STAGGER_MS)
-              .duration(520)
-              .easing(Easing.out(Easing.cubic))
-              .withInitialValues({
-                opacity: 0,
-                transform: [{ translateY: 26 }, { scale: 0.97 }],
-              })}
-          >
+          <StaggerIn key={candidate.id} index={index} play={playEntrance}>
             <CandidateCard
               candidate={candidate}
               positionCandidates={
@@ -212,7 +271,7 @@ export function CandidatesCluster() {
               }
               compact
             />
-          </Animated.View>
+          </StaggerIn>
         ))}
       </View>
 
@@ -220,8 +279,8 @@ export function CandidatesCluster() {
         pointerEvents="none"
         style={{
           position: "absolute",
-          left: -20,
-          right: -20,
+          left: 0,
+          right: 0,
           bottom: 0,
           height: fadeH,
         }}
@@ -242,7 +301,7 @@ export function CandidatesCluster() {
   );
 }
 
-export function ReadyCluster() {
+export function ReadyCluster(_props?: { animateEntrance?: boolean }) {
   return (
     <HoneycombCluster
       center={p["ebrima dem ndow"]}
@@ -262,31 +321,34 @@ export function ReadyCluster() {
 function OnboardingNotifCard({
   item,
   timeLabel = "now",
+  elevated = true,
 }: {
   item: Announcement;
   timeLabel?: string;
+  /** Front banner gets a stronger shadow; rear peek stays visually under it. */
+  elevated?: boolean;
 }) {
   return (
     <View
       style={{
         backgroundColor: "rgba(255,255,255,0.92)",
-        borderRadius: 20,
-        paddingVertical: 15,
-        paddingHorizontal: 16,
+        borderRadius: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 15,
         shadowColor: "#000",
-        shadowOpacity: 0.18,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 8,
+        shadowOpacity: elevated ? 0.2 : 0.1,
+        shadowRadius: elevated ? 14 : 8,
+        shadowOffset: { width: 0, height: elevated ? 6 : 3 },
+        elevation: elevated ? 10 : 1,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 11 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
         <Image
           source={images.logo}
           style={{
-            width: 38,
-            height: 38,
-            borderRadius: 9,
+            width: 34,
+            height: 34,
+            borderRadius: 7,
           }}
           resizeMode="cover"
         />
@@ -297,7 +359,7 @@ function OnboardingNotifCard({
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              marginBottom: 2,
+              marginBottom: 5,
             }}
           >
             <AppText
@@ -305,8 +367,8 @@ function OnboardingNotifCard({
               style={{
                 flex: 1,
                 fontFamily: "PlusJakartaSans_600SemiBold",
-                fontSize: 12,
-                letterSpacing: 0.15,
+                fontSize: 11,
+                letterSpacing: 0.2,
                 color: "rgba(60,60,67,0.6)",
                 textTransform: "uppercase",
               }}
@@ -316,7 +378,7 @@ function OnboardingNotifCard({
             <AppText
               style={{
                 fontFamily: "PlusJakartaSans_400Regular",
-                fontSize: 12,
+                fontSize: 11,
                 color: "rgba(60,60,67,0.55)",
                 marginLeft: 8,
               }}
@@ -329,8 +391,8 @@ function OnboardingNotifCard({
             numberOfLines={1}
             style={{
               fontFamily: "PlusJakartaSans_700Bold",
-              fontSize: 15,
-              lineHeight: 19,
+              fontSize: 13,
+              lineHeight: 18,
               color: "#000000",
             }}
           >
@@ -340,10 +402,10 @@ function OnboardingNotifCard({
             numberOfLines={2}
             style={{
               fontFamily: "PlusJakartaSans_400Regular",
-              fontSize: 13,
-              lineHeight: 17,
+              fontSize: 12,
+              lineHeight: 16,
               color: "rgba(60,60,67,0.85)",
-              marginTop: 2,
+              marginTop: 4,
             }}
           >
             {item.body}
@@ -357,17 +419,94 @@ function OnboardingNotifCard({
 /** How much of the LiveElectionCard tucks under the white sheet (LED panel hidden). */
 export const VOTE_CARD_BURY = 104;
 
+const NOTIF_EASE = Easing.out(Easing.cubic);
+const NOTIF_MS = 520;
+const NOTIF_BACK_DELAY = 90;
+const NOTIF_FRONT_DELAY = 200;
+const CARD_FADE_DELAY = 40;
+
+function FadeSlideIn({
+  play,
+  delay,
+  fromY,
+  restOpacity = 1,
+  scale = 1,
+  style,
+  children,
+}: {
+  play: boolean;
+  delay: number;
+  fromY: number;
+  restOpacity?: number;
+  scale?: number;
+  style?: ViewStyle;
+  children: ReactNode;
+}) {
+  const opacity = useSharedValue(play ? 0 : restOpacity);
+  const translateY = useSharedValue(play ? fromY : 0);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (!play || started.current) return;
+    started.current = true;
+    opacity.value = withDelay(
+      delay,
+      withTiming(restOpacity, { duration: NOTIF_MS, easing: NOTIF_EASE }),
+    );
+    translateY.value = withDelay(
+      delay,
+      withTiming(0, { duration: NOTIF_MS, easing: NOTIF_EASE }),
+    );
+  }, [delay, opacity, play, restOpacity, translateY]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }, { scale }],
+  }));
+
+  return <Animated.View style={[style, animStyle]}>{children}</Animated.View>;
+}
+
 /**
  * Vote from home — stacked iPhone notifications + LiveElectionCard docked
  * at the bottom so only the title row + Vote pill peek above the sheet.
+ * Shared-value entrance settles once and stays put across parent re-renders.
  */
-export function VoteFromHomeVisual() {
+export function VoteFromHomeVisual({
+  animateEntrance = false,
+}: {
+  animateEntrance?: boolean;
+}) {
+  const playEntrance = useRef(animateEntrance).current;
   const { width: windowW } = useWindowDimensions();
-  // Cap like honeycomb — don't span full iPad width
-  const width = Math.min(windowW - 48, 420);
-  const height = Math.round(Math.min(width * 1.08, 460));
+  // Match the full-bleed onboarding sheet width below
+  const width = windowW;
+  const height = Math.round(Math.min(windowW * 1.05, 480));
   const front = dummyUserAppData.announcements.find((a) => a.id === "a3");
   const back = dummyUserAppData.announcements.find((a) => a.id === "a1");
+
+  const [unionIndex, setUnionIndex] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => {
+      setUnionIndex((i) => (i + 1) % ONBOARDING_UNIONS.length);
+    }, UNION_CYCLE_MS);
+    return () => clearInterval(id);
+  }, []);
+  const unionLabel = ONBOARDING_UNIONS[unionIndex] ?? "UTGSU";
+
+  const cardOpacity = useSharedValue(playEntrance ? 0 : 1);
+  const cardStarted = useRef(false);
+  useEffect(() => {
+    if (!playEntrance || cardStarted.current) return;
+    cardStarted.current = true;
+    cardOpacity.value = withDelay(
+      CARD_FADE_DELAY,
+      withTiming(1, { duration: 420, easing: NOTIF_EASE }),
+    );
+  }, [cardOpacity, playEntrance]);
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: cardOpacity.value,
+  }));
 
   return (
     <View
@@ -382,86 +521,78 @@ export function VoteFromHomeVisual() {
         <View
           style={{
             position: "absolute",
-            top: -48,
-            left: 32,
-            right: 32,
+            top: 8,
+            left: 20,
+            right: 20,
             zIndex: 2,
-            height: 180,
+            height: 200,
           }}
         >
-          {/* Back banner drops first, then front stacks on top */}
+          {/* Faded peek sits behind + below the main white banner */}
           {back ? (
-            <Animated.View
-              entering={FadeInDown.delay(140)
-                .springify()
-                .damping(15)
-                .stiffness(170)
-                .mass(0.8)
-                .withInitialValues({
-                  opacity: 0,
-                  transform: [{ translateY: -56 }, { scale: 0.9 }],
-                })}
+            <FadeSlideIn
+              play={playEntrance}
+              delay={NOTIF_BACK_DELAY}
+              fromY={18}
+              restOpacity={0.72}
+              scale={0.98}
               style={{
                 position: "absolute",
-                top: 32,
-                left: 14,
-                right: 14,
-                opacity: 0.88,
+                top: 36,
+                left: 6,
+                right: 6,
                 zIndex: 1,
-                transform: [{ scale: 0.97 }],
+                elevation: 2,
               }}
             >
-              <OnboardingNotifCard item={back} timeLabel="2m ago" />
-            </Animated.View>
+              <OnboardingNotifCard
+                item={back}
+                timeLabel="2m ago"
+                elevated={false}
+              />
+            </FadeSlideIn>
           ) : null}
 
+          {/* Solid white banner — higher on screen, on top of the stack */}
           {front ? (
-            <Animated.View
-              entering={FadeInDown.delay(320)
-                .springify()
-                .damping(13)
-                .stiffness(180)
-                .mass(0.75)
-                .withInitialValues({
-                  opacity: 0,
-                  transform: [{ translateY: -64 }, { scale: 0.88 }],
-                })}
+            <FadeSlideIn
+              play={playEntrance}
+              delay={NOTIF_FRONT_DELAY}
+              fromY={-28}
               style={{
                 position: "absolute",
                 top: 0,
                 left: 0,
                 right: 0,
-                zIndex: 2,
+                zIndex: 3,
+                elevation: 12,
               }}
             >
-              <OnboardingNotifCard item={front} timeLabel="now" />
-            </Animated.View>
+              <OnboardingNotifCard item={front} timeLabel="now" elevated />
+            </FadeSlideIn>
           ) : null}
         </View>
       ) : null}
 
-      {/* Same motion as “Vote from anywhere” footer: fade + slight rise */}
+      {/* Full-width card — matches the sheet below; docks under via negative bottom */}
       <Animated.View
-        entering={FadeIn.duration(FOOTER_MS)
-          .easing(FOOTER_EASE)
-          .withInitialValues({
-            opacity: 0,
-            transform: [{ translateY: 12 }],
-          })}
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 3,
-          shadowColor: "#000",
-          shadowOpacity: 0.22,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 10,
-        }}
+        style={[
+          {
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: -VOTE_CARD_BURY,
+            zIndex: 3,
+            shadowColor: "#000",
+            shadowOpacity: 0.22,
+            shadowRadius: 14,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 10,
+          },
+          cardStyle,
+        ]}
       >
-        <LiveElectionCard union={ELECTION_TITLE} year={ELECTION_YEAR} />
+        <LiveElectionCard union={unionLabel} year={ELECTION_YEAR} />
       </Animated.View>
     </View>
   );

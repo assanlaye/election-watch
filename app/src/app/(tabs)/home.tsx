@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
@@ -79,7 +79,7 @@ const unions = [
 
 const years = [
   { value: "2026", label: "2026", disabled: false },
-  { value: "2025", label: "2025 (Coming Soon)", disabled: true },
+  { value: "2025", label: "2025", disabled: false },
   { value: "2024", label: "2024 (Coming Soon)", disabled: true },
 ];
 
@@ -95,13 +95,16 @@ export default function HomeScreen() {
       recordedTotalVotes,
       registeredVoters,
       approvedStationVoteTotalsByName,
+      status: electionStatus,
     },
+    selectedYear,
+    setSelectedYear,
   } = usePublicAppData();
 
   const [activeTab, setActiveTab] = useState<"overview" | "results">("overview");
   const [selectedUnion, setSelectedUnion] = useState("UTGSU");
-  const [selectedYear, setSelectedYear] = useState(ELECTION_YEAR);
   const [facultySearch, setFacultySearch] = useState("");
+  const [facultySearchFocused, setFacultySearchFocused] = useState(false);
   const [resultsSubTab, setResultsSubTab] = useState<
     "Faculties" | "Faculties by Center"
   >("Faculties");
@@ -215,14 +218,28 @@ export default function HomeScreen() {
       },
     );
 
-    return ALL_FACULTIES.map((faculty) => {
+    const fromFaculties = ALL_FACULTIES.map((faculty) => {
       const name = normalizeFacultyName(faculty);
       return {
         name,
         votes: approvedVotesByNormalizedFaculty.get(name) || 0,
       };
     }).sort((a, b) => b.votes - a.votes);
+
+    // Archived years use polling-centre keys (ITCA, Kanifing, …).
+    if (fromFaculties.every((f) => f.votes === 0)) {
+      return Object.entries(approvedStationVoteTotalsByName)
+        .map(([name, votes]) => ({ name, votes: Math.max(0, votes || 0) }))
+        .sort((a, b) => b.votes - a.votes);
+    }
+
+    return fromFaculties;
   }, [approvedStationVoteTotalsByName]);
+
+  useEffect(() => {
+    setActivePositionIndex(0);
+    setFacultySearch("");
+  }, [selectedYear]);
 
   const derivedPollingStations = useMemo(() => {
     if (pollingStations.length > 0) {
@@ -346,7 +363,11 @@ export default function HomeScreen() {
                         : colors.mutedForeground,
                     }}
                   >
-                    {tab === "overview" ? "Overview" : "Live Results"}
+                    {tab === "overview"
+                      ? "Overview"
+                      : electionStatus === "final"
+                        ? "Results"
+                        : "Live Results"}
                   </AppText>
                   {active ? (
                     <View
@@ -365,7 +386,9 @@ export default function HomeScreen() {
               <LiveElectionCard
                 union={selectedUnion || ELECTION_TITLE}
                 year={selectedYear || ELECTION_YEAR}
+                status={electionStatus === "final" ? "final" : "live"}
                 onVote={() => {
+                  if (electionStatus === "final") return;
                   void (async () => {
                     const store = useBallotStore.getState();
                     if (!store.hydrated) await store.hydrate();
@@ -681,7 +704,9 @@ export default function HomeScreen() {
                   color: colors.foreground,
                 }}
               >
-                Real-time results
+                {electionStatus === "final"
+                  ? `${selectedYear} results`
+                  : "Real-time results"}
               </AppText>
 
               <View
@@ -716,26 +741,73 @@ export default function HomeScreen() {
               </View>
 
               <View
-                className="mb-4 rounded-xl border px-3.5 py-2.5"
+                className="mb-4"
                 style={{
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  borderRadius: 980,
+                  paddingLeft: 16,
+                  paddingRight: 8,
+                  paddingVertical: 4,
+                  minHeight: 52,
+                  backgroundColor: facultySearchFocused
+                    ? isDark
+                      ? "rgba(255,255,255,0.06)"
+                      : "#F5F6F8"
+                    : isDark
+                      ? colors.muted
+                      : "#EEF0F4",
+                  borderWidth: 1.5,
+                  borderColor: facultySearchFocused
+                    ? BrandColors.electionNavy
+                    : "transparent",
                 }}
               >
-                <View className="flex-row items-center gap-2.5">
-                  <Search size={18} color={colors.mutedForeground} />
-                  <TextInput
-                    value={facultySearch}
-                    onChangeText={setFacultySearch}
-                    placeholder="Search..."
-                    placeholderTextColor={colors.mutedForeground}
-                    className="h-10 flex-1 text-base"
+                <Search
+                  size={18}
+                  color={
+                    facultySearchFocused
+                      ? BrandColors.electionNavy
+                      : "#8B93A7"
+                  }
+                  strokeWidth={2.25}
+                />
+                <TextInput
+                  value={facultySearch}
+                  onChangeText={setFacultySearch}
+                  onFocus={() => setFacultySearchFocused(true)}
+                  onBlur={() => setFacultySearchFocused(false)}
+                  placeholder="Search..."
+                  placeholderTextColor="#8B93A7"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  style={{
+                    flex: 1,
+                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontSize: 16,
+                    color: colors.foreground,
+                    paddingVertical: 10,
+                    paddingHorizontal: 0,
+                  }}
+                />
+                {facultySearch.length > 0 ? (
+                  <Pressable
+                    onPress={() => setFacultySearch("")}
+                    hitSlop={8}
+                    accessibilityLabel="Clear search"
                     style={{
-                      color: colors.foreground,
-                      fontFamily: "PlusJakartaSans_400Regular",
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: isDark ? colors.card : "#FFFFFF",
                     }}
-                  />
-                </View>
+                  >
+                    <X size={16} color="#8B93A7" strokeWidth={2.5} />
+                  </Pressable>
+                ) : null}
               </View>
 
               <View>

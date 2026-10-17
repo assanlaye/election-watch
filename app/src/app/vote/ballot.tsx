@@ -1,17 +1,20 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   Share,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronLeft, ShieldAlert } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ArrowLeft, ChevronLeft, ShieldAlert } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 
 import { AppText } from "@/components/AppText";
+import { PillArrowButton } from "@/components/PillArrowButton";
 import { VoteCandidateCard } from "@/components/VoteCandidateCard";
 import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
@@ -56,6 +59,30 @@ export default function VoteBallotScreen() {
     [candidates, currentPosition],
   );
 
+  // Hooks must run unconditionally (before phase early returns).
+  const [listHeight, setListHeight] = useState(0);
+  const candidateCount = positionCandidates.length;
+  const LIST_PAD = 12;
+  const CARD_GAP = 10;
+  const listBottomPad = Math.max(insets.bottom, 10);
+
+  const cardHeight = useMemo(() => {
+    if (listHeight <= 0 || candidateCount === 0) return 260;
+    const gaps = CARD_GAP * Math.max(0, candidateCount - 1);
+    const available = listHeight - LIST_PAD * 2 - listBottomPad - gaps;
+    if (candidateCount <= 2) {
+      return Math.max(200, Math.floor(available / candidateCount));
+    }
+    return Math.min(300, Math.max(220, Math.floor(available / 2.05)));
+  }, [listHeight, candidateCount, listBottomPad]);
+
+  const fitsWithoutScroll = candidateCount > 0 && candidateCount <= 2;
+
+  const onListLayout = (e: LayoutChangeEvent) => {
+    const h = Math.floor(e.nativeEvent.layout.height);
+    setListHeight((prev) => (prev === h ? prev : h));
+  };
+
   const onVoteFor = (candidateId: string) => {
     if (!currentPosition) return;
     selectCandidate(currentPosition, candidateId);
@@ -91,7 +118,8 @@ export default function VoteBallotScreen() {
       setPositionIndex(positionIndex - 1);
       return;
     }
-    router.back();
+    if (router.canGoBack()) router.back();
+    else router.replace("/home");
   };
 
   // Already cast or no station (except done) — keep done reachable
@@ -236,10 +264,20 @@ export default function VoteBallotScreen() {
     }[];
 
     const SHEET_BG = "#F4F6FA";
+    // Same glossy navy gradient as the pill arrow disc
+    const REVIEW_DISC_TOP = "#3A4F7A";
+    const REVIEW_DISC_MID = BrandColors.electionNavy;
+    const REVIEW_DISC_BOT = "#0A1224";
 
     return (
-      <View style={{ flex: 1, backgroundColor: BrandColors.electionNavy }}>
-        {/* Title sits on navy — sheet starts below */}
+      <LinearGradient
+        colors={[REVIEW_DISC_TOP, REVIEW_DISC_MID, REVIEW_DISC_BOT]}
+        locations={[0, 0.45, 1]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={{ flex: 1 }}
+      >
+        {/* Title sits on gradient — sheet starts below */}
         <View
           style={{
             paddingTop: insets.top + 20,
@@ -425,28 +463,16 @@ export default function VoteBallotScreen() {
               paddingBottom: Math.max(insets.bottom, 16) + 8,
             }}
           >
-            <Pressable
+            <PillArrowButton
+              label="Submit ballot"
+              backgroundColor={BrandColors.electionNavy}
+              labelColor="#ffffff"
               onPress={() => void submit()}
-              style={{
-                alignItems: "center",
-                borderRadius: 999,
-                paddingVertical: 16,
-                backgroundColor: BrandColors.electionNavy,
-              }}
-            >
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
-                  fontSize: 16,
-                  color: "#ffffff",
-                }}
-              >
-                Submit ballot
-              </AppText>
-            </Pressable>
+              centerLabel
+            />
           </View>
         </View>
-      </View>
+      </LinearGradient>
     );
   }
 
@@ -475,46 +501,56 @@ export default function VoteBallotScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <BallotHeader
         title={`Vote For ${currentPosition}`}
-        onBack={headerBack}
         insetTop={insets.top}
+        onBack={headerBack}
         step={step}
         totalSteps={totalSteps}
         percentComplete={percentComplete}
       />
-      <ScrollView
-        contentContainerStyle={{
-          padding: 16,
-          paddingBottom: insets.bottom + 32,
-          gap: 14,
-        }}
-      >
-        {positionCandidates.map((candidate) => (
-          <VoteCandidateCard
-            key={candidate.id}
-            candidate={candidate}
-            peers={positionCandidates}
-            onVote={() => onVoteFor(candidate.id)}
-            onView={() => router.push(`/candidates/${candidate.id}`)}
-          />
-        ))}
-      </ScrollView>
+      <View style={{ flex: 1 }} onLayout={onListLayout}>
+        <ScrollView
+          style={{ flex: 1 }}
+          scrollEnabled={!fitsWithoutScroll}
+          showsVerticalScrollIndicator={!fitsWithoutScroll}
+          contentContainerStyle={{
+            paddingHorizontal: LIST_PAD,
+            paddingTop: LIST_PAD,
+            paddingBottom: listBottomPad,
+            gap: CARD_GAP,
+            flexGrow: fitsWithoutScroll ? 1 : undefined,
+          }}
+        >
+          {positionCandidates.map((candidate) => (
+            <VoteCandidateCard
+              key={candidate.id}
+              candidate={candidate}
+              peers={positionCandidates}
+              height={cardHeight}
+              onVote={() => onVoteFor(candidate.id)}
+              onView={() => router.push(`/candidates/${candidate.id}`)}
+            />
+          ))}
+        </ScrollView>
+      </View>
     </View>
   );
 }
 
 const PROGRESS_ACTIVE = "#E85A3C";
+/** Six dashes for twelve ballot steps — each dash fills half, then full. */
+const PROGRESS_SEGMENTS = 6;
 
 function BallotHeader({
   title,
-  onBack,
   insetTop,
+  onBack,
   step,
   totalSteps,
   percentComplete,
 }: {
   title: string;
-  onBack: () => void;
   insetTop: number;
+  onBack?: () => void;
   step?: number;
   totalSteps?: number;
   percentComplete?: number;
@@ -540,23 +576,42 @@ function BallotHeader({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          gap: 4,
+          gap: 12,
         }}
       >
-        <Pressable
-          onPress={onBack}
-          hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
-          accessibilityLabel="Back"
-          style={{
-            width: 40,
-            height: 40,
-            alignItems: "center",
-            justifyContent: "center",
-            marginLeft: -6,
-          }}
-        >
-          <ChevronLeft size={26} color={colors.foreground} strokeWidth={2.25} />
-        </Pressable>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            hitSlop={8}
+            accessibilityLabel="Back"
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.92 : 1,
+            })}
+          >
+            <LinearGradient
+              colors={["#3A5288", BrandColors.electionNavy, "#0C1835"]}
+              locations={[0, 0.45, 1]}
+              start={{ x: 0.2, y: 0 }}
+              end={{ x: 0.85, y: 1 }}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.18)",
+                shadowColor: "#000",
+                shadowOpacity: 0.28,
+                shadowRadius: 6,
+                shadowOffset: { width: 0, height: 2 },
+                elevation: 4,
+              }}
+            >
+              <ArrowLeft size={18} color="#ffffff" strokeWidth={2.4} />
+            </LinearGradient>
+          </Pressable>
+        ) : null}
         <AppText
           numberOfLines={1}
           style={{
@@ -612,23 +667,37 @@ function BallotHeader({
             style={{
               flexDirection: "row",
               alignItems: "center",
-              gap: 4,
+              gap: 6,
             }}
           >
-            {Array.from({ length: totalSteps }, (_, i) => {
-              const filled = i < step;
+            {Array.from({ length: PROGRESS_SEGMENTS }, (_, i) => {
+              // 12 steps → 6 dashes; each vote fills half a dash, next vote completes it.
+              const perSeg = totalSteps / PROGRESS_SEGMENTS;
+              const start = i * perSeg;
+              const fillRatio = Math.min(
+                1,
+                Math.max(0, step - start) / perSeg,
+              );
               return (
                 <View
                   key={`seg-${i}`}
                   style={{
                     flex: 1,
-                    height: 4,
+                    height: 5,
                     borderRadius: 999,
-                    backgroundColor: filled
-                      ? PROGRESS_ACTIVE
-                      : colors.muted,
+                    backgroundColor: colors.muted,
+                    overflow: "hidden",
                   }}
-                />
+                >
+                  <View
+                    style={{
+                      width: `${Math.round(fillRatio * 100)}%`,
+                      height: "100%",
+                      borderRadius: 999,
+                      backgroundColor: PROGRESS_ACTIVE,
+                    }}
+                  />
+                </View>
               );
             })}
           </View>

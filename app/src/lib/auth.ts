@@ -10,9 +10,24 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** Official mat length for UTG student IDs in this app. */
+export const MAT_NUMBER_LENGTH = 8;
+
 /** Digits only — mat numbers are numeric. */
 export function normalizeMatNumber(matNumber: string): string {
   return matNumber.replace(/\D/g, "");
+}
+
+/** Digits only, capped to {@link MAT_NUMBER_LENGTH} — for controlled inputs. */
+export function clampMatNumberInput(value: string): string {
+  return normalizeMatNumber(value).slice(0, MAT_NUMBER_LENGTH);
+}
+
+/** Exactly 8 digits. */
+export function isValidMatNumber(matNumber: string): boolean {
+  return new RegExp(`^\\d{${MAT_NUMBER_LENGTH}}$`).test(
+    normalizeMatNumber(matNumber),
+  );
 }
 
 /**
@@ -34,7 +49,7 @@ export function parseStudentName(
 }
 
 /**
- * Alassan Saine + 22226129 → as22226129@utg.edu.gm
+ * Alassan Saine + 222629 → as222629@utg.edu.gm
  * First letter of first name + first letter of last name + mat + domain.
  */
 export function buildUtgEmail(

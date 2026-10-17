@@ -65,6 +65,10 @@ export type UserAppData = {
   recordedInvalidVotes: number;
   registeredVoters: number;
   approvedStationVoteTotalsByName: Record<string, number>;
+  /** Calendar election year this snapshot belongs to (e.g. "2025"). */
+  electionYear?: string;
+  /** live = current voting cycle; final = archived published results. */
+  status?: "live" | "final";
 };
 
 export const ELECTION_TITLE = "UTGSU";
