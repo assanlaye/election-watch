@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Phase 1 local default: SQLite. Swap to postgresql + DATABASE_URL for production.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ElectionStatus {
+  draft
+  open
+  closed
+}
+
+enum AnnouncementType {
+  info
+  urgent
+  result
+}
+
+enum ApprovalStatus {
+  approved
+  pending
+  rejected
+}
+
+enum ActorRole {
+  superadmin
+  polling_officer
+}
+
+enum OfficerStatus {
+  pending
+  approved
+  rejected
+}
+
+model Election {
+  id        String         @id @default(cuid())
+  title     String
+  year      String
+  status    ElectionStatus @default(draft)
+  closesAt  DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  candidates      Candidate[]
+  announcements   Announcement[]
+  pollingStations PollingStation[]
+  partyCamps      PartyCamp[]
+  auditLogs       AuditLog[]
+  positions       ElectionPosition[]
+}
+
+model ElectionPosition {
+  id         String   @id @default(cuid())
+  electionId String
+  name       String
+  sortOrder  Int      @default(0)
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@unique([electionId, name])
+  @@index([electionId])
+}
+
+model PartyCamp {
+  id             String   @id @default(cuid())
+  electionId     String
+  name           String
+  shortName      String
+  motto          String   @default("")
+  color          String
+  flagBearerName String   @default("")
+  logoUrl        String?
+  logoDataUrl    String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  election       Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@unique([electionId, name])
+  @@index([electionId])
+}
+
+model Candidate {
+  id                  String   @id @default(cuid())
+  electionId          String
+  name                String
+  position            String
+  department          String   @default("")
+  faculty             String   @default("")
+  party               String
+  independentColor    String?
+  photoUrl            String?
+  bannerImageUrl      String?
+  manifesto           String   @default("")
+  shortManifesto      String   @default("")
+  manifestoPdfUrl     String?
+  manifestoPdfName    String?
+  achievementsJson    Json?
+  votes               Int      @default(0)
+  year                String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  election            Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  stationVotes        StationCandidateVote[]
+
+  @@index([electionId])
+  @@index([electionId, position])
+}
+
+model Announcement {
+  id                String           @id @default(cuid())
+  electionId        String
+  title             String
+  body              String
+  date              DateTime         @default(now())
+  type              AnnouncementType @default(info)
+  approvalStatus    ApprovalStatus   @default(pending)
+  createdByRole     ActorRole?
+  createdByUsername String?
+  approvedAt        DateTime?
+  approvedBy        String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  election          Election         @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@index([electionId])
+}
+
+model PollingStation {
+  id               String   @id @default(cuid())
+  electionId       String
+  name             String
+  location         String   @default("")
+  registeredVoters Int      @default(0)
+  recordedTotal    Int      @default(0)
+  recordedInvalid  Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  election         Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  officers         PollingOfficer[]
+  submission       StationVoteSubmission?
+  candidateVotes   StationCandidateVote[]
+
+  @@unique([electionId, name])
+  @@index([electionId])
+}
+
+model PollingOfficer {
+  id                String        @id @default(cuid())
+  username          String        @unique
+  passwordHash      String
+  fullName          String        @default("")
+  status            OfficerStatus @default(pending)
+  assignedStationId String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  assignedStation   PollingStation? @relation(fields: [assignedStationId], references: [id], onDelete: SetNull)
+
+  @@index([assignedStationId])
+}
+
+model StationVoteSubmission {
+  id          String    @id @default(cuid())
+  stationId   String    @unique
+  submittedAt DateTime  @default(now())
+  submittedBy String?
+  approved    Boolean   @default(false)
+  approvedAt  DateTime?
+  approvedBy  String?
+  station     PollingStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+}
+
+model StationCandidateVote {
+  id          String         @id @default(cuid())
+  stationId   String
+  candidateId String
+  votes       Int            @default(0)
+  enteredAt   DateTime?
+  station     PollingStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  candidate   Candidate      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([stationId, candidateId])
+  @@index([candidateId])
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  electionId String?
+  actorRole  ActorRole
+  actorName  String
+  action     String
+  details    String?
+  createdAt  DateTime  @default(now())
+  election   Election? @relation(fields: [electionId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([electionId])
+}

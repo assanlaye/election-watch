@@ -365,7 +365,7 @@ export function UserProfileButton() {
               <View
                 style={{
                   borderRadius: 18,
-                  backgroundColor: "#ffffff",
+                  backgroundColor: colors.background,
                   overflow: "hidden",
                   borderWidth: StyleSheet.hairlineWidth,
                   borderColor: colors.border,

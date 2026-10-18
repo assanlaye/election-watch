@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { useAuth } from "@clerk/expo";
 import {
   CalendarDays,
   ChevronLeft,
@@ -108,6 +109,7 @@ export default function HomeScreen() {
     setSelectedYear,
   } = usePublicAppData();
 
+  const { userId } = useAuth();
   const cast = useBallotStore((s) => s.cast);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
 
@@ -126,8 +128,8 @@ export default function HomeScreen() {
   const touchStart = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    void hydrateBallot();
-  }, [hydrateBallot]);
+    void hydrateBallot(userId);
+  }, [hydrateBallot, userId]);
 
   const leaderboardPositions = useMemo(
     () =>
@@ -166,12 +168,16 @@ export default function HomeScreen() {
     candidates.reduce((sum, candidate) => sum + candidate.votes, 0);
 
   const stats = [
-    {
-      icon: RegisteredVotersIcon,
-      value: registeredVoters.toLocaleString(),
-      label: "Registered Voters",
-      plainIcon: true,
-    },
+    ...(registeredVoters != null
+      ? [
+          {
+            icon: RegisteredVotersIcon,
+            value: registeredVoters.toLocaleString(),
+            label: "Registered Voters",
+            plainIcon: true,
+          },
+        ]
+      : []),
     {
       icon: TotalVotesIcon,
       value: totalVotes.toLocaleString(),

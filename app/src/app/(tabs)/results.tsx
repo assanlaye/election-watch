@@ -129,14 +129,25 @@ export default function ResultsScreen() {
           </View>
 
           {visiblePositions.map((position) => {
+            const stationKey = selectedStationConfig.value;
             const positionCandidates = candidates
               .filter((c) => c.position === position)
               .filter((candidate) => {
-                if (selectedStationConfig.value === "all") return true;
+                if (stationKey === "all") return true;
+                if (candidate.stationTallies) {
+                  return (candidate.stationTallies[stationKey] ?? 0) > 0;
+                }
                 return (
                   normalizeLocationName(candidate.faculty) ===
-                  normalizeLocationName(selectedStationConfig.value)
+                  normalizeLocationName(stationKey)
                 );
+              })
+              .map((candidate) => {
+                const votes =
+                  stationKey === "all" || !candidate.stationTallies
+                    ? candidate.votes
+                    : (candidate.stationTallies[stationKey] ?? 0);
+                return { ...candidate, votes };
               })
               .sort((a, b) => b.votes - a.votes);
             const totalVotes = positionCandidates.reduce(
@@ -247,7 +258,11 @@ export default function ResultsScreen() {
                     color: colors.mutedForeground,
                   }}
                 >
-                  Recorded total {recordedTotalVotes.toLocaleString()}
+                  Recorded total{" "}
+                  {(stationKey === "all"
+                    ? recordedTotalVotes
+                    : totalVotes
+                  ).toLocaleString()}
                 </AppText>
               </View>
             );

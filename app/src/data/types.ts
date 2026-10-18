@@ -22,6 +22,8 @@ export interface Candidate {
   shortManifesto: string;
   achievements?: CandidateAchievement[];
   votes: number;
+  /** Per-polling-station tallies when available (e.g. archived 2025 results). */
+  stationTallies?: Record<string, number>;
   year: string;
 }
 
@@ -63,7 +65,8 @@ export type UserAppData = {
   partyCamps: PartyCamp[];
   recordedTotalVotes: number;
   recordedInvalidVotes: number;
-  registeredVoters: number;
+  /** Omit when no sourced count is available. */
+  registeredVoters?: number;
   approvedStationVoteTotalsByName: Record<string, number>;
   /** Calendar election year this snapshot belongs to (e.g. "2025"). */
   electionYear?: string;

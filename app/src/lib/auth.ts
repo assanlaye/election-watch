@@ -49,7 +49,7 @@ export function parseStudentName(
 }
 
 /**
- * Alassan Saine + 222629 → as222629@utg.edu.gm
+ * Alassan Saine + 22262901 → as22262901@utg.edu.gm
  * First letter of first name + first letter of last name + mat + domain.
  */
 export function buildUtgEmail(

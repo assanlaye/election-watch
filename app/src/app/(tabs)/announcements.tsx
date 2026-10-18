@@ -129,11 +129,10 @@ export default function AnnouncementsScreen() {
         className="flex-1"
         contentContainerStyle={{
           paddingBottom: navClearance,
-          gap: 12,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <ContentShell>
+        <ContentShell style={{ gap: 12 }}>
         <PageHeader title="Announcements" />
 
         <View style={{ paddingHorizontal: 16, gap: 12 }}>

@@ -198,6 +198,9 @@ export function DotMatrixDisplay({
 
   return (
     <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={value}
       style={{
         flexDirection: "row",
         alignItems: "center",

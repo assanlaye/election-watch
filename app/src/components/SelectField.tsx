@@ -203,7 +203,9 @@ export function SelectField({
                           : "PlusJakartaSans_500Medium",
                         fontSize: 15,
                         color: active
-                          ? BrandColors.electionNavy
+                          ? isDark
+                            ? colors.foreground
+                            : BrandColors.electionNavy
                           : colors.foreground,
                       }}
                     >

@@ -13,6 +13,10 @@ expo-env.d.ts
 .env.*
 !.env.example
 
+# Local SQLite (backend Phase 1)
+backend/prisma/*.db
+backend/prisma/*.db-journal
+
 # Native build / signing
 .kotlin/
 /ios

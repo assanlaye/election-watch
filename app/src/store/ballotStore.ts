@@ -12,7 +12,9 @@ type BallotStore = {
   phase: BallotPhase;
   cast: boolean;
   hydrated: boolean;
-  hydrate: () => Promise<void>;
+  /** Clerk user id whose ballot state is currently loaded. */
+  userId: string | null;
+  hydrate: (userId: string | null | undefined) => Promise<void>;
   reset: () => void;
   setStation: (station: string) => void;
   selectCandidate: (position: string, candidateId: string) => void;
@@ -35,12 +37,36 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   ...initial,
   cast: false,
   hydrated: false,
+  userId: null,
 
-  hydrate: async () => {
-    const cast = await getBallotCast();
+  hydrate: async (userId) => {
+    const nextId = userId ?? null;
+    const prevId = get().userId;
+
+    if (!nextId) {
+      set({
+        ...initial,
+        cast: false,
+        hydrated: true,
+        userId: null,
+      });
+      return;
+    }
+
+    if (prevId && prevId !== nextId) {
+      set({
+        ...initial,
+        cast: false,
+        hydrated: false,
+        userId: nextId,
+      });
+    }
+
+    const cast = await getBallotCast(nextId);
     set({
       cast,
       hydrated: true,
+      userId: nextId,
       phase: cast ? "done" : get().phase,
     });
   },
@@ -67,15 +93,18 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   backToBallot: () => set({ phase: "ballot" }),
 
   submit: async () => {
+    const userId = get().userId;
+    if (!userId) return;
     const station = get().pollingStation ?? undefined;
-    await setBallotCast(station);
+    await setBallotCast(userId, station);
     set({ cast: true, phase: "done" });
   },
 
   showDone: () => set({ phase: "done" }),
 
   clearCastForTesting: async () => {
-    await clearBallotCast();
-    set({ ...initial, cast: false, hydrated: true, phase: "ballot" });
+    const userId = get().userId;
+    if (userId) await clearBallotCast(userId);
+    set({ ...initial, cast: false, hydrated: true, userId, phase: "ballot" });
   },
 }));

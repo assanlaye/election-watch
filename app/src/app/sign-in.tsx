@@ -44,7 +44,7 @@ export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isSignedIn, isLoaded } = useAuth();
-  const { user: clerkUser } = useClerk();
+  const clerk = useClerk();
   const { signIn, errors: signInErrors, fetchStatus: signInStatus } = useSignIn();
   const { signUp, errors: signUpErrors, fetchStatus: signUpStatus } = useSignUp();
 
@@ -88,13 +88,14 @@ export default function SignInScreen() {
     const syncProfile = async () => {
       const parsed = parseStudentName(fullName);
       const mat = normalizeMatNumber(matNumber);
-      if (!parsed || !clerkUser || !isValidMatNumber(mat)) return;
+      const user = clerk.user;
+      if (!parsed || !user || !isValidMatNumber(mat)) return;
       try {
-        await clerkUser.update({
+        await user.update({
           firstName: parsed.firstName,
           lastName: parsed.lastName,
           unsafeMetadata: {
-            ...(clerkUser.unsafeMetadata ?? {}),
+            ...(user.unsafeMetadata ?? {}),
             matNumber: mat,
           },
         });
@@ -138,7 +139,7 @@ export default function SignInScreen() {
       });
     }
   }, [
-    clerkUser,
+    clerk,
     code,
     fullName,
     matNumber,
@@ -274,10 +275,16 @@ export default function SignInScreen() {
   const resend = async () => {
     setLocalError(null);
     if (mode === "signIn") {
-      await signIn.emailCode.sendCode();
+      const { error } = await signIn.emailCode.sendCode();
+      if (error) {
+        setLocalError(error.message || "Could not resend code.");
+      }
       return;
     }
-    await signUp.verifications.sendEmailCode();
+    const { error } = await signUp.verifications.sendEmailCode();
+    if (error) {
+      setLocalError(error.message || "Could not resend code.");
+    }
   };
 
   return (

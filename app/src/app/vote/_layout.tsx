@@ -9,14 +9,14 @@ import { useBallotStore } from "@/store/ballotStore";
 
 export default function VoteLayout() {
   const { colors } = useThemeColors();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const router = useRouter();
   const hydrate = useBallotStore((s) => s.hydrate);
   const hydrated = useBallotStore((s) => s.hydrated);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void hydrate(userId);
+  }, [hydrate, userId]);
 
   useEffect(() => {
     if (isLoaded && !isSignedIn) {

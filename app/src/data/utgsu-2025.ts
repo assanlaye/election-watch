@@ -499,6 +499,7 @@ const candidates2025: Candidate[] = RAW.map((row) => {
     shortManifesto: `${row.party} candidate for ${row.position} (UTGSU 2025).`,
     manifesto: `${row.name} contested the ${row.position} race for ${row.party} in the 2025 UTGSU election.`,
     votes,
+    stationTallies: { ...row.stations },
     year: "2025",
   };
 });
@@ -564,6 +565,5 @@ export const utgsu2025Data: UserAppData = {
   partyCamps: camps2025,
   recordedTotalVotes: presidentVotesCast,
   recordedInvalidVotes: 0,
-  registeredVoters: Math.max(presidentVotesCast, 4500),
   approvedStationVoteTotalsByName,
 };
