@@ -41,11 +41,31 @@
         {
           "photosPermission": "Allow Election Watch to access your photos to set a profile picture."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "enableBundleCompression": true
+          }
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "dd244fec-e1d6-4b9a-9cae-8a6dec79b44b"
+      }
+    },
+    "owner": "asaine"
   }
 }

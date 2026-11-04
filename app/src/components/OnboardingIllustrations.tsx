@@ -16,25 +16,16 @@ import { candidateProfiles, images } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
 import { ELECTION_YEAR, type Announcement } from "@/data/types";
 
-/** Same unions as home — cycle the label on the onboarding vote card. */
+/** Short cycle list — fewer swaps = smoother onboarding slide. */
 const ONBOARDING_UNIONS = [
   "UTGSU",
   "AESSA",
-  "AESA",
   "ECOMANSA",
-  "EDUSA",
-  "ITCA",
-  "JSA",
   "LSA",
-  "SoSHSA",
-  "SAPEH",
-  "UTG-DA",
-  "UNIGAMSA",
-  "UTG-NSA",
-  "FoUTG",
+  "ITCA",
 ] as const;
 
-const UNION_CYCLE_MS = 2800;
+const UNION_CYCLE_MS = 4200;
 
 const p = candidateProfiles;
 
@@ -240,7 +231,6 @@ export function CandidatesCluster({
       "Ousman A. Baldeh",
       "Fatou Darboe",
       "Assiatou Jallow",
-      "Adama Ndow",
       "Musa Badjie",
     ];
     return names
@@ -269,8 +259,32 @@ export function CandidatesCluster({
       style={{ width: windowW, alignSelf: "center" }}
     >
       <View style={{ gap: 10, paddingHorizontal: 16 }}>
+        <StaggerIn index={0} play={playEntrance}>
+          <View
+            style={{
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: 25,
+            }}
+          >
+            <Image
+              source={images.utgsuLogo}
+              style={{
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                backgroundColor: "#FFFFFF",
+              }}
+              resizeMode="cover"
+            />
+          </View>
+        </StaggerIn>
         {preview.map((candidate, index) => (
-          <StaggerIn key={candidate.id} index={index} play={playEntrance}>
+          <StaggerIn
+            key={candidate.id}
+            index={index + 1}
+            play={playEntrance}
+          >
             <CandidateCard
               candidate={candidate}
               positionCandidates={
@@ -327,10 +341,10 @@ function OnboardingNotifCard({
         paddingVertical: 14,
         paddingHorizontal: 15,
         shadowColor: "#000",
-        shadowOpacity: elevated ? 0.2 : 0.1,
-        shadowRadius: elevated ? 14 : 8,
-        shadowOffset: { width: 0, height: elevated ? 6 : 3 },
-        elevation: elevated ? 10 : 1,
+        shadowOpacity: elevated ? 0.12 : 0.06,
+        shadowRadius: elevated ? 8 : 4,
+        shadowOffset: { width: 0, height: elevated ? 3 : 2 },
+        elevation: elevated ? 4 : 1,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
@@ -410,11 +424,11 @@ function OnboardingNotifCard({
 /** How much of the LiveElectionCard tucks under the white sheet (LED panel hidden). */
 export const VOTE_CARD_BURY = 104;
 
-const NOTIF_EASE = Easing.out(Easing.cubic);
-const NOTIF_MS = 520;
-const NOTIF_BACK_DELAY = 90;
-const NOTIF_FRONT_DELAY = 200;
-const CARD_FADE_DELAY = 40;
+const NOTIF_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const NOTIF_MS = 420;
+const NOTIF_BACK_DELAY = 60;
+const NOTIF_FRONT_DELAY = 140;
+const CARD_FADE_DELAY = 20;
 
 function FadeSlideIn({
   play,
@@ -485,21 +499,27 @@ export function VoteFromHomeVisual({
 
   const [unionIndex, setUnionIndex] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => {
-      setUnionIndex((i) => (i + 1) % ONBOARDING_UNIONS.length);
-    }, UNION_CYCLE_MS);
-    return () => clearInterval(id);
-  }, []);
+    let intervalId: ReturnType<typeof setInterval> | undefined;
+    // Delay first swap until entrance settles — avoids fighting the slide-in.
+    const startId = setTimeout(() => {
+      intervalId = setInterval(() => {
+        setUnionIndex((i) => (i + 1) % ONBOARDING_UNIONS.length);
+      }, UNION_CYCLE_MS);
+    }, playEntrance ? 900 : 0);
+    return () => {
+      clearTimeout(startId);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [playEntrance]);
   const unionLabel = ONBOARDING_UNIONS[unionIndex] ?? "UTGSU";
 
   const cardOpacity = useSharedValue(playEntrance ? 0 : 1);
-  const cardY = useSharedValue(playEntrance ? 36 : 0);
+  const cardY = useSharedValue(playEntrance ? 24 : 0);
   const cardStarted = useRef(false);
   useEffect(() => {
     if (!playEntrance || cardStarted.current) return;
     cardStarted.current = true;
-    const ease = Easing.bezier(0.22, 1, 0.36, 1);
-    const timing = { duration: 640, easing: ease };
+    const timing = { duration: 480, easing: NOTIF_EASE };
     cardOpacity.value = withDelay(CARD_FADE_DELAY, withTiming(1, timing));
     cardY.value = withDelay(CARD_FADE_DELAY, withTiming(0, timing));
   }, [cardOpacity, cardY, playEntrance]);
@@ -533,8 +553,8 @@ export function VoteFromHomeVisual({
             <FadeSlideIn
               play={playEntrance}
               delay={NOTIF_BACK_DELAY}
-              fromY={48}
-              fromX={-72}
+              fromY={28}
+              fromX={-36}
               restOpacity={0.72}
               scale={0.98}
               style={{
@@ -543,7 +563,6 @@ export function VoteFromHomeVisual({
                 left: 6,
                 right: 6,
                 zIndex: 1,
-                elevation: 2,
               }}
             >
               <OnboardingNotifCard
@@ -559,15 +578,14 @@ export function VoteFromHomeVisual({
             <FadeSlideIn
               play={playEntrance}
               delay={NOTIF_FRONT_DELAY}
-              fromY={56}
-              fromX={72}
+              fromY={32}
+              fromX={36}
               style={{
                 position: "absolute",
                 top: 0,
                 left: 0,
                 right: 0,
                 zIndex: 3,
-                elevation: 12,
               }}
             >
               <OnboardingNotifCard item={front} timeLabel="now" elevated />
@@ -576,7 +594,7 @@ export function VoteFromHomeVisual({
         </View>
       ) : null}
 
-      {/* Full-width card — matches the sheet below; docks under via negative bottom */}
+      {/* Full-width card — docks under the sheet; no extra wrapper shadow */}
       <Animated.View
         style={[
           {
@@ -585,16 +603,15 @@ export function VoteFromHomeVisual({
             right: 0,
             bottom: -VOTE_CARD_BURY,
             zIndex: 3,
-            shadowColor: "#000",
-            shadowOpacity: 0.22,
-            shadowRadius: 14,
-            shadowOffset: { width: 0, height: 8 },
-            elevation: 10,
           },
           cardStyle,
         ]}
       >
-        <LiveElectionCard union={unionLabel} year={ELECTION_YEAR} />
+        <LiveElectionCard
+          union={unionLabel}
+          year={ELECTION_YEAR}
+          preview
+        />
       </Animated.View>
     </View>
   );

@@ -1,0 +1,1126 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+
+import {
+  ALL_FACULTIES,
+  getAllMajors,
+  getFacultyMajors,
+  getMajorFaculty,
+} from "@/marble-admin/admin/faculty";
+import { Check, ChevronRight } from "lucide-react";
+
+import { FileDropzone } from "@/components/ui/file-dropzone";
+import { FloatingField } from "@/components/ui/floating-field";
+import { PillArrowButton } from "@/components/ui/pill-arrow-button";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { positions as POSITION_OPTIONS } from "@/data/mockData";
+import { api, getStoredUser } from "@/lib/adminClient";
+import {
+  UNKNOWN_AVATAR,
+  resolveCandidatePhotoUrl,
+} from "@/lib/candidatePhotos";
+
+type Election = { id: string; title: string; year: string };
+
+type Candidate = {
+  id: string;
+  name: string;
+  position: string;
+  party: string;
+  gender: string;
+  faculty: string;
+  department: string;
+  yearLevel: string;
+  shortManifesto: string;
+  manifesto: string;
+  photoUrl: string | null;
+  bannerImageUrl: string | null;
+  manifestoPdfName: string | null;
+  achievementsJson: string;
+};
+
+type Achievement = {
+  year: string;
+  tag: string;
+  title: string;
+  description: string;
+};
+
+const PARTIES = [
+  { value: "Alliance", color: "#d50000" },
+  { value: "Coalition", color: "#1565c0" },
+] as const;
+
+const YEAR_LEVELS = ["2nd year", "3rd year", "4th year"] as const;
+const GENDERS = ["Male", "Female"] as const;
+
+const emptyAchievement = (): Achievement => ({
+  year: "",
+  tag: "",
+  title: "",
+  description: "",
+});
+
+function readFileAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function fieldClass() {
+  return "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10";
+}
+
+function labelClass() {
+  return "mb-1.5 block text-xs font-semibold text-muted-foreground";
+}
+
+export default function CandidatesPage() {
+  const searchParams = useSearchParams();
+  const electionIdFromUrl = searchParams.get("electionId");
+  const [tab, setTab] = useState<"add" | "view">("add");
+  const [elections, setElections] = useState<Election[]>([]);
+  const [electionId, setElectionId] = useState("");
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [isChair, setIsChair] = useState(false);
+  const [search, setSearch] = useState("");
+  const [partyFilter, setPartyFilter] = useState<"all" | "Alliance" | "Coalition">(
+    "all",
+  );
+
+  const [name, setName] = useState("");
+  const [position, setPosition] = useState(POSITION_OPTIONS[0] ?? "President");
+  const [faculty, setFaculty] = useState("");
+  const [department, setDepartment] = useState("");
+  const [yearLevel, setYearLevel] = useState<string>(YEAR_LEVELS[0]);
+  const [gender, setGender] = useState<"Male" | "Female" | "">("");
+  const [party, setParty] = useState<"Alliance" | "Coalition">("Alliance");
+  const [manifesto, setManifesto] = useState("");
+  const [shortManifesto, setShortManifesto] = useState("");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [bannerImageUrl, setBannerImageUrl] = useState<string | null>(null);
+  const [manifestoPdfDataUrl, setManifestoPdfDataUrl] = useState<string | null>(
+    null,
+  );
+  const [manifestoPdfName, setManifestoPdfName] = useState<string | null>(null);
+  const [achievements, setAchievements] = useState<Achievement[]>([
+    emptyAchievement(),
+  ]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formStep, setFormStep] = useState<1 | 2 | 3>(1);
+
+  const FORM_STEPS = [
+    { id: 1 as const, label: "Details" },
+    { id: 2 as const, label: "Manifesto" },
+    { id: 3 as const, label: "Achievements" },
+  ];
+
+  useEffect(() => {
+    setIsChair(getStoredUser()?.role === "chairman");
+  }, []);
+
+  async function loadElections() {
+    const res = await api<{ elections: Election[] }>("/api/admin/elections");
+    setElections(res.elections);
+    const preferred =
+      electionIdFromUrl &&
+      res.elections.some((el) => el.id === electionIdFromUrl)
+        ? electionIdFromUrl
+        : electionId || res.elections[0]?.id || "";
+    if (preferred) setElectionId(preferred);
+    if (electionIdFromUrl && preferred === electionIdFromUrl) {
+      setTab("add");
+    }
+  }
+
+  async function loadCandidates(id: string) {
+    if (!id) return;
+    const res = await api<{ candidates: Candidate[] }>(
+      `/api/admin/candidates?electionId=${id}`,
+    );
+    setCandidates(res.candidates);
+  }
+
+  useEffect(() => {
+    loadElections().catch((e) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [electionIdFromUrl]);
+
+  useEffect(() => {
+    loadCandidates(electionId).catch((e) => setError(e.message));
+  }, [electionId]);
+
+  const selectedElection = useMemo(
+    () => elections.find((el) => el.id === electionId) ?? null,
+    [elections, electionId],
+  );
+
+  const majors = useMemo(
+    () => (faculty ? getFacultyMajors(faculty) : getAllMajors()),
+    [faculty],
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return candidates.filter((c) => {
+      if (partyFilter !== "all" && c.party !== partyFilter) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.party.toLowerCase().includes(q) ||
+        c.position.toLowerCase().includes(q) ||
+        c.faculty.toLowerCase().includes(q)
+      );
+    });
+  }, [candidates, search, partyFilter]);
+
+  /**
+   * Rule: each position may have at most 2 candidates —
+   * exactly one from Alliance and one from Coalition.
+   * Never two from the same party for the same seat.
+   */
+  const MAX_PER_POSITION = 2;
+
+  function normParty(value: string) {
+    const v = value.trim().toLowerCase();
+    if (v === "coalition") return "Coalition";
+    return "Alliance";
+  }
+
+  function partyOwnsPosition(positionName: string, partyName: string) {
+    const want = normParty(partyName);
+    return candidates.some(
+      (c) =>
+        c.position === positionName &&
+        normParty(c.party) === want &&
+        c.id !== editingId,
+    );
+  }
+
+  const positionOptions = useMemo(() => {
+    return POSITION_OPTIONS.map((p) => ({
+      value: p,
+      label: p,
+      disabled: partyOwnsPosition(p, party),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidates, editingId, party]);
+
+  const openPositions = useMemo(
+    () => positionOptions.filter((o) => !o.disabled).map((o) => o.value),
+    [positionOptions],
+  );
+
+  useEffect(() => {
+    if (openPositions.includes(position)) return;
+    setPosition(openPositions[0] ?? "");
+  }, [openPositions, position, party]);
+
+  function seatTakenByParty(
+    positionName: string,
+    partyName: "Alliance" | "Coalition",
+    extraFill?: { position: string; party: "Alliance" | "Coalition" } | null,
+  ) {
+    if (
+      extraFill &&
+      extraFill.position === positionName &&
+      extraFill.party === partyName
+    ) {
+      return true;
+    }
+    return candidates.some(
+      (c) =>
+        c.position === positionName &&
+        normParty(c.party) === partyName &&
+        c.id !== editingId,
+    );
+  }
+
+  /**
+   * After adding e.g. Alliance President, flip to Coalition and keep President
+   * so the other party’s nominee can be entered next.
+   */
+  function resetForm(opts?: {
+    flipFromParty?: "Alliance" | "Coalition";
+    preferPosition?: string;
+  }) {
+    setEditingId(null);
+    setFormStep(1);
+    setName("");
+    setFaculty("");
+    setDepartment("");
+    setYearLevel(YEAR_LEVELS[0]);
+    setGender("");
+    setManifesto("");
+    setShortManifesto("");
+    setPhotoUrl(null);
+    setBannerImageUrl(null);
+    setManifestoPdfDataUrl(null);
+    setManifestoPdfName(null);
+    setAchievements([emptyAchievement()]);
+
+    const nextParty: "Alliance" | "Coalition" = opts?.flipFromParty
+      ? opts.flipFromParty === "Alliance"
+        ? "Coalition"
+        : "Alliance"
+      : "Alliance";
+    const justFilled =
+      opts?.flipFromParty && opts.preferPosition
+        ? {
+            position: opts.preferPosition,
+            party: opts.flipFromParty,
+          }
+        : null;
+
+    setParty(nextParty);
+
+    const prefer = opts?.preferPosition;
+    const preferStillOpen =
+      Boolean(prefer) &&
+      !seatTakenByParty(prefer!, nextParty, justFilled);
+
+    const nextPosition = preferStillOpen
+      ? prefer!
+      : (POSITION_OPTIONS.find(
+          (p) => !seatTakenByParty(p, nextParty, justFilled),
+        ) ?? "");
+    setPosition(nextPosition);
+  }
+
+  function startEdit(c: Candidate) {
+    setEditingId(c.id);
+    setFormStep(1);
+    setName(c.name);
+    setPosition(c.position);
+    setFaculty(c.faculty || "");
+    setDepartment(c.department || "");
+    setYearLevel(c.yearLevel || YEAR_LEVELS[0]);
+    setGender(
+      c.gender === "Female" || c.gender === "Male" ? c.gender : "",
+    );
+    setParty(c.party === "Coalition" ? "Coalition" : "Alliance");
+    setManifesto(c.manifesto || "");
+    setShortManifesto(c.shortManifesto || "");
+    setPhotoUrl(resolveCandidatePhotoUrl(c.name, c.photoUrl));
+    setBannerImageUrl(c.bannerImageUrl);
+    setManifestoPdfName(c.manifestoPdfName);
+    setManifestoPdfDataUrl(null);
+    try {
+      const parsed = JSON.parse(c.achievementsJson || "[]") as Achievement[];
+      setAchievements(
+        Array.isArray(parsed) && parsed.length
+          ? parsed.map((a) => ({
+              year: a.year || "",
+              tag: a.tag || "",
+              title: a.title || "",
+              description: a.description || "",
+            }))
+          : [emptyAchievement()],
+      );
+    } catch {
+      setAchievements([emptyAchievement()]);
+    }
+    setTab("add");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function goNextStep() {
+    setError(null);
+    if (formStep === 1) {
+      if (!name.trim()) {
+        setError("Enter the candidate name to continue.");
+        return;
+      }
+      if (gender !== "Male" && gender !== "Female") {
+        setError("Select Male or Female to continue.");
+        return;
+      }
+      if (!position || !openPositions.includes(position)) {
+        setError(
+          openPositions.length === 0
+            ? `${party} already has a nominee for every position.`
+            : `Pick a position that ${party} has not already filled (one candidate per party per seat).`,
+        );
+        return;
+      }
+      if (partyOwnsPosition(position, party)) {
+        setError(
+          `${party} already has a candidate for ${position}. Choose another position or the other party.`,
+        );
+        return;
+      }
+      setFormStep(2);
+      return;
+    }
+    if (formStep === 2) {
+      setFormStep(3);
+    }
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!isChair) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      if (!position || !openPositions.includes(position)) {
+        setError(
+          `Pick a free position for ${party}. Each party may nominate only one candidate per seat.`,
+        );
+        setBusy(false);
+        return;
+      }
+      if (partyOwnsPosition(position, party)) {
+        setError(
+          `${party} already has a candidate for ${position}. Each party may nominate only one candidate per seat.`,
+        );
+        setBusy(false);
+        return;
+      }
+      const existingForPost = candidates.filter(
+        (c) => c.position === position && c.id !== editingId,
+      ).length;
+      if (existingForPost >= MAX_PER_POSITION) {
+        setError(
+          `${position} already has both Alliance and Coalition nominees.`,
+        );
+        setBusy(false);
+        return;
+      }
+
+      const cleanAchievements = achievements
+        .map((a) => ({
+          year: a.year.trim(),
+          tag: a.tag.trim(),
+          title: a.title.trim(),
+          description: a.description.trim(),
+        }))
+        .filter((a) => a.year && a.title && a.description);
+
+      if (gender !== "Male" && gender !== "Female") {
+        setError("Select Male or Female.");
+        setBusy(false);
+        return;
+      }
+
+      const payload = {
+        electionId,
+        name,
+        position,
+        faculty,
+        department,
+        party,
+        gender,
+        yearLevel,
+        manifesto,
+        shortManifesto: shortManifesto || manifesto.slice(0, 180),
+        photoUrl,
+        bannerImageUrl,
+        manifestoPdfDataUrl,
+        manifestoPdfName,
+        achievementsJson: JSON.stringify(cleanAchievements),
+      };
+
+      if (editingId) {
+        await api(`/api/admin/candidates/${editingId}`, {
+          method: "PATCH",
+          json: payload,
+        });
+        setMessage("Candidate updated.");
+        resetForm();
+        await loadCandidates(electionId);
+        setTab("view");
+      } else {
+        const savedParty = party;
+        const savedPosition = position;
+        await api("/api/admin/candidates", {
+          method: "POST",
+          json: payload,
+        });
+        setMessage("Candidate added.");
+        // Flip party (and keep the seat if the other party still needs it).
+        resetForm({
+          flipFromParty: savedParty,
+          preferPosition: savedPosition,
+        });
+        await loadCandidates(electionId);
+        setTab("add");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDelete(id: string) {
+    if (!isChair) return;
+    await api(`/api/admin/candidates/${id}`, { method: "DELETE" });
+    await loadCandidates(electionId);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card p-3 shadow-card">
+        <div className="min-w-[200px] flex-1">
+          <SearchableSelect
+            label="Election roster"
+            value={electionId}
+            onChange={(next) => {
+              setElectionId(next);
+              setMessage(null);
+            }}
+            options={elections.map((el) => ({
+              value: el.id,
+              label: `${el.title} ${el.year}`,
+            }))}
+            placeholder="Select election"
+          />
+        </div>
+        <div className="min-w-[160px] flex-[0.7]">
+          <SearchableSelect
+            label="Party"
+            value={partyFilter}
+            onChange={(next) =>
+              setPartyFilter(next as "all" | "Alliance" | "Coalition")
+            }
+            searchable={false}
+            options={[
+              { value: "all", label: "All parties" },
+              { value: "Alliance", label: "Alliance" },
+              { value: "Coalition", label: "Coalition" },
+            ]}
+            placeholder="Filter by party"
+          />
+        </div>
+        <div className="relative min-w-[220px] flex-[1.2]">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search candidate, position, faculty"
+            className={fieldClass()}
+          />
+        </div>
+      </div>
+
+      <div className="-mx-3 border-b border-border bg-card md:-mx-6">
+        <div className="flex">
+          {(
+            [
+              {
+                id: "add" as const,
+                label: editingId ? "Update Candidate" : "Add Candidate",
+              },
+              { id: "view" as const, label: "View Candidates" },
+            ] as const
+          ).map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === "view") setEditingId(null);
+                  setTab(item.id);
+                }}
+                className={`relative flex flex-1 items-center justify-center py-3.5 text-base font-semibold transition ${
+                  active
+                    ? "text-election-navy"
+                    : "text-muted-foreground hover:text-election-navy/70"
+                }`}
+              >
+                {item.label}
+                {active ? (
+                  <span className="absolute bottom-0 left-1/2 h-[3.5px] w-[4.5rem] -translate-x-1/2 rounded-t-full bg-election-navy" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {error ? (
+        <p className="text-sm font-semibold text-destructive">{error}</p>
+      ) : null}
+      {message ? (
+        <p className="text-sm font-semibold text-election-success">{message}</p>
+      ) : null}
+
+      {tab === "add" && isChair ? (
+        <form
+          onSubmit={(e) => {
+            if (formStep !== 3) {
+              e.preventDefault();
+              goNextStep();
+              return;
+            }
+            void onSubmit(e);
+          }}
+          className="space-y-5 rounded-3xl border border-border bg-card p-4 shadow-card md:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              {FORM_STEPS.map((step, index) => {
+                const active = formStep === step.id;
+                const done = formStep > step.id;
+                return (
+                  <div
+                    key={step.id}
+                    className="flex items-center gap-1.5 sm:gap-2"
+                  >
+                    {index > 0 ? (
+                      <ChevronRight
+                        size={16}
+                        strokeWidth={2.25}
+                        className="shrink-0 text-[#C4C9D4]"
+                        aria-hidden
+                      />
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (step.id < formStep) setFormStep(step.id);
+                      }}
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
+                        active
+                          ? "border-election-navy bg-election-navy text-white shadow-sm"
+                          : done
+                            ? "border-[rgba(22,43,90,0.18)] bg-white text-election-navy"
+                            : "border-[#E4E7EE] bg-white text-[#8B93A7]"
+                      }`}
+                    >
+                      {done ? (
+                        <Check
+                          size={16}
+                          strokeWidth={2.75}
+                          className="shrink-0 text-election-navy"
+                          aria-hidden
+                        />
+                      ) : (
+                        <span
+                          className={`grid h-5 w-5 shrink-0 place-content-center rounded-full text-[11px] font-bold ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "border border-[#D5DAE4] bg-transparent text-[#8B93A7]"
+                          }`}
+                        >
+                          {step.id}
+                        </span>
+                      )}
+                      {step.label}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex min-w-[200px] flex-1 items-center justify-end gap-3 sm:min-w-[240px] sm:flex-none">
+              {formStep > 1 ? (
+                <button
+                  type="button"
+                  aria-label="Back"
+                  className="grid h-12 w-12 shrink-0 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0]"
+                  onClick={() => {
+                    setError(null);
+                    setFormStep((s) => (s === 3 ? 2 : 1));
+                  }}
+                >
+                  <span className="text-lg font-bold leading-none">‹</span>
+                </button>
+              ) : null}
+              {editingId ? (
+                <button
+                  type="button"
+                  className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2.5 text-sm font-bold text-election-navy"
+                  onClick={resetForm}
+                >
+                  Cancel Edit
+                </button>
+              ) : null}
+              {formStep < 3 ? (
+                <button
+                  type="button"
+                  onClick={goNextStep}
+                  className="inline-flex h-12 min-w-[120px] items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95"
+                >
+                  Next
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex h-12 min-w-[140px] items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95 disabled:pointer-events-none disabled:opacity-70"
+                >
+                  {busy
+                    ? "Saving…"
+                    : editingId
+                      ? "Update Candidate"
+                      : "Add Candidate"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {formStep === 1 ? (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-base font-extrabold text-election-navy">
+                  Candidate details
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  One Alliance and one Coalition nominee per position — not two
+                  from the same party.
+                </p>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <FloatingField
+                  label="Candidate name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Candidate name"
+                  required
+                />
+                <SearchableSelect
+                  label="Position"
+                  value={position}
+                  onChange={setPosition}
+                  disabled={openPositions.length === 0}
+                  placeholder={
+                    openPositions.length === 0
+                      ? `${party} already filled every position`
+                      : "Select position"
+                  }
+                  emptyText={`${party} already nominated for every listed seat`}
+                  options={positionOptions}
+                />
+                <SearchableSelect
+                  label="Select Faculty"
+                  value={faculty}
+                  onChange={(next) => {
+                    setFaculty(next);
+                    if (
+                      department &&
+                      next &&
+                      !getFacultyMajors(next).includes(department)
+                    ) {
+                      setDepartment("");
+                    }
+                  }}
+                  placeholder="Select Faculty"
+                  options={ALL_FACULTIES.map((f) => ({
+                    value: f,
+                    label: f,
+                  }))}
+                />
+                <SearchableSelect
+                  label="Select Major"
+                  value={department}
+                  onChange={(major) => {
+                    setDepartment(major);
+                    if (!faculty && major) setFaculty(getMajorFaculty(major));
+                  }}
+                  placeholder="Select Major"
+                  options={majors.map((m) => ({
+                    value: m,
+                    label: m,
+                  }))}
+                />
+                <SearchableSelect
+                  label="Year Level"
+                  value={yearLevel}
+                  onChange={setYearLevel}
+                  searchable={false}
+                  options={YEAR_LEVELS.map((y) => ({
+                    value: y,
+                    label: y,
+                  }))}
+                />
+                <SearchableSelect
+                  label="Gender"
+                  value={gender}
+                  onChange={(next) =>
+                    setGender(next as "Male" | "Female")
+                  }
+                  searchable={false}
+                  placeholder="Select gender"
+                  options={GENDERS.map((g) => ({
+                    value: g,
+                    label: g,
+                  }))}
+                />
+                <SearchableSelect
+                  label="Party"
+                  value={party}
+                  onChange={(next) => {
+                    const nextParty = next as "Alliance" | "Coalition";
+                    setParty(nextParty);
+                    // Drop the seat if this party already filled it.
+                    if (position && partyOwnsPosition(position, nextParty)) {
+                      const nextOpen =
+                        POSITION_OPTIONS.find(
+                          (p) =>
+                            p !== position &&
+                            !candidates.some(
+                              (c) =>
+                                c.position === p &&
+                                normParty(c.party) === nextParty &&
+                                c.id !== editingId,
+                            ),
+                        ) ?? "";
+                      setPosition(nextOpen);
+                    }
+                  }}
+                  searchable={false}
+                  options={PARTIES.map((p) => ({
+                    value: p.value,
+                    label: p.value,
+                    icon: (
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
+                        style={{ backgroundColor: p.color }}
+                      />
+                    ),
+                  }))}
+                />
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <FileDropzone
+                  label="Upload Candidate Banner"
+                  accept="image/png,image/jpeg,image/webp"
+                  hint="Only PNG, JPG, WEBP files are supported"
+                  fileName={bannerImageUrl ? "Banner selected" : null}
+                  onFile={(file) => {
+                    void readFileAsDataUrl(file).then(setBannerImageUrl);
+                  }}
+                  preview={
+                    bannerImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={bannerImageUrl}
+                        alt=""
+                        className="h-28 w-full rounded-xl object-cover"
+                      />
+                    ) : null
+                  }
+                />
+                <FileDropzone
+                  label="Upload Candidate Photo"
+                  accept="image/png,image/jpeg,image/webp"
+                  hint="Only PNG, JPG, WEBP files are supported. Default silhouette used if skipped."
+                  fileName={photoUrl ? "Photo selected" : "Default avatar"}
+                  onFile={(file) => {
+                    void readFileAsDataUrl(file).then(setPhotoUrl);
+                  }}
+                  preview={
+                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-3 py-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photoUrl || UNKNOWN_AVATAR}
+                        alt=""
+                        className="h-12 w-12 rounded-full object-cover bg-[#d8d8d8]"
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {photoUrl
+                          ? "Photo ready"
+                          : "No upload — default avatar will be used"}
+                      </span>
+                    </div>
+                  }
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {formStep === 2 ? (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-base font-extrabold text-election-navy">
+                  Manifesto
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Platform text and optional PDF for {name || "this candidate"}.
+                </p>
+              </div>
+              <FileDropzone
+                label="Upload Manifesto (PDF)"
+                accept="application/pdf"
+                hint="Only PDF files are supported"
+                fileName={manifestoPdfName}
+                onFile={(file) => {
+                  void readFileAsDataUrl(file).then((dataUrl) => {
+                    setManifestoPdfDataUrl(dataUrl);
+                    setManifestoPdfName(file.name);
+                  });
+                }}
+              />
+              <div>
+                <label className={labelClass()}>Manifesto text</label>
+                <textarea
+                  className={`${fieldClass()} min-h-36`}
+                  value={manifesto}
+                  onChange={(e) => setManifesto(e.target.value)}
+                  placeholder="Paste or type manifesto text here"
+                />
+              </div>
+              <div>
+                <label className={labelClass()}>Short manifesto</label>
+                <textarea
+                  className={`${fieldClass()} min-h-20`}
+                  value={shortManifesto}
+                  onChange={(e) => setShortManifesto(e.target.value)}
+                  placeholder="One-line summary for cards"
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {formStep === 3 ? (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-base font-extrabold text-election-navy">
+                  Achievements
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Timeline milestones, then save the candidate.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-border bg-muted/20 p-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    Achievements Timeline Entries
+                  </p>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold"
+                    onClick={() =>
+                      setAchievements((current) => [
+                        ...current,
+                        emptyAchievement(),
+                      ])
+                    }
+                  >
+                    Add Milestone
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {achievements.map((item, index) => (
+                    <div
+                      key={index}
+                      className="rounded-xl border border-border bg-card p-3"
+                    >
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          Milestone {index + 1}
+                        </p>
+                        <button
+                          type="button"
+                          className="rounded-md border border-border px-2 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                          onClick={() =>
+                            setAchievements((current) => {
+                              const next = current.filter((_, i) => i !== index);
+                              return next.length ? next : [emptyAchievement()];
+                            })
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <div className="grid gap-2 md:grid-cols-2">
+                        <input
+                          className={fieldClass()}
+                          placeholder="Year (e.g. 2024)"
+                          value={item.year}
+                          onChange={(e) =>
+                            setAchievements((current) =>
+                              current.map((row, i) =>
+                                i === index
+                                  ? { ...row, year: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                        />
+                        <input
+                          className={fieldClass()}
+                          placeholder="Tag (e.g. CAMPUS IMPACT)"
+                          value={item.tag}
+                          onChange={(e) =>
+                            setAchievements((current) =>
+                              current.map((row, i) =>
+                                i === index
+                                  ? { ...row, tag: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                        />
+                        <input
+                          className={`${fieldClass()} md:col-span-2`}
+                          placeholder="Milestone title"
+                          value={item.title}
+                          onChange={(e) =>
+                            setAchievements((current) =>
+                              current.map((row, i) =>
+                                i === index
+                                  ? { ...row, title: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                        />
+                        <textarea
+                          className={`${fieldClass()} min-h-20 md:col-span-2`}
+                          placeholder="Milestone description"
+                          value={item.description}
+                          onChange={(e) =>
+                            setAchievements((current) =>
+                              current.map((row, i) =>
+                                i === index
+                                  ? { ...row, description: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </form>
+      ) : null}
+
+      {tab === "view" ? (
+        <section className="rounded-3xl border border-border bg-card p-4 shadow-card md:p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold">
+              {selectedElection
+                ? `${selectedElection.title} ${selectedElection.year}`
+                : "Candidates"}
+            </h2>
+            <p className="text-xs font-semibold text-muted-foreground">
+              {filtered.length} shown
+            </p>
+          </div>
+          {candidates.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-10 text-center">
+              <p className="text-sm font-bold text-election-navy">
+                No candidates for this election yet
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Each election has its own roster. Switch to Add Candidate to
+                build this list.
+              </p>
+              {isChair ? (
+                <div className="mx-auto mt-4 max-w-xs">
+                  <PillArrowButton
+                    label="Add first candidate"
+                    compact
+                    onClick={() => setTab("add")}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    <th className="pb-3 pr-2">Candidate</th>
+                    <th className="pb-3 pr-2">Position</th>
+                    <th className="pb-3 pr-2">Party</th>
+                    <th className="pb-3 pr-2">Faculty</th>
+                    <th className="pb-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((c, index) => {
+                    const color =
+                      c.party === "Coalition" ? "#1565c0" : "#d50000";
+                    const portrait = resolveCandidatePhotoUrl(
+                      c.name,
+                      c.photoUrl,
+                    );
+                    const isLast = index === filtered.length - 1;
+                    return (
+                      <tr
+                        key={c.id}
+                        className={
+                          isLast ? undefined : "border-b border-border/70"
+                        }
+                      >
+                        <td className="py-3 pr-2">
+                          <div className="flex items-center gap-2.5">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={portrait}
+                              alt=""
+                              className="h-10 w-10 rounded-full object-cover bg-[#d8d8d8] ring-2 ring-white"
+                            />
+                            <div>
+                              <p className="font-semibold">{c.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {c.yearLevel || "—"}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 pr-2">{c.position}</td>
+                        <td className="py-3 pr-2">
+                          <span className="inline-flex items-center gap-1.5 font-semibold">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            {c.party === "Coalition"
+                              ? "Coalition"
+                              : "Alliance"}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-2 text-muted-foreground">
+                          {c.faculty || "—"}
+                        </td>
+                        <td className="py-3 text-right">
+                          {isChair ? (
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold"
+                                onClick={() => startEdit(c)}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="rounded-lg border border-destructive/30 px-2.5 py-1 text-xs font-semibold text-destructive"
+                                onClick={() => void onDelete(c.id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+    </div>
+  );
+}

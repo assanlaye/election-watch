@@ -12,6 +12,8 @@ export interface Candidate {
   department: string;
   faculty: string;
   party: string;
+  /** "Male" | "Female" when provided by the API. */
+  gender?: string;
   independentColor?: string;
   /** Local require id/object (native/web) or remote URL string. */
   photo: string | number | { uri?: string };
@@ -69,6 +71,12 @@ export type UserAppData = {
   electionYear?: string;
   /** live = current voting cycle; final = archived published results. */
   status?: "live" | "final";
+  electionId?: string;
+  resultsPublishedAt?: string | null;
+  /** When online voting ends (ISO). */
+  closesAt?: string | null;
+  /** Whether students can cast ballots right now. */
+  votingOpen?: boolean;
 };
 
 export const ELECTION_TITLE = "UTGSU";

@@ -45,7 +45,7 @@ function CandidateCardComponent({
       >
         <Pressable onPress={onPhotoPress}>
           <Image
-            source={resolveCandidatePhoto(candidate.photo)}
+            source={resolveCandidatePhoto(candidate.photo, "box")}
             style={{ width: 60, height: 72, borderRadius: 11 }}
             contentFit="cover"
           />
@@ -156,7 +156,7 @@ function CandidateCardComponent({
     >
       <Pressable onPress={onPhotoPress}>
         <Image
-          source={resolveCandidatePhoto(candidate.photo)}
+          source={resolveCandidatePhoto(candidate.photo, "box")}
           style={{ width: 78, height: 92, borderRadius: 14 }}
           contentFit="cover"
         />

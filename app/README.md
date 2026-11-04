@@ -1,3 +1,18 @@
+# Election Watch — Expo student app
+
+How this app connects to the IEC admin backend (what / why / how): see the [repo root README](../README.md).
+
+Point the app at the API before starting Expo:
+
+```env
+EXPO_PUBLIC_API_BASE_URL=http://localhost:4000
+EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
+```
+
+On a physical phone, use your machine’s LAN IP instead of `localhost`. Restart Expo after changing env.
+
+---
+
 # Welcome to your Expo app 👋
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).

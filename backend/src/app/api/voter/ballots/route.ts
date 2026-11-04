@@ -1,0 +1,166 @@
+import { NextRequest } from "next/server";
+import { z } from "zod";
+
+import { clientIp, writeAudit } from "@/lib/audit";
+import { preflight, withCors } from "@/lib/cors";
+import { hashVoterKey } from "@/lib/electionLogic";
+import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rateLimit";
+
+const bodySchema = z.object({
+  electionId: z.string().min(1).optional(),
+  year: z.string().optional(),
+  stationId: z.string().min(1).optional(),
+  stationName: z.string().min(1).optional(),
+  /** Opaque voter identity from the client (Clerk user id preferred). */
+  voterKey: z.string().min(8),
+  /** position → candidateId */
+  selections: z.record(z.string(), z.string().min(1)),
+});
+
+export function OPTIONS(req: NextRequest) {
+  return preflight(req);
+}
+
+export async function POST(req: NextRequest) {
+  const ip = clientIp(req.headers) || "anon";
+  const limited = rateLimit(`ballot:${ip}`, 30, 60_000);
+  if (!limited.ok) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Too many attempts" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limited.retryAfterSec) },
+        },
+      ),
+    );
+  }
+
+  const json = await req.json().catch(() => null);
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) {
+    return withCors(
+      req,
+      Response.json({ error: parsed.error.flatten() }, { status: 400 }),
+    );
+  }
+
+  const election = parsed.data.electionId
+    ? await prisma.election.findUnique({ where: { id: parsed.data.electionId } })
+    : await prisma.election.findFirst({
+        where: {
+          status: "open",
+          ...(parsed.data.year ? { year: parsed.data.year } : {}),
+        },
+        orderBy: { updatedAt: "desc" },
+      });
+
+  if (!election) {
+    return withCors(
+      req,
+      Response.json({ error: "No open election found" }, { status: 404 }),
+    );
+  }
+  if (election.status !== "open") {
+    return withCors(
+      req,
+      Response.json({ error: "Election is not open for voting" }, { status: 403 }),
+    );
+  }
+  if (election.closesAt && election.closesAt.getTime() <= Date.now()) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Voting period has ended for this election" },
+        { status: 403 },
+      ),
+    );
+  }
+
+  const station = parsed.data.stationId
+    ? await prisma.pollingStation.findFirst({
+        where: { id: parsed.data.stationId, electionId: election.id },
+      })
+    : await prisma.pollingStation.findFirst({
+        where: {
+          electionId: election.id,
+          name: parsed.data.stationName,
+        },
+      });
+
+  if (!station) {
+    return withCors(
+      req,
+      Response.json({ error: "Polling station not found" }, { status: 404 }),
+    );
+  }
+
+  const candidates = await prisma.candidate.findMany({
+    where: { electionId: election.id },
+    select: { id: true, position: true },
+  });
+  const byPosition = new Map(candidates.map((c) => [c.position, new Set<string>()]));
+  for (const c of candidates) {
+    byPosition.get(c.position)?.add(c.id);
+  }
+
+  const selections = parsed.data.selections;
+  for (const [position, candidateId] of Object.entries(selections)) {
+    const allowed = byPosition.get(position);
+    if (!allowed?.has(candidateId)) {
+      return withCors(
+        req,
+        Response.json(
+          { error: `Invalid selection for ${position}` },
+          { status: 400 },
+        ),
+      );
+    }
+  }
+
+  const voterKeyHash = hashVoterKey(parsed.data.voterKey);
+
+  try {
+    const ballot = await prisma.ballot.create({
+      data: {
+        electionId: election.id,
+        stationId: station.id,
+        voterKeyHash,
+        selectionsJson: JSON.stringify(selections),
+      },
+    });
+
+    await writeAudit({
+      action: "ballot.cast",
+      entityType: "Ballot",
+      entityId: ballot.id,
+      summary: `Online ballot cast at ${station.name}`,
+      after: { stationId: station.id, electionId: election.id },
+      ip,
+    });
+
+    return withCors(
+      req,
+      Response.json(
+        {
+          ok: true,
+          ballotId: ballot.id,
+          electionId: election.id,
+          stationId: station.id,
+          castAt: ballot.castAt,
+        },
+        { status: 201 },
+      ),
+    );
+  } catch {
+    return withCors(
+      req,
+      Response.json(
+        { error: "You have already cast a ballot for this election" },
+        { status: 409 },
+      ),
+    );
+  }
+}

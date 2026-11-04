@@ -1,0 +1,614 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+
+import { SemiCircleGauge } from "@/components/SemiCircleGauge";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { api } from "@/lib/adminClient";
+
+type Dashboard = {
+  election: {
+    id: string;
+    title: string;
+    year: string;
+    status: string;
+    resultsPublishedAt: string | null;
+    resultsSnapshotHash: string | null;
+    closesAt: string | null;
+  };
+  metrics: {
+    recordedTotalVotes: number;
+    publishedVotes: number;
+    recordedInvalidVotes: number;
+    registeredVoters: number;
+    pendingAnnouncements: number;
+    stationCount: number;
+    candidateCount: number;
+  };
+  topCandidates: {
+    id: string;
+    name: string;
+    position: string;
+    party?: string;
+    photo?: string;
+    votes: number;
+    share: number;
+  }[];
+  recentAudit: {
+    id: string;
+    summary: string;
+    createdAt: string;
+    actorUsername: string | null;
+  }[];
+};
+
+function Donut({
+  published,
+  unpublished,
+  registered,
+}: {
+  published: number;
+  unpublished: number;
+  registered: number;
+}) {
+  const cast = published + unpublished;
+  const remaining = Math.max(0, registered - cast);
+  const total = Math.max(registered, cast, 1);
+  const r = 54;
+  const c = 2 * Math.PI * r;
+  const pubLen = (published / total) * c;
+  const heldLen = (unpublished / total) * c;
+  const remLen = (remaining / total) * c;
+
+  // Draw segments clockwise from 12 o'clock: published → held → remaining.
+  const heldOffset = -pubLen;
+  const remOffset = -(pubLen + heldLen);
+
+  return (
+    <svg viewBox="0 0 140 140" className="h-[132px] w-[132px] shrink-0">
+      <circle
+        cx="70"
+        cy="70"
+        r={r}
+        fill="none"
+        stroke="hsl(var(--muted))"
+        strokeWidth="16"
+      />
+      {published > 0 ? (
+        <circle
+          cx="70"
+          cy="70"
+          r={r}
+          fill="none"
+          stroke="hsl(var(--election-success))"
+          strokeWidth="16"
+          strokeDasharray={`${pubLen} ${c - pubLen}`}
+          strokeDashoffset={0}
+          strokeLinecap="butt"
+          transform="rotate(-90 70 70)"
+        />
+      ) : null}
+      {unpublished > 0 ? (
+        <circle
+          cx="70"
+          cy="70"
+          r={r}
+          fill="none"
+          stroke="hsl(var(--election-coral))"
+          strokeWidth="16"
+          strokeDasharray={`${heldLen} ${c - heldLen}`}
+          strokeDashoffset={heldOffset}
+          strokeLinecap="butt"
+          transform="rotate(-90 70 70)"
+        />
+      ) : null}
+      {remaining > 0 ? (
+        <circle
+          cx="70"
+          cy="70"
+          r={r}
+          fill="none"
+          stroke="hsl(var(--primary))"
+          strokeWidth="16"
+          strokeDasharray={`${remLen} ${c - remLen}`}
+          strokeDashoffset={remOffset}
+          strokeLinecap="butt"
+          transform="rotate(-90 70 70)"
+        />
+      ) : null}
+      <text
+        x="70"
+        y="66"
+        textAnchor="middle"
+        className="fill-foreground text-[22px] font-extrabold"
+      >
+        {cast.toLocaleString()}
+      </text>
+      <text
+        x="70"
+        y="86"
+        textAnchor="middle"
+        className="fill-muted-foreground text-[11px] font-semibold uppercase tracking-wide"
+      >
+        cast
+      </text>
+    </svg>
+  );
+}
+
+function Avatar({ name, photo }: { name: string; photo?: string }) {
+  const [failed, setFailed] = useState(false);
+  const initials = name
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  if (photo && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo}
+        alt=""
+        onError={() => setFailed(true)}
+        className="h-10 w-10 rounded-full object-cover ring-2 ring-white"
+      />
+    );
+  }
+  return (
+    <div className="grid h-10 w-10 place-content-center rounded-full bg-primary/15 text-[11px] font-bold text-primary ring-2 ring-white">
+      {initials}
+    </div>
+  );
+}
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+function getCountdown(closesAt: string | null, now: Date) {
+  if (!closesAt) {
+    return { hours: "00", minutes: "00", seconds: "00", closed: true };
+  }
+  const end = new Date(closesAt);
+  if (Number.isNaN(end.getTime())) {
+    return { hours: "00", minutes: "00", seconds: "00", closed: true };
+  }
+  const diff = end.getTime() - now.getTime();
+  if (diff <= 0) {
+    return { hours: "00", minutes: "00", seconds: "00", closed: true };
+  }
+  const totalSeconds = Math.floor(diff / 1000);
+  return {
+    hours: pad(Math.floor(totalSeconds / 3600)),
+    minutes: pad(Math.floor((totalSeconds % 3600) / 60)),
+    seconds: pad(totalSeconds % 60),
+    closed: false,
+  };
+}
+
+export default function DashboardPage() {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [range, setRange] = useState("All");
+  const [positionFilter, setPositionFilter] = useState("All");
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const load = () =>
+      api<Dashboard>("/api/admin/dashboard")
+        .then(setData)
+        .catch((e) => setError(e.message));
+    load();
+    const id = window.setInterval(load, 8000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const turnout = useMemo(() => {
+    if (!data?.metrics.registeredVoters) return 0;
+    return Math.round(
+      (data.metrics.recordedTotalVotes / data.metrics.registeredVoters) * 1000,
+    ) / 10;
+  }, [data]);
+
+  const unpublished = useMemo(() => {
+    if (!data) return 0;
+    return Math.max(
+      0,
+      data.metrics.recordedTotalVotes - data.metrics.publishedVotes,
+    );
+  }, [data]);
+
+  const countdown = useMemo(
+    () => getCountdown(data?.election.closesAt ?? null, now),
+    [data?.election.closesAt, now],
+  );
+
+  const positionOptions = useMemo(() => {
+    const positions = [
+      ...new Set(
+        (data?.topCandidates ?? []).map((c) => c.position).filter(Boolean),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+    return ["All", ...positions];
+  }, [data?.topCandidates]);
+
+  const filteredCandidates = useMemo(() => {
+    const candidates = data?.topCandidates ?? [];
+    const list =
+      positionFilter === "All"
+        ? candidates
+        : candidates.filter((c) => c.position === positionFilter);
+    const totalVotes = list.reduce((sum, c) => sum + c.votes, 0);
+    return list.map((c) => ({
+      ...c,
+      share:
+        totalVotes > 0
+          ? Math.round((c.votes / totalVotes) * 1000) / 10
+          : 0,
+    }));
+  }, [data?.topCandidates, positionFilter]);
+
+  if (error) {
+    return (
+      <p className="rounded-2xl border border-destructive/20 bg-card p-4 text-sm font-semibold text-destructive shadow-card">
+        {error}
+      </p>
+    );
+  }
+  if (!data) {
+    return (
+      <p className="p-2 text-sm text-muted-foreground">Loading dashboard…</p>
+    );
+  }
+
+  const leadingCandidates = data.topCandidates.slice(0, 3);
+
+  // Party totals from the President race only — summing every post
+  // multiplies ballots (one ballot casts one vote per position).
+  const presidentRace = data.topCandidates.filter(
+    (c) => c.position === "President",
+  );
+  const partyVoteSource =
+    presidentRace.length > 0 ? presidentRace : data.topCandidates;
+  const partyTotals = partyVoteSource.reduce(
+    (acc, c) => {
+      if (c.party === "Coalition") acc.Coalition += c.votes;
+      else if (c.party === "Alliance") acc.Alliance += c.votes;
+      return acc;
+    },
+    { Alliance: 0, Coalition: 0 },
+  );
+
+  // How many positions each party currently leads.
+  const seatsLeading = data.topCandidates.reduce(
+    (acc, c) => {
+      const peers = data.topCandidates.filter((p) => p.position === c.position);
+      const leader = [...peers].sort((a, b) => b.votes - a.votes)[0];
+      if (!leader || leader.id !== c.id) return acc;
+      if (c.party === "Coalition") acc.Coalition += 1;
+      else if (c.party === "Alliance") acc.Alliance += 1;
+      return acc;
+    },
+    { Alliance: 0, Coalition: 0 },
+  );
+
+  const partyRows = [
+    {
+      name: "Alliance",
+      votes: partyTotals.Alliance,
+      seats: seatsLeading.Alliance,
+      color: "#d50000",
+    },
+    {
+      name: "Coalition",
+      votes: partyTotals.Coalition,
+      seats: seatsLeading.Coalition,
+      color: "#1565c0",
+    },
+  ].sort((a, b) => b.votes - a.votes || b.seats - a.seats);
+
+  return (
+    <div className="space-y-4 md:space-y-5">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)]">
+        <section className="relative overflow-hidden rounded-3xl bg-election-navy shadow-soft">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/utg-faraba2.jpeg"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-election-navy/95 via-election-navy/80 to-election-navy/35" />
+          <div className="relative flex min-h-0 flex-col justify-between gap-3 p-3.5 md:p-4">
+            <div className="flex flex-col items-start gap-2.5">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/70">
+                  Live command center
+                </p>
+                <h1 className="mt-0.5 max-w-lg text-lg font-extrabold tracking-tight text-white md:text-xl">
+                  {data.election.title} Elections {data.election.year}.
+                </h1>
+              </div>
+              <div className="rounded-xl border border-white/15 bg-black/25 px-3 py-2 backdrop-blur">
+                <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-white/65">
+                  {countdown.closed
+                    ? "Ended"
+                    : data.election.closesAt
+                      ? "Ends in"
+                      : "No end time set"}
+                </p>
+                <div className="flex gap-1.5">
+                  {[
+                    { label: "Hours", value: countdown.hours },
+                    { label: "Minutes", value: countdown.minutes },
+                    { label: "Seconds", value: countdown.seconds },
+                  ].map((cell) => (
+                    <div
+                      key={cell.label}
+                      className="min-w-[64px] rounded-lg bg-white/10 px-2.5 py-1.5 text-center"
+                    >
+                      <p className="font-mono text-xl font-extrabold tabular-nums leading-none text-white">
+                        {cell.value}
+                      </p>
+                      <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-white/65">
+                        {cell.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link
+                href="/admin/publish"
+                className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:brightness-110"
+              >
+                Publish results
+              </Link>
+              <Link
+                href="/admin/elections"
+                className="rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                Manage election
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-border bg-card p-3.5 shadow-card md:p-4">
+          <div>
+            <h2 className="text-base font-extrabold">Ballot release</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Live vs published to the app
+            </p>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-6">
+            <Donut
+              published={data.metrics.publishedVotes}
+              unpublished={unpublished}
+              registered={data.metrics.registeredVoters}
+            />
+            <div className="flex min-w-0 flex-1 flex-col justify-center gap-3.5 pl-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-election-success" />
+                  <p className="text-xs text-muted-foreground">Published</p>
+                </div>
+                <p className="text-base font-extrabold tabular-nums">
+                  {data.metrics.publishedVotes.toLocaleString()}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-election-coral" />
+                  <p className="text-xs text-muted-foreground">Held back</p>
+                </div>
+                <p className="text-base font-extrabold tabular-nums">
+                  {unpublished.toLocaleString()}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
+                  <p className="text-xs text-muted-foreground">Not cast yet</p>
+                </div>
+                <p className="text-base font-extrabold tabular-nums">
+                  {Math.max(
+                    0,
+                    data.metrics.registeredVoters -
+                      data.metrics.recordedTotalVotes,
+                  ).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        <section className="rounded-3xl border border-border bg-card p-4 shadow-card">
+          <h3 className="text-lg font-extrabold text-election-navy">
+            Votes Received
+          </h3>
+          <div className="mt-2">
+            <SemiCircleGauge
+              value={turnout}
+              votes={data.metrics.recordedTotalVotes}
+              registeredVoters={data.metrics.registeredVoters}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-border bg-card p-4 shadow-card">
+          <h3 className="text-lg font-extrabold text-election-navy">
+            Top Party
+          </h3>
+          <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+            President race votes
+          </p>
+          <div className="mt-3 space-y-3">
+            {partyRows.map((party) => (
+              <div
+                key={party.name}
+                className="flex items-center justify-between gap-3"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className="grid h-10 w-10 place-content-center rounded-full"
+                    style={{ backgroundColor: `${party.color}18` }}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-sm"
+                      style={{ backgroundColor: party.color }}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold">
+                      {party.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Leading {party.seats}{" "}
+                      {party.seats === 1 ? "position" : "positions"}
+                    </p>
+                  </div>
+                </div>
+                <p className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+                  {party.votes.toLocaleString()} Votes
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-border bg-card p-4 shadow-card">
+          <h3 className="text-lg font-extrabold text-election-navy">
+            Top Candidates
+          </h3>
+          {leadingCandidates.length > 0 ? (
+            <div className="mt-4 space-y-3">
+              {leadingCandidates.map((c, i) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="w-4 shrink-0 text-xs font-bold tabular-nums text-muted-foreground">
+                      {i + 1}
+                    </span>
+                    <Avatar name={c.name} photo={c.photo} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold">{c.name}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {c.position}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+                    {c.votes.toLocaleString()}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-6 text-sm text-muted-foreground">No votes yet</p>
+          )}
+        </section>
+      </div>
+
+      <section className="rounded-3xl border border-border bg-card p-4 shadow-card md:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold">All candidates</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full min-w-[200px] sm:w-[260px]">
+              <SearchableSelect
+                label="Position"
+                value={positionFilter}
+                onChange={setPositionFilter}
+                options={positionOptions.map((item) => ({
+                  value: item,
+                  label: item === "All" ? "All positions" : item,
+                }))}
+                searchable={positionOptions.length > 6}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1 rounded-2xl bg-muted p-1">
+              {["All", "2h", "4h", "8h", "24h"].map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setRange(item)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    range === item
+                      ? "bg-primary text-white shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                <th className="pb-3 pr-2">S/N</th>
+                <th className="pb-3 pr-2">Name</th>
+                <th className="pb-3 pr-2">Share</th>
+                <th className="pb-3 pr-2">Party</th>
+                <th className="pb-3 pr-2">Position</th>
+                <th className="pb-3 text-right">Votes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCandidates.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-8 text-center text-sm text-muted-foreground"
+                  >
+                    No candidates for this position.
+                  </td>
+                </tr>
+              ) : (
+                filteredCandidates.map((c, i) => (
+                  <tr
+                    key={c.id}
+                    className="border-b border-border/70 last:border-0"
+                  >
+                    <td className="py-3 pr-2 text-muted-foreground">
+                      {String(i + 1).padStart(2, "0")}
+                    </td>
+                    <td className="py-3 pr-2">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={c.name} photo={c.photo} />
+                        <span className="font-semibold">{c.name}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-2 font-bold tabular-nums text-primary">
+                      {c.share}%
+                    </td>
+                    <td className="py-3 pr-2 text-muted-foreground">
+                      {c.party || "Independent"}
+                    </td>
+                    <td className="py-3 pr-2">{c.position}</td>
+                    <td className="py-3 text-right font-extrabold tabular-nums">
+                      {c.votes.toLocaleString()}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

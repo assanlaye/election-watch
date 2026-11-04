@@ -6,8 +6,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
-import { ArrowRight, ChevronLeft } from "lucide-react-native";
+import { ChevronLeft } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
@@ -28,16 +27,15 @@ import {
   LiveResultsCluster,
   VoteFromHomeVisual,
 } from "@/components/OnboardingIllustrations";
+import { PillArrowButton } from "@/components/PillArrowButton";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { setOnboardingDone } from "@/lib/storage";
 
 const BUTTON_BG = BrandColors.electionNavy;
-/** Glossy circle — light → deep navy for a soft 3D disc. */
-const CTA_DISC_TOP = "#3A4F7A";
-const CTA_DISC_MID = BrandColors.electionNavy;
-const CTA_DISC_BOT = "#0A1224";
 const CARD_BG = "#F4F6FA";
+/** Fixed left column so Continue never reflows when Back appears. */
+const BACK_SLOT = 52;
 
 /** Overlapping crossfade — no blank gap between slides */
 const CROSS_MS = 560;
@@ -98,6 +96,10 @@ function Dot({
   );
 }
 
+function buryForSlide(index: number) {
+  return index === 1 ? CANDIDATES_LIST_BURY : 0;
+}
+
 export default function OnboardingScreen() {
   const [current, setCurrent] = useState(0);
   const [outgoing, setOutgoing] = useState<number | null>(null);
@@ -111,19 +113,19 @@ export default function OnboardingScreen() {
   const overlapping = useSharedValue(0);
   const cascadeIn = useSharedValue(0);
   const voteBg = useSharedValue(0);
+  /** Must be shared — JS closures go stale mid-crossfade and shove slide 1 down. */
+  const incomingBury = useSharedValue(0);
+  const outgoingBury = useSharedValue(0);
 
   const slide = slides[current];
   const outSlide = outgoing != null ? slides[outgoing] : null;
-  const isFirst = current === 0 && outgoing == null;
+  // Use current only — tying to `outgoing` flashed Back on slide 1 during return.
+  const isFirst = current === 0;
   const isLast = current === slides.length - 1;
   const Cluster = slide.Cluster;
   const OutgoingCluster = outSlide?.Cluster;
   const chromeColor = "rgba(255,255,255,0.95)";
-  // Candidates list still tucks via parent translateY. Vote slide docks internally.
-  const incomingBury = current === 1 ? CANDIDATES_LIST_BURY : 0;
-  const outgoingBury = outgoing === 1 ? CANDIDATES_LIST_BURY : 0;
   // Animate whenever candidates/vote is the active slide (remount key handles replay).
-  // Not tied to `busy` — that flip was restarting layout entrances and wiping cards.
   const animateEntrance = current === 1 || current === 2;
 
   const endCrossfade = useCallback(() => {
@@ -131,8 +133,9 @@ export default function OnboardingScreen() {
     overlapping.value = 0;
     cross.value = 1;
     cascadeIn.value = 0;
+    outgoingBury.value = 0;
     setBusy(false);
-  }, [cascadeIn, cross, overlapping]);
+  }, [cascadeIn, cross, overlapping, outgoingBury]);
 
   const animateTo = useCallback(
     (next: number) => {
@@ -140,15 +143,15 @@ export default function OnboardingScreen() {
       setBusy(true);
 
       const from = current;
-      // Start crossfade on UI thread before React paints the swap.
-      // Cascade keeps parent locked so child entrance anims don't fight translateY.
+      // Pin bury on the UI thread BEFORE React paints, so slide 0 never inherits 150.
       overlapping.value = 1;
       cascadeIn.value = next === 1 || next === 2 ? 1 : 0;
+      incomingBury.value = buryForSlide(next);
+      outgoingBury.value = buryForSlide(from);
       cross.value = 0;
 
-      if (next === 1 || next === 2) {
-        setClusterMountKey((k) => k + 1);
-      }
+      // Remount every incoming cluster so honeycomb resets after candidates bury.
+      setClusterMountKey((k) => k + 1);
       setOutgoing(from);
       setCurrent(next);
 
@@ -165,7 +168,17 @@ export default function OnboardingScreen() {
         },
       );
     },
-    [busy, cascadeIn, cross, current, endCrossfade, overlapping, voteBg],
+    [
+      busy,
+      cascadeIn,
+      cross,
+      current,
+      endCrossfade,
+      incomingBury,
+      overlapping,
+      outgoingBury,
+      voteBg,
+    ],
   );
 
   const finish = async () => {
@@ -182,7 +195,7 @@ export default function OnboardingScreen() {
         { scale: interpolate(t, [0, 1], [1, 0.94], Extrapolation.CLAMP) },
         {
           translateY:
-            outgoingBury +
+            outgoingBury.value +
             interpolate(t, [0, 1], [0, -14], Extrapolation.CLAMP),
         },
       ],
@@ -190,16 +203,17 @@ export default function OnboardingScreen() {
   });
 
   const incomingClusterStyle = useAnimatedStyle(() => {
+    const bury = incomingBury.value;
     if (overlapping.value === 0) {
       return {
         opacity: 1,
-        transform: [{ scale: 1 }, { translateY: incomingBury }],
+        transform: [{ scale: 1 }, { translateY: bury }],
       };
     }
     if (cascadeIn.value === 1) {
       return {
         opacity: 1,
-        transform: [{ scale: 1 }, { translateY: incomingBury }],
+        transform: [{ scale: 1 }, { translateY: bury }],
       };
     }
     const t = cross.value;
@@ -209,8 +223,7 @@ export default function OnboardingScreen() {
         { scale: interpolate(t, [0, 1], [0.96, 1], Extrapolation.CLAMP) },
         {
           translateY:
-            incomingBury +
-            interpolate(t, [0, 1], [16, 0], Extrapolation.CLAMP),
+            bury + interpolate(t, [0, 1], [16, 0], Extrapolation.CLAMP),
         },
       ],
     };
@@ -380,63 +393,42 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
-        <View style={styles.ctaRow}>
+        <View style={[styles.ctaRow, !isFirst ? styles.ctaRowWithBack : null]}>
           {!isFirst ? (
             <Pressable
               onPress={() => animateTo(current - 1)}
-              hitSlop={6}
+              hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="Back"
               disabled={busy}
               style={({ pressed }) => [
                 styles.backBtn,
                 busy ? styles.ctaDisabled : null,
-                pressed ? styles.ctaHitPressed : null,
+                pressed ? { opacity: 0.85 } : null,
               ]}
             >
               <ChevronLeft
-                size={24}
+                size={22}
                 color={BrandColors.electionNavy}
                 strokeWidth={2.5}
               />
             </Pressable>
           ) : null}
 
-          <Pressable
-            onPress={() => {
-              if (busy) return;
-              if (isLast) void finish();
-              else animateTo(current + 1);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={isLast ? "Get Started" : "Continue"}
-            disabled={busy}
-            style={({ pressed }) => [
-              styles.ctaHit,
-              busy ? styles.ctaDisabled : null,
-              pressed ? styles.ctaHitPressed : null,
-            ]}
-          >
-            <View
-              style={[
-                styles.ctaFace,
-                busy ? { opacity: 0.85 } : null,
-              ]}
-            >
-              <AppText style={styles.ctaLabel}>
-                {isLast ? "Get Started" : "Continue"}
-              </AppText>
-              <LinearGradient
-                colors={[CTA_DISC_TOP, CTA_DISC_MID, CTA_DISC_BOT]}
-                locations={[0, 0.45, 1]}
-                start={{ x: 0.2, y: 0 }}
-                end={{ x: 0.85, y: 1 }}
-                style={styles.ctaDisc}
-              >
-                <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.4} />
-              </LinearGradient>
-            </View>
-          </Pressable>
+          <View style={styles.ctaPillSlot}>
+            <PillArrowButton
+              label={isLast ? "Get Started" : "Continue"}
+              backgroundColor={BUTTON_BG}
+              centerLabel
+              disabled={busy}
+              onPress={() => {
+                if (busy) return;
+                if (isLast) void finish();
+                else animateTo(current + 1);
+              }}
+              style={styles.ctaPill}
+            />
+          </View>
         </View>
       </View>
     </View>
@@ -480,25 +472,37 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   backBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FFFFFF",
+    width: BACK_SLOT,
+    height: BACK_SLOT,
+    borderRadius: BACK_SLOT / 2,
+    flexGrow: 0,
+    flexShrink: 0,
+    backgroundColor: "#EEF1F6",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "rgba(15, 23, 41, 0.08)",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(22, 43, 90, 0.12)",
   },
   ctaRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    alignSelf: "stretch",
     width: "100%",
+  },
+  ctaRowWithBack: {
+    gap: 12,
+  },
+  /** Flex lives on a View — Pressable often ignores flex and stays content-sized. */
+  ctaPillSlot: {
+    flex: 1,
+    minWidth: 0,
+  },
+  ctaPill: {
+    width: "100%",
+    alignSelf: "stretch",
+  },
+  ctaDisabled: {
+    opacity: 0.55,
   },
   skipBtn: {
     paddingVertical: 8,
@@ -519,9 +523,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  /** Honeycomb slides — sit higher so portraits clear the white card. */
+  /** Honeycomb — sit a bit lower so portraits clear Skip / status bar. */
   clusterLayerRaised: {
-    paddingBottom: 72,
+    justifyContent: "center",
+    paddingTop: 28,
+    paddingBottom: 48,
   },
   clusterLayerBottom: {
     justifyContent: "flex-end",
@@ -580,48 +586,5 @@ const styles = StyleSheet.create({
   dot: {
     height: 8,
     borderRadius: 999,
-  },
-  ctaHit: {
-    flex: 1,
-    borderRadius: 999,
-  },
-  ctaHitPressed: {
-    opacity: 0.92,
-  },
-  ctaDisabled: {
-    opacity: 0.7,
-  },
-  ctaFace: {
-    height: 56,
-    width: "100%",
-    borderRadius: 999,
-    backgroundColor: BUTTON_BG,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingLeft: 22,
-    paddingRight: 5,
-  },
-  ctaLabel: {
-    fontFamily: "PlusJakartaSans_700Bold",
-    fontSize: 15,
-    lineHeight: 20,
-    color: "#FFFFFF",
-    textAlign: "left",
-    includeFontPadding: false,
-  },
-  ctaDisc: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    shadowColor: "#000",
-    shadowOpacity: 0.28,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
   },
 });

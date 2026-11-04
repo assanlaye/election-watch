@@ -41,7 +41,7 @@ export function VoteCandidateCard({
       }}
     >
       <Image
-        source={resolveCandidatePhoto(candidate.photo)}
+        source={resolveCandidatePhoto(candidate.photo, "box")}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
         contentFit="cover"
         contentPosition="top"

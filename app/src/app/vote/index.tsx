@@ -231,7 +231,7 @@ export default function VoteStationScreen() {
 
             <View style={styles.heroTitleRow}>
               <MapPin size={17} color="rgba(255,255,255,0.92)" />
-              <AppText style={styles.heroEyebrow}>Virtual ballot</AppText>
+              <AppText style={styles.heroEyebrow}>Practice ballot (demo)</AppText>
             </View>
           </View>
 

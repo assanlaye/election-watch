@@ -9,6 +9,8 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { resolveCandidatePhoto } from "@/constants/images";
+
 /**
  * Green “New Arrivals” bento — professional read of the reference:
  *
@@ -46,11 +48,12 @@ function Tile({
   height: number;
 }) {
   if (height <= 0) return null;
+  const source = resolveCandidatePhoto(BENTO_PHOTOS[name]) as ImageSourcePropType;
   return (
     <View style={[styles.tile, { height }]}>
       <Image
-        source={BENTO_PHOTOS[name] as ImageSourcePropType}
-        style={styles.tileImage}
+        source={source}
+        style={StyleSheet.absoluteFill}
         resizeMode="cover"
       />
     </View>
@@ -66,15 +69,16 @@ export function SignInBentoGrid() {
     // Base band — center bottom tile is taller, so the band grows and
     // pushes the sign-in copy further down.
     const baseH = Math.round(Math.min(Math.max(winH * 0.52, 300), 390));
-    const topCrop = Math.max(insets.top, 20) + 24;
+    // Clip less of the top so faces in the upper tiles stay readable
+    const topCrop = Math.max(insets.top, 20) + 10;
 
     // Sides: short / tall — top tile starts in the cropped region
-    const sideTop = Math.round(topCrop + baseH * 0.28);
-    const sideBottom = Math.round(baseH * 0.58);
+    const sideTop = Math.round(topCrop + baseH * 0.34);
+    const sideBottom = Math.round(baseH * 0.56);
 
     // Center: hero cut at top; second tile taller to shove content down
-    const centerTop = Math.round(topCrop + baseH * 0.44);
-    const centerBottom = Math.round(baseH * 0.62);
+    const centerTop = Math.round(topCrop + baseH * 0.5);
+    const centerBottom = Math.round(baseH * 0.58);
 
     // Viewport = tallest column floor (center wins with the larger bottom tile)
     const sideFloor = sideTop + GAP + sideBottom - topCrop;
@@ -94,8 +98,8 @@ export function SignInBentoGrid() {
     };
   }, [winW, winH, insets.top]);
 
-  // Tall frost so centered “Sign in to vote” copy sits on readable white
-  const frostH = Math.round(L.visibleH * 0.78);
+  // Frost rises higher so the form sits on a softer wash over the collage
+  const frostH = Math.round(L.visibleH * 0.68);
 
   return (
     <View style={[styles.viewport, { width: winW, height: L.visibleH }]}>
@@ -132,17 +136,17 @@ export function SignInBentoGrid() {
         </View>
       </View>
 
-      {/* White frost — starts higher so form copy stays readable */}
+      {/* White frost — soft blend so form copy stays readable without hiding tiles */}
       <LinearGradient
         pointerEvents="none"
         colors={[
           "rgba(255,255,255,0)",
-          "rgba(255,255,255,0.45)",
+          "rgba(255,255,255,0.18)",
+          "rgba(255,255,255,0.55)",
           "rgba(255,255,255,0.88)",
-          "rgba(255,255,255,0.98)",
           "#ffffff",
         ]}
-        locations={[0, 0.22, 0.48, 0.72, 1]}
+        locations={[0, 0.22, 0.48, 0.74, 1]}
         style={[styles.frost, { height: frostH }]}
       />
     </View>
@@ -166,15 +170,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS,
     overflow: "hidden",
     backgroundColor: "#dde3ec",
-  },
-  tileImage: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
   },
   frost: {
     position: "absolute",

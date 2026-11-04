@@ -1,6 +1,8 @@
 import { create } from "zustand";
 
+import { castBallot } from "@/lib/api";
 import { clearBallotCast, getBallotCast, setBallotCast } from "@/lib/storage";
+import { usePublicStore } from "@/store/publicStore";
 
 export type BallotPhase = "ballot" | "review" | "done";
 
@@ -12,6 +14,8 @@ type BallotStore = {
   phase: BallotPhase;
   cast: boolean;
   hydrated: boolean;
+  submitting: boolean;
+  submitError: string | null;
   hydrate: () => Promise<void>;
   reset: () => void;
   setStation: (station: string) => void;
@@ -19,7 +23,7 @@ type BallotStore = {
   setPositionIndex: (index: number) => void;
   goReview: () => void;
   backToBallot: () => void;
-  submit: () => Promise<void>;
+  submit: (voterKey: string) => Promise<void>;
   showDone: () => void;
   clearCastForTesting: () => Promise<void>;
 };
@@ -35,6 +39,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   ...initial,
   cast: false,
   hydrated: false,
+  submitting: false,
+  submitError: null,
 
   hydrate: async () => {
     const cast = await getBallotCast();
@@ -45,7 +51,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     });
   },
 
-  reset: () => set({ ...initial, phase: "ballot" }),
+  reset: () => set({ ...initial, phase: "ballot", submitError: null }),
 
   setStation: (station) =>
     set({
@@ -53,6 +59,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       selections: {},
       positionIndex: 0,
       phase: "ballot",
+      submitError: null,
     }),
 
   selectCandidate: (position, candidateId) =>
@@ -66,16 +73,49 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   backToBallot: () => set({ phase: "ballot" }),
 
-  submit: async () => {
-    const station = get().pollingStation ?? undefined;
-    await setBallotCast(station);
-    set({ cast: true, phase: "done" });
+  submit: async (voterKey) => {
+    const stationName = get().pollingStation;
+    if (!stationName) {
+      set({ submitError: "Choose a polling station first." });
+      return;
+    }
+    if (!voterKey) {
+      set({ submitError: "Sign in is required to cast a ballot." });
+      return;
+    }
+
+    const publicData = usePublicStore.getState().data;
+    set({ submitting: true, submitError: null });
+    try {
+      await castBallot({
+        electionId: publicData.electionId,
+        year: publicData.electionYear,
+        stationName,
+        voterKey,
+        selections: get().selections,
+      });
+      await setBallotCast(stationName);
+      set({ cast: true, phase: "done", submitting: false });
+    } catch (err) {
+      set({
+        submitting: false,
+        submitError:
+          err instanceof Error ? err.message : "Could not submit ballot",
+      });
+      throw err;
+    }
   },
 
   showDone: () => set({ phase: "done" }),
 
   clearCastForTesting: async () => {
     await clearBallotCast();
-    set({ ...initial, cast: false, hydrated: true, phase: "ballot" });
+    set({
+      ...initial,
+      cast: false,
+      hydrated: true,
+      phase: "ballot",
+      submitError: null,
+    });
   },
 }));

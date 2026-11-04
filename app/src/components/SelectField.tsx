@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { ChevronDown } from "lucide-react-native";
 
@@ -56,6 +56,10 @@ export function SelectField({
     : open
       ? "rgba(22,43,90,0.12)"
       : "transparent";
+  // RN Web uses CSS flex (min-width:0 by default) and different font metrics
+  // than Yoga on native — keep icon/chevron from collapsing and give the
+  // face a stable min height so browser previews match the installed app.
+  const isWeb = Platform.OS === "web";
 
   return (
     <>
@@ -66,12 +70,14 @@ export function SelectField({
         style={{
           flex: compact || large ? undefined : 1,
           width: compact || large ? "100%" : undefined,
+          minWidth: 0,
           height,
+          minHeight: height,
           flexDirection: "row",
           alignItems: "center",
-          gap: 10,
-          paddingLeft: icon ? 14 : 16,
-          paddingRight: 12,
+          gap: isWeb ? 8 : 10,
+          paddingLeft: icon ? (isWeb ? 16 : 14) : 16,
+          paddingRight: isWeb ? 14 : 12,
           borderRadius: 999,
           backgroundColor: faceBg,
           borderWidth: 1.5,
@@ -81,6 +87,7 @@ export function SelectField({
           shadowRadius: open ? 10 : 6,
           shadowOffset: { width: 0, height: 2 },
           elevation: open ? 3 : 1,
+          flexShrink: 1,
         }}
       >
         {/* Focus ring layer */}
@@ -105,6 +112,7 @@ export function SelectField({
             style={{
               width: 22,
               height: 22,
+              flexShrink: 0,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -117,20 +125,25 @@ export function SelectField({
           numberOfLines={1}
           style={{
             flex: 1,
+            flexShrink: 1,
+            minWidth: 0,
             fontFamily: "PlusJakartaSans_600SemiBold",
             fontSize: compact ? 14 : large ? 15 : 15,
             color: colors.foreground,
             includeFontPadding: false,
+            ...(isWeb ? { lineHeight: compact ? 18 : 20 } : {}),
           }}
         >
           {selected?.label ?? value}
         </AppText>
 
-        <ChevronDown
-          size={compact ? 16 : 18}
-          color={colors.mutedForeground}
-          strokeWidth={2.25}
-        />
+        <View style={{ flexShrink: 0 }}>
+          <ChevronDown
+            size={compact ? 16 : 18}
+            color={colors.mutedForeground}
+            strokeWidth={2.25}
+          />
+        </View>
       </Pressable>
 
       <Modal

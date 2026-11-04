@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   Share,
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { useAuth, useUser } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowLeft, ChevronLeft, ShieldAlert } from "lucide-react-native";
@@ -27,6 +29,8 @@ export default function VoteBallotScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useThemeColors();
+  const { userId } = useAuth();
+  const { user } = useUser();
   const {
     data: { candidates },
   } = usePublicAppData();
@@ -36,11 +40,21 @@ export default function VoteBallotScreen() {
   const positionIndex = useBallotStore((s) => s.positionIndex);
   const phase = useBallotStore((s) => s.phase);
   const cast = useBallotStore((s) => s.cast);
+  const submitting = useBallotStore((s) => s.submitting);
+  const submitError = useBallotStore((s) => s.submitError);
   const selectCandidate = useBallotStore((s) => s.selectCandidate);
   const setPositionIndex = useBallotStore((s) => s.setPositionIndex);
   const goReview = useBallotStore((s) => s.goReview);
   const backToBallot = useBallotStore((s) => s.backToBallot);
   const submit = useBallotStore((s) => s.submit);
+
+  const voterKey =
+    userId ||
+    (typeof user?.unsafeMetadata?.matNumber === "string"
+      ? `mat:${user.unsafeMetadata.matNumber}`
+      : "") ||
+    user?.primaryEmailAddress?.emailAddress ||
+    "";
 
   const ballotPositions = useMemo(
     () =>
@@ -198,7 +212,7 @@ export default function VoteBallotScreen() {
               letterSpacing: -0.5,
             }}
           >
-            I Voted
+            Ballot cast
           </AppText>
           <AppText
             style={{
@@ -209,7 +223,8 @@ export default function VoteBallotScreen() {
               lineHeight: 22,
             }}
           >
-            Thank you for casting your ballot in the UTGSU election.
+            Your vote was recorded for the IEC. Public results appear only after
+            the commission publishes a release.
           </AppText>
         </View>
 
@@ -421,7 +436,7 @@ export default function VoteBallotScreen() {
                 }}
               >
                 <Image
-                  source={resolveCandidatePhoto(candidate.photo)}
+                  source={resolveCandidatePhoto(candidate.photo, "box")}
                   style={{
                     width: 72,
                     height: 72,
@@ -463,11 +478,46 @@ export default function VoteBallotScreen() {
               paddingBottom: Math.max(insets.bottom, 16) + 8,
             }}
           >
+            {submitError ? (
+              <AppText
+                style={{
+                  marginBottom: 10,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: "#b91c1c",
+                  textAlign: "center",
+                }}
+              >
+                {submitError}
+              </AppText>
+            ) : (
+              <AppText
+                style={{
+                  marginBottom: 10,
+                  fontFamily: "PlusJakartaSans_400Regular",
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: "#64748b",
+                  textAlign: "center",
+                }}
+              >
+                Submits a real ballot to the election server (one per student).
+              </AppText>
+            )}
             <PillArrowButton
-              label="Submit ballot"
+              label={submitting ? "Submitting…" : "Submit ballot"}
               backgroundColor={BrandColors.electionNavy}
               labelColor="#ffffff"
-              onPress={() => void submit()}
+              disabled={submitting}
+              onPress={() => {
+                void submit(voterKey).catch((err) => {
+                  Alert.alert(
+                    "Ballot not submitted",
+                    err instanceof Error ? err.message : "Try again",
+                  );
+                });
+              }}
               centerLabel
             />
           </View>

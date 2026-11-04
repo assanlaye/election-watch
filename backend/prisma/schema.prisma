@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Local default: SQLite. Production: set provider to "postgresql".
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ElectionStatus {
+  draft
+  open
+  closed
+}
+
+enum AnnouncementType {
+  info
+  urgent
+  result
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+enum AdminRole {
+  chairman
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String
+  role         AdminRole @default(chairman)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  auditLogs    AuditLog[]
+  releases     ResultsRelease[]
+}
+
+model Election {
+  id                  String         @id @default(cuid())
+  title               String
+  year                String
+  type                String         @default("UTGSU")
+  status              ElectionStatus @default(draft)
+  resultsPublishedAt  DateTime?
+  resultsSnapshotJson String?
+  resultsSnapshotHash String?
+  registeredVoters    Int            @default(0)
+  closesAt            DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  candidates    Candidate[]
+  announcements Announcement[]
+  stations      PollingStation[]
+  partyCamps    PartyCamp[]
+  ballots       Ballot[]
+  releases      ResultsRelease[]
+
+  @@unique([title, year])
+}
+
+model PartyCamp {
+  id             String   @id @default(cuid())
+  electionId     String
+  election       Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  name           String
+  shortName      String
+  motto          String   @default("")
+  color          String   @default("#1e3a5f")
+  flagBearerName String   @default("")
+  logoDataUrl    String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([electionId, shortName])
+}
+
+model Candidate {
+  id                  String   @id @default(cuid())
+  electionId          String
+  election            Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  name                String
+  position            String
+  department          String   @default("")
+  faculty             String   @default("")
+  party               String   @default("Alliance")
+  /// "Male" | "Female"
+  gender              String   @default("")
+  independentColor    String?
+  photoUrl            String?
+  bannerImageUrl      String?
+  manifesto           String   @default("")
+  shortManifesto      String   @default("")
+  manifestoPdfDataUrl String?
+  manifestoPdfName    String?
+  achievementsJson    String   @default("[]")
+  yearLevel           String   @default("")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Announcement {
+  id                String           @id @default(cuid())
+  electionId        String
+  election          Election         @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  title             String
+  body              String
+  date              DateTime         @default(now())
+  type              AnnouncementType @default(info)
+  approvalStatus    ApprovalStatus   @default(pending)
+  createdByRole     String?
+  createdByUsername String?
+  approvedAt        DateTime?
+  approvedBy        String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+}
+
+model PollingStation {
+  id         String   @id @default(cuid())
+  electionId String
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  name       String
+  location   String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  ballots Ballot[]
+
+  @@unique([electionId, name])
+}
+
+/// One student ballot. voterKeyHash is opaque (no mat number / Clerk id stored in clear).
+model Ballot {
+  id           String         @id @default(cuid())
+  electionId   String
+  election     Election       @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  stationId    String
+  station      PollingStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  /// sha256 of stable voter identity (e.g. clerk user id or mat email)
+  voterKeyHash String
+  /// JSON map: { [position]: candidateId }
+  selectionsJson String
+  castAt       DateTime       @default(now())
+
+  @@unique([electionId, voterKeyHash])
+  @@index([electionId, stationId, castAt])
+}
+
+/// Admin-controlled public release of online ballots.
+model ResultsRelease {
+  id              String    @id @default(cuid())
+  electionId      String
+  election        Election  @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  publishedById   String?
+  publishedBy     AdminUser? @relation(fields: [publishedById], references: [id], onDelete: SetNull)
+  /// JSON string[] of station ids included in this release
+  stationIdsJson  String
+  /// Max ballots to include overall (null = all matching stations)
+  maxBallots      Int?
+  /// Per-station caps: { [stationId]: number }
+  perStationCapsJson String @default("{}")
+  /// Ordered ballot ids actually included (for audit / stable recompute)
+  includedBallotIdsJson String @default("[]")
+  ballotCount     Int       @default(0)
+  snapshotJson    String?
+  snapshotHash    String?
+  note            String?
+  createdAt       DateTime  @default(now())
+
+  @@index([electionId, createdAt])
+}
+
+model AuditLog {
+  id            String     @id @default(cuid())
+  actorId       String?
+  actor         AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorUsername String?
+  action        String
+  entityType    String
+  entityId      String?
+  summary       String
+  beforeJson    String?
+  afterJson     String?
+  ip            String?
+  createdAt     DateTime   @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}

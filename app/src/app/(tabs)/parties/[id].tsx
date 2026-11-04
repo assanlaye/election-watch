@@ -475,7 +475,7 @@ export default function PartyDetailScreen() {
                   className="mt-2.5 flex-row items-center gap-3 rounded-lg p-2"
                 >
                   <Image
-                    source={resolveCandidatePhoto(flagBearer.photo)}
+                    source={resolveCandidatePhoto(flagBearer.photo, "box")}
                     style={{ width: 48, height: 48, borderRadius: 10 }}
                     resizeMode="cover"
                   />

@@ -14,32 +14,44 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 const typeConfig = {
   urgent: {
     icon: AlertCircle,
-    badgeBg: "#ef4444",
-    badgeFg: "#ffffff",
+    iconColor: "#ef4444",
     label: "Urgent",
   },
   info: {
     icon: Info,
-    badgeBg: BrandColors.info,
-    badgeFg: "#ffffff",
+    iconColor: BrandColors.info,
     label: "Info",
   },
   result: {
     icon: Award,
-    badgeBg: BrandColors.gold,
-    badgeFg: "#0f1729",
+    iconColor: BrandColors.gold,
     label: "Result",
   },
 } as const;
 
-function formatAnnouncementDate(iso: string) {
+function formatRelativeTime(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return "just now";
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+
+  return `${Math.floor(days / 365)}y ago`;
 }
 
 function AnnouncementCard({ item }: { item: Announcement }) {
@@ -56,36 +68,21 @@ function AnnouncementCard({ item }: { item: Announcement }) {
       }}
     >
       <View className="flex-row items-start gap-3">
-        <View
-          className="shrink-0 rounded-lg p-2"
-          style={{ backgroundColor: config.badgeBg }}
-        >
-          <Icon size={16} color={config.badgeFg} />
+        <View className="shrink-0">
+          <Icon size={24} color={config.iconColor} />
         </View>
 
         <View className="min-w-0 flex-1">
-          <View className="mb-1 flex-row flex-wrap items-center gap-2">
-            <View
-              className="rounded px-1.5 py-0.5"
-              style={{ backgroundColor: config.badgeBg }}
-            >
-              <AppText
-                className="text-[10px] uppercase"
-                style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
-                  color: config.badgeFg,
-                }}
-              >
-                {config.label}
-              </AppText>
-            </View>
-            <AppText
-              className="text-xs"
-              style={{ color: colors.mutedForeground }}
-            >
-              {formatAnnouncementDate(item.date)}
-            </AppText>
-          </View>
+          <AppText
+            className="mb-1 text-sm uppercase"
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              color: config.iconColor,
+              lineHeight: 24,
+            }}
+          >
+            {config.label}
+          </AppText>
 
           <AppText
             className="mb-1 text-base"
@@ -97,10 +94,19 @@ function AnnouncementCard({ item }: { item: Announcement }) {
             {item.title}
           </AppText>
           <AppText
-            className="text-sm leading-5"
+            className="mb-2 text-sm leading-5"
             style={{ color: colors.mutedForeground }}
           >
             {item.body}
+          </AppText>
+          <AppText
+            className="text-base"
+            style={{
+              fontFamily: "PlusJakartaSans_300Light",
+              color: colors.mutedForeground,
+            }}
+          >
+            {formatRelativeTime(item.date)}
           </AppText>
         </View>
       </View>

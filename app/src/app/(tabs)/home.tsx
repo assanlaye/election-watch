@@ -87,7 +87,7 @@ const unions = [
 const years = [
   { value: "2026", label: "2026", disabled: false },
   { value: "2025", label: "2025", disabled: false },
-  { value: "2024", label: "2024 (Coming Soon)", disabled: true },
+  { value: "2024", label: "2024", disabled: false },
 ];
 
 export default function HomeScreen() {
@@ -103,6 +103,8 @@ export default function HomeScreen() {
       registeredVoters,
       approvedStationVoteTotalsByName,
       status: electionStatus,
+      closesAt,
+      votingOpen,
     },
     selectedYear,
     setSelectedYear,
@@ -326,14 +328,15 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
         <ContentShell>
         <View
-          className="border-b px-4 pb-4 pt-6"
+          className="border-b px-4 py-3"
           style={{
             backgroundColor: colors.card,
             borderBottomColor: colors.border,
+            justifyContent: "center",
           }}
         >
           <View className="flex-row items-center gap-3">
-            <View className="flex-1">
+            <View className="min-w-0 flex-1">
               <SelectField
                 value={selectedUnion}
                 options={unions}
@@ -348,7 +351,7 @@ export default function HomeScreen() {
                 }
               />
             </View>
-            <View style={{ width: 128 }}>
+            <View style={{ width: 148, flexShrink: 0 }}>
               <SelectField
                 value={selectedYear}
                 options={years}
@@ -417,9 +420,11 @@ export default function HomeScreen() {
                 union={selectedUnion || ELECTION_TITLE}
                 year={selectedYear || ELECTION_YEAR}
                 status={electionStatus === "final" ? "final" : "live"}
+                closesAt={closesAt}
                 voted={cast}
                 onVote={() => {
-                  if (electionStatus === "final" || cast) return;
+                  if (electionStatus === "final" || cast || votingOpen === false)
+                    return;
                   router.push("/vote");
                 }}
               />

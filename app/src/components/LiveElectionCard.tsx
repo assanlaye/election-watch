@@ -64,28 +64,37 @@ const VOTE_RED = "#FF3B30";
 export function LiveElectionCard({
   union,
   year,
+  closesAt,
   onVote,
   status = "live",
   voted = false,
+  /** Onboarding / demo: freeze LED + lighter chrome so the slide stays smooth. */
+  preview = false,
 }: {
   union: string;
   year: string;
+  closesAt?: string | null;
   onVote?: () => void;
   /** Archived years show final results — no countdown / vote. */
   status?: "live" | "final";
   /** Ballot already cast on this device — grey out Vote. */
   voted?: boolean;
+  preview?: boolean;
 }) {
   const isFinal = status === "final";
 
   // Demo close: 6 hours + random minutes/seconds from mount.
   const closeDate = useMemo(() => {
+    if (closesAt) {
+      const parsed = new Date(closesAt);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
     const minutes = Math.floor(Math.random() * 60);
     const seconds = Math.floor(Math.random() * 60);
     return new Date(
       Date.now() + (6 * 3600 + minutes * 60 + seconds) * 1000,
     );
-  }, []);
+  }, [closesAt]);
   const [parts, setParts] = useState(() =>
     getCountdownParts(closeDate, new Date()),
   );
@@ -94,27 +103,36 @@ export function LiveElectionCard({
   const titleOpacity = useSharedValue(1);
 
   useEffect(() => {
-    if (isFinal) return;
+    if (isFinal || preview) return;
     const tick = () => setParts(getCountdownParts(closeDate, new Date()));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [closeDate, isFinal]);
+  }, [closeDate, isFinal, preview]);
 
   // Crossfade union label when it cycles (onboarding) so the swap isn't abrupt.
   useEffect(() => {
     if (union === displayUnion) return;
+    if (preview) {
+      // Soft opacity pulse without runOnJS mid-frame (cheaper on low-end devices).
+      titleOpacity.value = withTiming(0, { duration: 140 }, (finished) => {
+        if (!finished) return;
+        runOnJS(setDisplayUnion)(union);
+        titleOpacity.value = withTiming(1, { duration: 180 });
+      });
+      return;
+    }
     const ease = Easing.out(Easing.cubic);
     titleOpacity.value = withTiming(0, { duration: 200, easing: ease }, (finished) => {
       if (!finished) return;
       runOnJS(setDisplayUnion)(union);
       titleOpacity.value = withTiming(1, { duration: 260, easing: ease });
     });
-  }, [displayUnion, titleOpacity, union]);
+  }, [displayUnion, preview, titleOpacity, union]);
 
   const titleStyle = useAnimatedStyle(() => ({
     opacity: titleOpacity.value,
-    transform: [{ translateY: (1 - titleOpacity.value) * 4 }],
+    transform: [{ translateY: (1 - titleOpacity.value) * (preview ? 2 : 4) }],
   }));
 
   const led = isFinal
@@ -133,13 +151,14 @@ export function LiveElectionCard({
       style={{
         width: "100%",
         backgroundColor: "#FFFFFF",
-        borderRadius: 28,
+        // Match home stats cards (`rounded-xl` = 12).
+        borderRadius: 12,
         overflow: "hidden",
         shadowColor: "#000",
-        shadowOpacity: 0.12,
-        shadowRadius: 18,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 8,
+        shadowOpacity: preview ? 0.08 : 0.12,
+        shadowRadius: preview ? 10 : 18,
+        shadowOffset: { width: 0, height: preview ? 4 : 8 },
+        elevation: preview ? 3 : 8,
       }}
     >
       {/* Header only — LED below is edge-to-edge L/R/bottom */}
@@ -199,7 +218,7 @@ export function LiveElectionCard({
               minWidth: 88,
               alignItems: "center",
               justifyContent: "center",
-              ...(!voteClosed
+              ...(!voteClosed && !preview
                 ? {
                     shadowColor: VOTE_RED,
                     shadowOpacity: 0.55,
@@ -237,8 +256,6 @@ export function LiveElectionCard({
           alignItems: "center",
           justifyContent: "center",
           minHeight: 92,
-          borderTopLeftRadius: 22,
-          borderTopRightRadius: 22,
         }}
       >
         <DotMatrixDisplay

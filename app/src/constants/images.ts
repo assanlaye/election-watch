@@ -10,8 +10,11 @@ export const images = {
   utgFaraba: require("../../assets/images/utg-faraba.jpg"),
   voteHeaderStudents: require("../../assets/images/vote-header-students.jpg"),
   onboardingVoteHome: require("../../assets/images/onboarding-vote-home.jpg"),
-  /** Fallback when a candidate has no local portrait. */
-  unknownAvatar: require("../../assets/images/unknown-avatar.jpg"),
+  utgsuLogo: require("../../assets/images/utgsu-logo.png"),
+  /** Fallback when a candidate has no local portrait (circular frames). */
+  unknownAvatar: require("../../assets/images/unknown-avatar.png"),
+  /** Fallback for box / rounded-corner portrait frames (Candidates tab, vote cards). */
+  unknownAvatarBox: require("../../assets/images/unknown-avatar-box.jpg"),
 };
 
 /**
@@ -91,23 +94,56 @@ export const allianceProfiles = candidateProfiles;
 
 export type CandidatePhotoSource = number | string | { uri: string };
 
+export type CandidatePhotoFallback = "circle" | "box";
+
+function unknownAvatarFor(fallback: CandidatePhotoFallback = "circle") {
+  return fallback === "box" ? images.unknownAvatarBox : images.unknownAvatar;
+}
+
+function isUnknownAvatarPath(path: string) {
+  return (
+    path === "/unknown-avatar.png" ||
+    path === "/unknown-avatar.jpg" ||
+    path === "/unknown-avatar-box.png" ||
+    path === "/unknown-avatar-box.jpg" ||
+    path.endsWith("/unknown-avatar.png") ||
+    path.endsWith("/unknown-avatar.jpg") ||
+    path.endsWith("/unknown-avatar-box.png") ||
+    path.endsWith("/unknown-avatar-box.jpg")
+  );
+}
+
 /**
  * Normalize local (`require`) and remote photo values for expo-image.
  * On web, Metro often returns `{ uri: string }` (or a string URL) instead of a numeric asset id.
+ * Pass `fallback: "box"` for rounded-rectangle portrait frames (Candidates tab).
  */
 export function resolveCandidatePhoto(
   photo: string | number | { uri?: unknown; default?: unknown } | null | undefined,
+  fallback: CandidatePhotoFallback = "circle",
 ): number | { uri: string } {
-  if (photo == null) return images.logo;
+  const unknown = unknownAvatarFor(fallback);
 
-  if (typeof photo === "number") return photo;
+  if (photo == null) return unknown;
+
+  // Dummy/seed data may already store the circular asset id — swap for box frames.
+  if (typeof photo === "number") {
+    if (fallback === "box" && photo === images.unknownAvatar) {
+      return images.unknownAvatarBox;
+    }
+    return photo;
+  }
 
   if (typeof photo === "string") {
-    return photo.length > 0 ? { uri: photo } : images.logo;
+    if (!photo.length) return unknown;
+    // Backend default path — use the bundled asset on device/web.
+    if (isUnknownAvatarPath(photo)) return unknown;
+    return { uri: photo };
   }
 
   if (typeof photo === "object") {
     if (typeof photo.uri === "string" && photo.uri.length > 0) {
+      if (isUnknownAvatarPath(photo.uri)) return unknown;
       return { uri: photo.uri };
     }
     if (typeof photo.uri === "number") return photo.uri;
@@ -124,7 +160,7 @@ export function resolveCandidatePhoto(
     }
   }
 
-  return images.logo;
+  return unknown;
 }
 
 export function candidatePhotoFor(

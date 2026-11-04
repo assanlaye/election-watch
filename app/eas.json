@@ -1,4 +1,4 @@
-{
+﻿{
   "cli": {
     "version": ">= 16.0.0",
     "appVersionSource": "local"
@@ -12,11 +12,17 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_dWx0aW1hdGUtbHlueC04Mzg2LmNsZXJrLmFjY291bnRzLmRldiQ"
       }
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_dWx0aW1hdGUtbHlueC04Mzg2LmNsZXJrLmFjY291bnRzLmRldiQ"
       }
     }
   },
