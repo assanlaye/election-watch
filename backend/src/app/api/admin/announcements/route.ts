@@ -2,21 +2,33 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
+import {
+  requireAdminContext,
+  requireElectionAccess,
+  scopedElectionWhere,
+} from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
+import { queueAnnouncementPush } from "@/lib/push";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAuth(req);
-  if (auth instanceof Response) return withCors(req, auth);
+  const ctx = await requireAdminContext(req);
+  if (ctx instanceof Response) return withCors(req, ctx);
 
   const electionId = new URL(req.url).searchParams.get("electionId");
+  if (electionId) {
+    const access = await requireElectionAccess(req, electionId);
+    if (access instanceof Response) return withCors(req, access);
+  }
+
   const announcements = await prisma.announcement.findMany({
-    where: electionId ? { electionId } : undefined,
+    where: electionId
+      ? { electionId }
+      : { election: scopedElectionWhere(ctx) },
     orderBy: { date: "desc" },
   });
   return withCors(req, Response.json({ announcements }));
@@ -32,9 +44,6 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth(req);
-  if (auth instanceof Response) return withCors(req, auth);
-
   const json = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
@@ -44,8 +53,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const access = await requireElectionAccess(
+    req,
+    parsed.data.electionId,
+    ["chairman", "unit_admin"],
+  );
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx, election } = access;
+
   const autoApprove =
-    auth.session.role === "chairman" && (parsed.data.autoApprove ?? true);
+    (ctx.role === "chairman" || ctx.role === "unit_admin") &&
+    (parsed.data.autoApprove ?? true);
 
   const announcement = await prisma.announcement.create({
     data: {
@@ -56,16 +74,16 @@ export async function POST(req: NextRequest) {
       date: parsed.data.date ? new Date(parsed.data.date) : new Date(),
       approvalStatus: autoApprove ? "approved" : "pending",
       createdByRole:
-        auth.session.role === "chairman" ? "superadmin" : "polling_officer",
-      createdByUsername: auth.session.username,
+        ctx.role === "chairman" ? "superadmin" : "polling_officer",
+      createdByUsername: ctx.session.username,
       approvedAt: autoApprove ? new Date() : null,
-      approvedBy: autoApprove ? auth.session.username : null,
+      approvedBy: autoApprove ? ctx.session.username : null,
     },
   });
 
   await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "announcement.create",
     entityType: "Announcement",
     entityId: announcement.id,
@@ -73,6 +91,16 @@ export async function POST(req: NextRequest) {
     after: announcement,
     ip: clientIp(req.headers),
   });
+
+  if (announcement.approvalStatus === "approved") {
+    queueAnnouncementPush({
+      electionType: election.type || election.title,
+      electionId: election.id,
+      announcementId: announcement.id,
+      title: announcement.title,
+      body: announcement.body,
+    });
+  }
 
   return withCors(req, Response.json({ announcement }, { status: 201 }));
 }

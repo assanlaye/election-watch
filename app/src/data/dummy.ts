@@ -409,6 +409,7 @@ const approvedStationVoteTotalsByName = Object.fromEntries(
 
 export const dummyUserAppData: UserAppData = {
   electionYear: "2026",
+  electionType: "UTGSU",
   status: "live",
   candidates: dummyCandidates,
   positions: [...positionsWithCandidates],

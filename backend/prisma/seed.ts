@@ -134,7 +134,10 @@ function buildBallotsFromStations(params: {
   return rows;
 }
 
-async function seedElection2026(chairmanUsername: string) {
+async function seedElection2026(
+  chairmanUsername: string,
+  organizationUnitId: string,
+) {
   const closesAt = new Date();
   closesAt.setDate(closesAt.getDate() + 7);
   closesAt.setHours(18, 0, 0, 0);
@@ -144,6 +147,7 @@ async function seedElection2026(chairmanUsername: string) {
       title: "UTGSU",
       year: "2026",
       type: "UTGSU",
+      organizationUnitId,
       status: "open",
       registeredVoters: 5200,
       closesAt,
@@ -238,12 +242,17 @@ async function seedElection2026(chairmanUsername: string) {
   return { election, ballotCount: ballotRows.length };
 }
 
-async function seedElection2025(chairmanUsername: string, chairmanId: string) {
+async function seedElection2025(
+  chairmanUsername: string,
+  chairmanId: string,
+  organizationUnitId: string,
+) {
   const election = await prisma.election.create({
     data: {
       title: "UTGSU",
       year: "2025",
       type: "UTGSU",
+      organizationUnitId,
       status: "closed",
       registeredVoters: 4500,
       closesAt: new Date("2025-05-01T18:00:00.000Z"),
@@ -381,6 +390,148 @@ async function seedElection2025(chairmanUsername: string, chairmanId: string) {
   return { election, ballotCount: ballotRows.length };
 }
 
+async function seedElectionITCA2026(
+  itcaUsername: string,
+  organizationUnitId: string,
+) {
+  const closesAt = new Date();
+  closesAt.setDate(closesAt.getDate() + 7);
+  closesAt.setHours(18, 0, 0, 0);
+
+  const election = await prisma.election.create({
+    data: {
+      title: "ITCA",
+      year: "2026",
+      type: "ITCA",
+      organizationUnitId,
+      status: "open",
+      registeredVoters: 800,
+      closesAt,
+    },
+  });
+
+  await prisma.partyCamp.createMany({
+    data: [
+      {
+        electionId: election.id,
+        name: "Team Dynamic",
+        shortName: "DYNAMIC",
+        motto: "Dynamic for students",
+        color: "#d50000",
+        flagBearerName: "Awa Ceesay",
+        isActive: true,
+      },
+      {
+        electionId: election.id,
+        name: "Innovation and Excellence Team",
+        shortName: "IET",
+        motto: "Innovation and excellence",
+        color: "#1565c0",
+        flagBearerName: "Lamin Jallow",
+        isActive: true,
+      },
+    ],
+  });
+
+  const itcaCandidates = [
+    {
+      name: "Awa Ceesay",
+      position: "President",
+      party: "Team Dynamic",
+      votes: 312,
+    },
+    {
+      name: "Lamin Jallow",
+      position: "President",
+      party: "Innovation and Excellence Team",
+      votes: 278,
+    },
+    {
+      name: "Fatou Njie",
+      position: "Vice President",
+      party: "Team Dynamic",
+      votes: 295,
+    },
+    {
+      name: "Omar Bah",
+      position: "Vice President",
+      party: "Innovation and Excellence Team",
+      votes: 260,
+    },
+    {
+      name: "Mariama Touray",
+      position: "Secretary General",
+      party: "Team Dynamic",
+      votes: 301,
+    },
+    {
+      name: "Ebrima Sowe",
+      position: "Secretary General",
+      party: "Innovation and Excellence Team",
+      votes: 244,
+    },
+  ] as const;
+
+  const candidates = [];
+  for (const c of itcaCandidates) {
+    candidates.push(
+      await prisma.candidate.create({
+        data: {
+          electionId: election.id,
+          name: c.name,
+          position: c.position,
+          party: c.party,
+          faculty: "School of Information, Technology & Communications",
+          department: "Computer Science",
+          yearLevel: "Year 3",
+          photoUrl: seedPhotoFor(c.name),
+          shortManifesto: `${c.name} — ITCA student-first leadership.`,
+          manifesto: `${c.name} stands for transparent ITCA leadership and tech student welfare.`,
+        },
+      }),
+    );
+  }
+
+  const station = await prisma.pollingStation.create({
+    data: {
+      electionId: election.id,
+      name: "ITCA Faraba",
+      location: "Faraba",
+    },
+  });
+
+  const voteTargets = candidates.map((c, i) => ({
+    id: c.id,
+    position: c.position,
+    votes: itcaCandidates[i]!.votes,
+  }));
+
+  const ballotRows = buildBallotsFromTotals({
+    electionId: election.id,
+    stations: [station],
+    candidates: voteTargets,
+    prefix: "seed-itca-2026",
+  });
+  await createBallotsInChunks(ballotRows);
+
+  await prisma.announcement.create({
+    data: {
+      electionId: election.id,
+      title: "ITCA online voting is open",
+      body: "ITCA members can cast ballots in the Election Watch app for ITCA and UTGSU.",
+      type: "info",
+      approvalStatus: "approved",
+      createdByRole: "superadmin",
+      createdByUsername: itcaUsername,
+      approvedAt: new Date(),
+      approvedBy: itcaUsername,
+      date: new Date(),
+    },
+  });
+
+  return { election, ballotCount: ballotRows.length };
+}
+
 async function main() {
   await prisma.ballot.deleteMany();
   await prisma.resultsRelease.deleteMany();
@@ -390,12 +541,29 @@ async function main() {
   await prisma.partyCamp.deleteMany();
   await prisma.pollingStation.deleteMany();
   await prisma.election.deleteMany();
+  await prisma.adminAssignment.deleteMany();
+  await prisma.organizationUnit.deleteMany();
   await prisma.adminUser.deleteMany();
 
   const chairmanUser =
     process.env.IEC_CHAIRMAN_USERNAME?.trim() || "admin";
   const chairmanPass =
     process.env.IEC_CHAIRMAN_PASSWORD?.trim() || "admin123";
+
+  const utgsuUnit = await prisma.organizationUnit.create({
+    data: {
+      code: "UTGSU",
+      name: "University of The Gambia Students' Union",
+      kind: "union",
+    },
+  });
+  const itcaUnit = await prisma.organizationUnit.create({
+    data: {
+      code: "ITCA",
+      name: "Information Technology & Communications Association",
+      kind: "association",
+    },
+  });
 
   const chairman = await prisma.adminUser.create({
     data: {
@@ -405,16 +573,53 @@ async function main() {
     },
   });
 
-  const y2026 = await seedElection2026(chairman.username);
-  const y2025 = await seedElection2025(chairman.username, chairman.id);
+  // UTGSU admin is scoped to UTGSU only — cannot manage ITCA elections.
+  await prisma.adminAssignment.create({
+    data: {
+      adminId: chairman.id,
+      unitId: utgsuUnit.id,
+      role: "unit_admin",
+      isActive: true,
+    },
+  });
+
+  const itcaAdmin = await prisma.adminUser.create({
+    data: {
+      username: "itca",
+      passwordHash: await bcrypt.hash("itca123", 10),
+      role: "unit_admin",
+    },
+  });
+
+  // ITCA admin is scoped to ITCA only — cannot manage UTGSU elections.
+  await prisma.adminAssignment.create({
+    data: {
+      adminId: itcaAdmin.id,
+      unitId: itcaUnit.id,
+      role: "unit_admin",
+      isActive: true,
+    },
+  });
+
+  const y2026 = await seedElection2026(chairman.username, utgsuUnit.id);
+  const y2025 = await seedElection2025(
+    chairman.username,
+    chairman.id,
+    utgsuUnit.id,
+  );
+  const itca2026 = await seedElectionITCA2026(itcaAdmin.username, itcaUnit.id);
 
   console.log("Seed complete — aligned with app snapshots.");
   console.log(`  Chairman: ${chairmanUser} / ${chairmanPass}`);
+  console.log(`  ITCA admin: itca / itca123`);
   console.log(
-    `  2026: ${y2026.election.title} (${y2026.ballotCount} ballots, open/live)`,
+    `  UTGSU 2026: ${y2026.election.title} (${y2026.ballotCount} ballots, open/live)`,
   );
   console.log(
-    `  2025: ${y2025.election.title} (${y2025.ballotCount} ballots, closed/published)`,
+    `  UTGSU 2025: ${y2025.election.title} (${y2025.ballotCount} ballots, closed/published)`,
+  );
+  console.log(
+    `  ITCA 2026: ${itca2026.election.title} (${itca2026.ballotCount} ballots, open/live)`,
   );
 }
 

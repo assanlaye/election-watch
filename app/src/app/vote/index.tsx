@@ -26,13 +26,28 @@ import Animated, {
 
 import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
-import {
-  ALL_FACULTIES,
-  getFacultyAcronym,
-} from "@/constants/faculties";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { useBallotStore } from "@/store/ballotStore";
+
+/** Home associations selectable for casting (UTGSU is always eligible too). */
+const HOME_ASSOCIATIONS = [
+  { code: "ITCA", label: "ITCA", disabled: false },
+  { code: "AESSA", label: "AESSA", disabled: true },
+  { code: "LSA", label: "LSA", disabled: true },
+  { code: "ECOMANSA", label: "ECOMANSA", disabled: true },
+  { code: "EDUSA", label: "EDUSA", disabled: true },
+  { code: "JSA", label: "JSA", disabled: true },
+] as const;
+
+const ASSOC_TILES = [
+  { bg: BrandColors.electionNavy, fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
+  { bg: "#F2D6C4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" },
+  { bg: "#D7E4F2", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" },
+  { bg: "#F07A2A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
+  { bg: "#2E9E3E", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
+  { bg: "#7B5EA7", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
+] as const;
 
 const HERO_RADIUS = 44;
 const GRID_PAD = 18;
@@ -47,26 +62,8 @@ const ALERT_SPRING = {
   mass: 0.85,
 };
 
-/**
- * One unique tile color per station (ordered to match ALL_FACULTIES).
- * First four match the reference (navy / peach / ice / orange); rest are unique.
- * Dark/saturated → white type + white chip; light → dark type + dark chip.
- */
-const STATION_TILES = [
-  { bg: BrandColors.electionNavy, fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // FL
-  { bg: "#F2D6C4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SITC
-  { bg: "#D7E4F2", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SAS
-  { bg: "#F07A2A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SAES
-  { bg: "#2E9E3E", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SBPA
-  { bg: "#7B5EA7", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SEA
-  { bg: "#E8C547", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SoE
-  { bg: "#1F8A8A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SJDM
-  { bg: "#C45C7A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SMAH
-] as const;
-
-function getStationTile(faculty: string) {
-  const index = ALL_FACULTIES.indexOf(faculty as (typeof ALL_FACULTIES)[number]);
-  return STATION_TILES[index >= 0 ? index : 0] ?? STATION_TILES[0];
+function getAssocTile(index: number) {
+  return ASSOC_TILES[index % ASSOC_TILES.length] ?? ASSOC_TILES[0];
 }
 
 function acronymFontSize(acronym: string, tileSize: number) {
@@ -101,11 +98,12 @@ export default function VoteStationScreen() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [...ALL_FACULTIES];
-    return ALL_FACULTIES.filter((faculty) => {
-      const acronym = getFacultyAcronym(faculty).toLowerCase();
-      return faculty.toLowerCase().includes(q) || acronym.includes(q);
-    });
+    const all = [...HOME_ASSOCIATIONS];
+    if (!q) return all;
+    return all.filter(
+      (a) =>
+        a.code.toLowerCase().includes(q) || a.label.toLowerCase().includes(q),
+    );
   }, [query]);
 
   const stationRows = useMemo(() => {
@@ -129,7 +127,8 @@ export default function VoteStationScreen() {
   }, []);
 
   const openAlert = useCallback(
-    (station: string) => {
+    (station: string, disabled?: boolean) => {
+      if (disabled) return;
       setPendingStation(station);
       setModalMounted(true);
       backdrop.value = 0;
@@ -176,7 +175,7 @@ export default function VoteStationScreen() {
     const station = pendingStation;
     closeAlert(() => {
       reset();
-      setStation(station);
+      setStation(station, station);
       router.push("/vote/ballot");
     });
   };
@@ -193,11 +192,14 @@ export default function VoteStationScreen() {
     };
   });
 
-  const pendingAcronym = pendingStation
-    ? getFacultyAcronym(pendingStation)
-    : "";
+  const pendingAcronym = pendingStation ?? "";
 
-  const pendingTile = getStationTile(pendingStation ?? ALL_FACULTIES[0]);
+  const pendingTile = getAssocTile(
+    Math.max(
+      0,
+      HOME_ASSOCIATIONS.findIndex((a) => a.code === pendingStation),
+    ),
+  );
 
   return (
     <View style={styles.screen}>
@@ -213,7 +215,7 @@ export default function VoteStationScreen() {
         <View
           style={[
             styles.heroContent,
-            { paddingTop: insets.top + 4, paddingBottom: 32 },
+            { paddingTop: Math.max(insets.top, 20) + 18, paddingBottom: 32 },
           ]}
         >
           <View style={styles.heroNav}>
@@ -237,17 +239,17 @@ export default function VoteStationScreen() {
 
           <View style={styles.heroCopy}>
             <AppText style={styles.heroHeadline}>
-              Choose your polling station
+              Choose your association
             </AppText>
 
             <View style={styles.heroSubRow}>
-              <AppText style={styles.heroSubPlain}>Choose the</AppText>
+              <AppText style={styles.heroSubPlain}>Confirm your</AppText>
               <View style={[styles.highlight, { backgroundColor: BrandColors.gold }]}>
-                <AppText style={styles.highlightText}>school you study at</AppText>
+                <AppText style={styles.highlightText}>home association</AppText>
               </View>
-              <AppText style={styles.heroSubPlain}>This will be your</AppText>
+              <AppText style={styles.heroSubPlain}>You can vote there and in</AppText>
               <View style={[styles.highlight, { backgroundColor: "#9EE0A8" }]}>
-                <AppText style={styles.highlightText}>polling station.</AppText>
+                <AppText style={styles.highlightText}>UTGSU only.</AppText>
               </View>
             </View>
           </View>
@@ -292,11 +294,11 @@ export default function VoteStationScreen() {
         </View>
 
         <AppText style={styles.stationCount}>
-          {filtered.length} station{filtered.length === 1 ? "" : "s"}
+          {filtered.length} association{filtered.length === 1 ? "" : "s"}
         </AppText>
       </View>
 
-      {/* Station grid — measured width, explicit rows (no flexWrap) */}
+      {/* Association grid — measured width, explicit rows (no flexWrap) */}
       <ScrollView
         style={styles.gridScroll}
         contentContainerStyle={[
@@ -309,27 +311,36 @@ export default function VoteStationScreen() {
         <View style={styles.grid} onLayout={onGridLayout}>
           {tileSize > 0
             ? stationRows.map((row) => (
-                <View key={row.join("|")} style={styles.gridRow}>
-                  {row.map((faculty) => {
-                    const acronym = getFacultyAcronym(faculty);
-                    const tile = getStationTile(faculty);
-                    const fontSize = acronymFontSize(acronym, tileSize);
+                <View
+                  key={row.map((a) => a.code).join("|")}
+                  style={styles.gridRow}
+                >
+                  {row.map((assoc, idx) => {
+                    const globalIndex = filtered.findIndex(
+                      (a) => a.code === assoc.code,
+                    );
+                    const tile = getAssocTile(
+                      globalIndex >= 0 ? globalIndex : idx,
+                    );
+                    const fontSize = acronymFontSize(assoc.code, tileSize);
+                    const muted = assoc.disabled;
 
                     return (
                       <TouchableOpacity
-                        key={faculty}
-                        activeOpacity={0.9}
-                        onPress={() => openAlert(faculty)}
+                        key={assoc.code}
+                        activeOpacity={muted ? 1 : 0.9}
+                        disabled={muted}
+                        onPress={() => openAlert(assoc.code, assoc.disabled)}
                         accessibilityRole="button"
-                        accessibilityLabel={`${acronym}, ${faculty}`}
+                        accessibilityLabel={`${assoc.code}${muted ? ", coming soon" : ""}`}
                         style={{
                           width: tileSize,
                           height: tileSize,
                           borderRadius: TILE_RADIUS,
                           overflow: "hidden",
+                          opacity: muted ? 0.45 : 1,
                         }}
                       >
-                        {/* Color on a View layer — NativeWind can strip Pressable/Touchable bg */}
                         <View
                           pointerEvents="none"
                           style={{
@@ -342,27 +353,29 @@ export default function VoteStationScreen() {
                           }}
                         />
 
-                        <View
-                          pointerEvents="none"
-                          style={{
-                            position: "absolute",
-                            top: 12,
-                            right: 12,
-                            width: CHIP_SIZE,
-                            height: CHIP_SIZE,
-                            borderRadius: CHIP_SIZE / 2,
-                            backgroundColor: tile.chip,
-                            alignItems: "center",
-                            justifyContent: "center",
-                            zIndex: 2,
-                          }}
-                        >
-                          <ArrowUpRight
-                            size={15}
-                            color={tile.chipIcon}
-                            strokeWidth={2.5}
-                          />
-                        </View>
+                        {!muted ? (
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: "absolute",
+                              top: 12,
+                              right: 12,
+                              width: CHIP_SIZE,
+                              height: CHIP_SIZE,
+                              borderRadius: CHIP_SIZE / 2,
+                              backgroundColor: tile.chip,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              zIndex: 2,
+                            }}
+                          >
+                            <ArrowUpRight
+                              size={15}
+                              color={tile.chipIcon}
+                              strokeWidth={2.5}
+                            />
+                          </View>
+                        ) : null}
 
                         <View
                           pointerEvents="none"
@@ -389,7 +402,7 @@ export default function VoteStationScreen() {
                               textAlignVertical: "center",
                             }}
                           >
-                            {acronym}
+                            {assoc.code}
                           </AppText>
                         </View>
                       </TouchableOpacity>
@@ -405,9 +418,9 @@ export default function VoteStationScreen() {
 
         {filtered.length === 0 ? (
           <View style={styles.empty}>
-            <AppText style={styles.emptyTitle}>No stations found</AppText>
+            <AppText style={styles.emptyTitle}>No associations found</AppText>
             <AppText style={styles.emptySub}>
-              Try another school name or acronym
+              Try another association acronym
             </AppText>
           </View>
         ) : null}
@@ -432,15 +445,14 @@ export default function VoteStationScreen() {
             <Animated.View style={[cardStyle, { width: "100%" }]}>
               <View style={styles.modalCard}>
                 <AppText style={styles.modalTitle}>
-                  Confirm polling station
+                  Confirm home association
                 </AppText>
                 <AppText style={styles.modalBody}>
-                  Confirm your polling station is{" "}
+                  Confirm your home association is{" "}
                   <AppText style={styles.modalStrong}>
                     {pendingAcronym}
-                    {pendingStation ? ` ${pendingStation}` : ""}
                   </AppText>
-                  ?
+                  . You can vote in {pendingAcronym || "it"} and UTGSU only.
                 </AppText>
 
                 <View style={styles.modalActions}>

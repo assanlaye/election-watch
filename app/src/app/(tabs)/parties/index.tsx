@@ -8,6 +8,7 @@ import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
+import { getPartyColor } from "@/lib/partyColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
@@ -20,7 +21,7 @@ type PartyItem = {
   placeholderText?: string;
 };
 
-const FIXED_PARTIES: PartyItem[] = [
+const FIXED_UTGSU_PARTIES: PartyItem[] = [
   {
     id: "alliance",
     name: "Alliance",
@@ -62,14 +63,29 @@ export default function PartiesScreen() {
   const { colors, isDark } = useThemeColors();
   const navClearance = useFloatingNavClearance();
   const {
-    data: { candidates },
+    data: { candidates, partyCamps, electionType },
   } = usePublicAppData();
 
   const parties = useMemo(() => {
     const map = new Map<string, PartyItem>();
+    const isUtgsu = !electionType || electionType === "UTGSU";
 
-    for (const party of FIXED_PARTIES) {
-      map.set(party.name.toLowerCase(), party);
+    // Prefer camps from the active election (ITCA Team Dynamic / IET, etc.).
+    for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
+      const key = camp.name.toLowerCase();
+      map.set(key, {
+        id: camp.id,
+        name: camp.name,
+        shortName: camp.shortName || toShortName(camp.name),
+        placeholderBg: camp.color || getPartyColor(camp.name) || undefined,
+        placeholderText: camp.shortName || camp.name,
+      });
+    }
+
+    if (isUtgsu && map.size === 0) {
+      for (const party of FIXED_UTGSU_PARTIES) {
+        map.set(party.name.toLowerCase(), party);
+      }
     }
 
     for (const candidate of candidates) {
@@ -78,17 +94,20 @@ export default function PartiesScreen() {
       const key = partyName.toLowerCase();
       if (EXCLUDED_PARTY_NAMES.has(key)) continue;
       if (map.has(key)) continue;
+      const color = getPartyColor(partyName) || undefined;
       map.set(key, {
         id: key.replace(/[^a-z0-9]+/g, "-"),
         name: partyName,
         shortName: toShortName(partyName),
+        placeholderBg: color,
+        placeholderText: toShortName(partyName),
       });
     }
 
     return Array.from(map.values()).sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
     );
-  }, [candidates]);
+  }, [candidates, electionType, partyCamps]);
 
   const filteredParties = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();

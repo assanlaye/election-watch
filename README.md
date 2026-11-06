@@ -6,6 +6,7 @@ Folder-specific ops live in:
 
 - [`backend/README.md`](backend/README.md) — admin UI, Prisma, seed, JWT
 - [`app/README.md`](app/README.md) — Expo / Clerk app notes
+- [`web/README.md`](web/README.md) — public product landing (marketing site)
 
 ---
 
@@ -15,6 +16,7 @@ Folder-specific ops live in:
 |-------|------|
 | [`backend/`](backend/) | Next.js on port **4000**: admin UI (`/admin`), public API, voter ballot API, Prisma (SQLite locally) |
 | [`app/`](app/) | Expo student app: browse elections, candidates, announcements; cast votes with Clerk |
+| [`web/`](web/) | Next.js marketing site (port **3000**): product landing — separate from admin/API |
 
 There is **no** separate sync service, WebSocket layer, or message queue. Both clients talk HTTP to the same API; the database is the source of truth.
 
@@ -106,6 +108,16 @@ Key backend files:
 **Why:** Same codebase can target local backend, LAN IP (physical phone), or a deployed API. Changing the var requires restarting Expo (or rebuilding EAS).
 
 ---
+
+## How: run the product landing
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Opens at http://localhost:3000. Deploy `web/` on its own URL; keep `backend/` on the API/admin host.
 
 ## How: run and connect
 

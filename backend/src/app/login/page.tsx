@@ -21,7 +21,21 @@ export default function LoginPage() {
     try {
       const res = await api<{
         token: string;
-        user: { id: string; username: string; role: "chairman" };
+        user: {
+          id: string;
+          username: string;
+          role: "chairman" | "unit_admin";
+          isUniversityAdmin?: boolean;
+          activeUnitCode?: string;
+          assignments?: {
+            id: string;
+            unitId: string;
+            unitCode: string;
+            unitName: string;
+            unitKind: string;
+            role: string;
+          }[];
+        };
       }>("/api/auth/login", {
         method: "POST",
         json: { username, password },

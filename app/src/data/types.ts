@@ -69,6 +69,8 @@ export type UserAppData = {
   approvedStationVoteTotalsByName: Record<string, number>;
   /** Calendar election year this snapshot belongs to (e.g. "2025"). */
   electionYear?: string;
+  /** Organization / union code (UTGSU, ITCA, …). */
+  electionType?: string;
   /** live = current voting cycle; final = archived published results. */
   status?: "live" | "final";
   electionId?: string;

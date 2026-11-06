@@ -64,7 +64,8 @@ const tabs = [
 
 /** Side / bottom gap around the floating capsule. */
 export const FLOATING_NAV_SIDE_INSET = 16;
-export const FLOATING_NAV_BOTTOM_GAP = 4;
+/** Extra space above the home indicator / Android nav. */
+export const FLOATING_NAV_BOTTOM_GAP = 6;
 
 export const FLOATING_NAV_BAR_HEIGHT = 56;
 const BAR_INSET = 4;
@@ -83,7 +84,7 @@ export function useFloatingNavClearance() {
   return (
     FLOATING_NAV_BAR_HEIGHT +
     FLOATING_NAV_BOTTOM_GAP +
-    Math.max(insets.bottom, 8) +
+    Math.max(insets.bottom, 14) +
     16
   );
 }
@@ -201,7 +202,7 @@ export function BottomNav() {
         )
       : 48;
 
-  const bottom = FLOATING_NAV_BOTTOM_GAP + Math.max(insets.bottom, 8);
+  const bottom = FLOATING_NAV_BOTTOM_GAP + Math.max(insets.bottom, 14);
 
   return (
     <View

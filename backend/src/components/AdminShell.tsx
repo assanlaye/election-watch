@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   ClipboardList,
@@ -11,7 +11,6 @@ import {
   Megaphone,
   Menu,
   Plus,
-  Search,
   Send,
   UsersRound,
   Vote,
@@ -26,7 +25,6 @@ import {
 } from "@/lib/adminClient";
 import { cn } from "@/lib/utils";
 
-const ACCENT = "#3B8FE8";
 const NAVY = "#162B5A";
 
 const NAV_GROUPS: {
@@ -61,7 +59,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const [electionLabel, setElectionLabel] = useState("Live election");
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -98,15 +95,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const filteredGroups = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return NAV_GROUPS;
-    return NAV_GROUPS.map((g) => ({
-      ...g,
-      items: g.items.filter((item) => item.label.toLowerCase().includes(q)),
-    })).filter((g) => g.items.length > 0);
-  }, [search]);
-
   if (!user) {
     return (
       <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">
@@ -116,6 +104,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   const initials = user.username.slice(0, 2).toUpperCase();
+  const unitCode =
+    user.activeUnitCode || user.assignments?.[0]?.unitCode || "UTGSU";
 
   function isActive(href: string) {
     if (href === "/admin") return pathname === "/admin";
@@ -134,47 +124,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar transition-transform md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[240px] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-transform md:sticky md:top-0 md:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center gap-3 px-4 pb-2 pt-4">
+        <div className="flex items-center gap-3 px-4 pb-4 pt-4">
           <div className="grid h-11 w-11 place-content-center overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
           </div>
           <div className="min-w-0">
             <p className="truncate text-base font-extrabold tracking-tight text-foreground">
-              IEC Admin
+              {unitCode} IEC
             </p>
-            <p className="truncate text-xs font-medium text-muted-foreground">
+            <p className="truncate text-[11px] font-medium text-muted-foreground/80">
               {electionLabel}
             </p>
           </div>
         </div>
 
-        <div className="px-4 pb-3 pt-1">
-          <div className="relative">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search menu…"
-              className="w-full rounded-xl border border-border bg-muted/60 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-[#3B8FE8]/40 focus:bg-card focus:ring-4 focus:ring-[#3B8FE8]/15"
-            />
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-6 overflow-y-auto pb-4">
-          {filteredGroups.map((group) => (
+        <nav className="flex-1 space-y-5 overflow-hidden pb-4">
+          {NAV_GROUPS.map((group) => (
             <div key={group.label}>
-              <p className="mb-3 px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9AA3B2]">
+              <p className="mb-2 px-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA3B2]">
                 {group.label}
               </p>
-              <ul className="space-y-1.5">
+              <ul className="space-y-1">
                 {group.items.map((link) => {
                   const Icon = link.icon;
                   const active = isActive(link.href);
@@ -188,7 +163,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                         */
                         <span
                           aria-hidden
-                          className="pointer-events-none absolute left-0 top-1/2 z-10 h-9 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[1px_0_0_rgba(22,43,90,0.06)]"
+                          className="pointer-events-none absolute left-0 top-1/2 z-10 h-8 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[1px_0_0_rgba(22,43,90,0.06)]"
                           style={{ backgroundColor: NAVY }}
                         />
                       ) : null}
@@ -196,20 +171,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                         href={link.href}
                         onClick={() => setSidebarOpen(false)}
                         className={cn(
-                          "relative flex items-center gap-3 rounded-r-xl py-3 pl-6 pr-4 transition-colors",
+                          "relative flex items-center gap-2.5 py-2.5 pl-5 pr-3.5 transition-colors",
                           active
-                            ? "font-bold text-[#0F172A]"
+                            ? "font-semibold text-[#0F172A]"
                             : "font-medium text-[#9AA3B2] hover:bg-muted/50 hover:text-[#475569]",
                         )}
                       >
                         <Icon
-                          size={21}
-                          strokeWidth={active ? 2.35 : 1.85}
+                          size={18}
+                          strokeWidth={active ? 2.25 : 1.85}
                           className="shrink-0"
                           color={active ? NAVY : "#9AA3B2"}
                           absoluteStrokeWidth
                         />
-                        <span className="truncate text-[15px] leading-none">
+                        <span className="truncate text-sm leading-none">
                           {link.label}
                         </span>
                       </Link>
@@ -221,32 +196,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
 
-        <div className="border-t border-sidebar-border p-3">
-          <div className="flex items-center gap-2.5 rounded-xl bg-muted/70 px-3 py-2.5">
-            <div
-              className="grid h-9 w-9 place-content-center rounded-full text-xs font-bold text-white"
-              style={{ backgroundColor: ACCENT }}
-            >
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">{user.username}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                Chairman
-              </p>
-            </div>
-            <button
-              type="button"
-              className="grid h-9 w-9 place-content-center rounded-full text-muted-foreground hover:bg-card hover:text-destructive"
-              title="Log out"
-              onClick={() => {
-                clearSession();
-                router.replace("/login");
-              }}
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
+        <div className="mt-auto border-t border-sidebar-border p-3">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2.5 px-2 py-2.5 text-sm font-medium text-[#9AA3B2] transition-colors hover:bg-muted/50 hover:text-destructive"
+            onClick={() => {
+              clearSession();
+              setSidebarOpen(false);
+              router.replace("/login");
+            }}
+          >
+            <LogOut size={18} strokeWidth={1.85} className="shrink-0" />
+            Sign out
+          </button>
         </div>
       </aside>
 

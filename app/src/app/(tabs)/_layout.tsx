@@ -2,8 +2,6 @@ import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { useAuth } from "@clerk/expo";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { BrandColors } from "@/constants/themeColors";
@@ -44,9 +42,7 @@ export default function TabsLayout() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <SafeAreaView edges={["top"]} style={{ backgroundColor: colors.card }}>
-        <AppHeader />
-      </SafeAreaView>
+      <AppHeader />
 
       <View className="flex-1">
         <Tabs

@@ -15,8 +15,12 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+} from "react-native-safe-area-context";
 
+import { PushBootstrap } from "@/components/PushBootstrap";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useThemeStore } from "@/store/themeStore";
 
@@ -39,6 +43,7 @@ function RootNavigator() {
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <StatusBar style={isDark ? "light" : "dark"} />
+      <PushBootstrap />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
@@ -86,7 +91,7 @@ export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <SafeAreaProvider>
+        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
           <RootNavigator />
         </SafeAreaProvider>
       </GestureHandlerRootView>

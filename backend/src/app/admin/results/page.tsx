@@ -42,6 +42,13 @@ type ResultCandidate = {
   votes: number;
 };
 
+type StationOption = {
+  id: string;
+  name: string;
+  location?: string;
+  liveBallots: number;
+};
+
 type LiveResponse = {
   election: {
     id: string;
@@ -50,11 +57,13 @@ type LiveResponse = {
     status: string;
     resultsPublishedAt: string | null;
   };
+  stationId?: string | null;
   live: {
     ballotCount: number;
     recordedTotalVotes: number;
     candidates: ResultCandidate[];
     positions: string[];
+    byStation?: StationOption[];
   };
 };
 
@@ -95,6 +104,15 @@ const INDEPENDENT_COLOR_MAP: Record<string, string> = {
 
 const ALLIANCE = "#d50000";
 const COALITION = "#1565c0";
+const TEAM_DYNAMIC = "#d50000";
+const INNOVATION_EXCELLENCE = "#1565c0";
+
+const PARTY_COLORS: Record<string, string> = {
+  Alliance: ALLIANCE,
+  Coalition: COALITION,
+  "Team Dynamic": TEAM_DYNAMIC,
+  "Innovation and Excellence Team": INNOVATION_EXCELLENCE,
+};
 
 const CHART_VIEWS: {
   id: ChartView;
@@ -143,12 +161,21 @@ function fadeGradient(hex: string) {
   return `linear-gradient(90deg, ${hex} 0%, rgba(${r},${g},${b},0.55) 55%, rgba(${r},${g},${b},0.08) 100%)`;
 }
 
+function getPartyColor(party: string | undefined | null) {
+  if (!party) return null;
+  if (PARTY_COLORS[party]) return PARTY_COLORS[party]!;
+  const key = Object.keys(PARTY_COLORS).find(
+    (name) => name.toLowerCase() === party.trim().toLowerCase(),
+  );
+  return key ? PARTY_COLORS[key]! : null;
+}
+
 function getCandidateColor(
   candidate: ResultCandidate,
   positionCandidates: ResultCandidate[],
 ) {
-  if (candidate.party === "Alliance") return ALLIANCE;
-  if (candidate.party === "Coalition") return COALITION;
+  const fromParty = getPartyColor(candidate.party);
+  if (fromParty) return fromParty;
   if (
     candidate.independentColor &&
     candidate.independentColor in INDEPENDENT_COLOR_MAP
@@ -213,6 +240,7 @@ export default function AdminResultsPage() {
   const [data, setData] = useState<LiveResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedPosition, setSelectedPosition] = useState("all");
+  const [selectedStation, setSelectedStation] = useState("all");
   const [chartView, setChartView] = useState<ChartView>("bars");
   const [barsReady, setBarsReady] = useState(false);
 
@@ -231,23 +259,38 @@ export default function AdminResultsPage() {
   }, [electionIdFromUrl]);
 
   useEffect(() => {
+    setSelectedStation("all");
+    setSelectedPosition("all");
+  }, [electionId]);
+
+  useEffect(() => {
     if (!electionId) return;
     setError(null);
-    api<LiveResponse>(
-      `/api/admin/results/live?electionId=${encodeURIComponent(electionId)}`,
-    )
-      .then((res) => {
-        setData(res);
-        setSelectedPosition("all");
-      })
+    const params = new URLSearchParams({ electionId });
+    if (selectedStation !== "all") {
+      params.set("stationId", selectedStation);
+    }
+    api<LiveResponse>(`/api/admin/results/live?${params.toString()}`)
+      .then(setData)
       .catch((e) => setError(e.message));
-  }, [electionId]);
+  }, [electionId, selectedStation]);
 
   useEffect(() => {
     setBarsReady(false);
     const t = window.setTimeout(() => setBarsReady(true), 40);
     return () => window.clearTimeout(t);
-  }, [electionId, selectedPosition, chartView, data?.election.id]);
+  }, [
+    electionId,
+    selectedPosition,
+    selectedStation,
+    chartView,
+    data?.election.id,
+  ]);
+
+  const stationOptions = useMemo(() => {
+    const stations = data?.live.byStation ?? [];
+    return [...stations].sort((a, b) => a.name.localeCompare(b.name));
+  }, [data?.live.byStation]);
 
   const orderedPositions = useMemo(() => {
     const positions = data?.live.positions ?? [];
@@ -267,6 +310,39 @@ export default function AdminResultsPage() {
     return all.filter((c) => c.position === selectedPosition);
   }, [data?.live.candidates, selectedPosition]);
 
+  /** Top two camps for compare/radar (UTGSU Alliance/Coalition or ITCA Team Dynamic/IET). */
+  const campPair = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of data?.live.candidates ?? []) {
+      const party = (c.party || "").trim();
+      if (!party || party === "Independent") continue;
+      counts.set(party, (counts.get(party) || 0) + c.votes);
+    }
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    const preferred = [
+      ["Alliance", "Coalition"],
+      ["Team Dynamic", "Innovation and Excellence Team"],
+    ] as const;
+    for (const [a, b] of preferred) {
+      if (counts.has(a) && counts.has(b)) {
+        return {
+          left: a,
+          right: b,
+          leftColor: getPartyColor(a) || ALLIANCE,
+          rightColor: getPartyColor(b) || COALITION,
+        };
+      }
+    }
+    const left = ranked[0]?.[0] || "Alliance";
+    const right = ranked[1]?.[0] || "Coalition";
+    return {
+      left,
+      right,
+      leftColor: getPartyColor(left) || ALLIANCE,
+      rightColor: getPartyColor(right) || COALITION,
+    };
+  }, [data?.live.candidates]);
+
   const compareData = useMemo(() => {
     return orderedPositions
       .filter((p) => selectedPosition === "all" || p === selectedPosition)
@@ -274,20 +350,26 @@ export default function AdminResultsPage() {
         const peers = (data?.live.candidates ?? []).filter(
           (c) => c.position === position,
         );
-        const alliance = peers
-          .filter((c) => c.party === "Alliance")
+        const leftVotes = peers
+          .filter((c) => c.party === campPair.left)
           .reduce((s, c) => s + c.votes, 0);
-        const coalition = peers
-          .filter((c) => c.party === "Coalition")
+        const rightVotes = peers
+          .filter((c) => c.party === campPair.right)
           .reduce((s, c) => s + c.votes, 0);
         return {
           position: shortPosition(position),
           fullPosition: position,
-          Alliance: alliance,
-          Coalition: coalition,
+          [campPair.left]: leftVotes,
+          [campPair.right]: rightVotes,
         };
       });
-  }, [data?.live.candidates, orderedPositions, selectedPosition]);
+  }, [
+    campPair.left,
+    campPair.right,
+    data?.live.candidates,
+    orderedPositions,
+    selectedPosition,
+  ]);
 
   const donutData = useMemo(() => {
     const source =
@@ -312,21 +394,21 @@ export default function AdminResultsPage() {
       const peers = (data?.live.candidates ?? []).filter(
         (c) => c.position === position,
       );
-      const alliance = peers
-        .filter((c) => c.party === "Alliance")
+      const leftVotes = peers
+        .filter((c) => c.party === campPair.left)
         .reduce((s, c) => s + c.votes, 0);
-      const coalition = peers
-        .filter((c) => c.party === "Coalition")
+      const rightVotes = peers
+        .filter((c) => c.party === campPair.right)
         .reduce((s, c) => s + c.votes, 0);
       return {
         position: shortPosition(position),
-        Alliance: alliance,
-        Coalition: coalition,
+        [campPair.left]: leftVotes,
+        [campPair.right]: rightVotes,
       };
     });
-  }, [data?.live.candidates, orderedPositions]);
+  }, [campPair.left, campPair.right, data?.live.candidates, orderedPositions]);
 
-  const animationKey = `${electionId}-${selectedPosition}-${chartView}-${data?.live.recordedTotalVotes ?? 0}`;
+  const animationKey = `${electionId}-${selectedPosition}-${selectedStation}-${chartView}-${data?.live.recordedTotalVotes ?? 0}`;
 
   if (error && !data) {
     return (
@@ -370,6 +452,23 @@ export default function AdminResultsPage() {
                   ]}
                 />
               </div>
+              <div className="w-full sm:w-[240px]">
+                <SearchableSelect
+                  label="Polling station"
+                  value={selectedStation}
+                  onChange={setSelectedStation}
+                  options={[
+                    { value: "all", label: "All stations" },
+                    ...stationOptions.map((s) => ({
+                      value: s.id,
+                      label:
+                        s.liveBallots > 0
+                          ? `${s.name} (${s.liveBallots})`
+                          : s.name,
+                    })),
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-1 rounded-2xl bg-muted p-1">
@@ -381,15 +480,16 @@ export default function AdminResultsPage() {
                     key={view.id}
                     type="button"
                     onClick={() => setChartView(view.id)}
+                    aria-label={view.label}
+                    title={view.label}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition",
+                      "inline-flex h-9 w-9 items-center justify-center rounded-xl transition",
                       active
                         ? "bg-primary text-white shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <Icon size={14} strokeWidth={2.25} />
-                    {view.label}
+                    <Icon size={16} strokeWidth={2.25} />
                   </button>
                 );
               })}
@@ -401,23 +501,23 @@ export default function AdminResultsPage() {
               <div className="mb-3 flex items-end justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-election-navy">
-                    Alliance vs Coalition
+                    {campPair.left} vs {campPair.right}
                   </h2>
                 </div>
                 <div className="flex gap-3 text-xs font-bold">
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: ALLIANCE }}
+                      style={{ backgroundColor: campPair.leftColor }}
                     />
-                    Alliance
+                    {campPair.left}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: COALITION }}
+                      style={{ backgroundColor: campPair.rightColor }}
                     />
-                    Coalition
+                    {campPair.right}
                   </span>
                 </div>
               </div>
@@ -429,13 +529,13 @@ export default function AdminResultsPage() {
                     margin={{ top: 8, right: 8, left: 0, bottom: 48 }}
                   >
                     <defs>
-                      <linearGradient id="allianceGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={ALLIANCE} stopOpacity={1} />
-                        <stop offset="100%" stopColor={ALLIANCE} stopOpacity={0.35} />
+                      <linearGradient id="campLeftGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={campPair.leftColor} stopOpacity={1} />
+                        <stop offset="100%" stopColor={campPair.leftColor} stopOpacity={0.35} />
                       </linearGradient>
-                      <linearGradient id="coalitionGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={COALITION} stopOpacity={1} />
-                        <stop offset="100%" stopColor={COALITION} stopOpacity={0.35} />
+                      <linearGradient id="campRightGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={campPair.rightColor} stopOpacity={1} />
+                        <stop offset="100%" stopColor={campPair.rightColor} stopOpacity={0.35} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
@@ -456,8 +556,8 @@ export default function AdminResultsPage() {
                     />
                     <Tooltip content={<ChartTooltipBox />} cursor={{ fill: "rgba(22,43,90,0.04)" }} />
                     <Bar
-                      dataKey="Alliance"
-                      fill="url(#allianceGrad)"
+                      dataKey={campPair.left}
+                      fill="url(#campLeftGrad)"
                       radius={[6, 6, 0, 0]}
                       isAnimationActive
                       animationBegin={80}
@@ -465,8 +565,8 @@ export default function AdminResultsPage() {
                       animationEasing="ease-out"
                     />
                     <Bar
-                      dataKey="Coalition"
-                      fill="url(#coalitionGrad)"
+                      dataKey={campPair.right}
+                      fill="url(#campRightGrad)"
                       radius={[6, 6, 0, 0]}
                       isAnimationActive
                       animationBegin={220}
@@ -600,16 +700,16 @@ export default function AdminResultsPage() {
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: ALLIANCE }}
+                      style={{ backgroundColor: campPair.leftColor }}
                     />
-                    Alliance
+                    {campPair.left}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: COALITION }}
+                      style={{ backgroundColor: campPair.rightColor }}
                     />
-                    Coalition
+                    {campPair.right}
                   </span>
                 </div>
               </div>
@@ -622,10 +722,10 @@ export default function AdminResultsPage() {
                       tick={{ fontSize: 11, fill: "#6B7280" }}
                     />
                     <Radar
-                      name="Alliance"
-                      dataKey="Alliance"
-                      stroke={ALLIANCE}
-                      fill={ALLIANCE}
+                      name={campPair.left}
+                      dataKey={campPair.left}
+                      stroke={campPair.leftColor}
+                      fill={campPair.leftColor}
                       fillOpacity={0.28}
                       isAnimationActive
                       animationBegin={100}
@@ -633,10 +733,10 @@ export default function AdminResultsPage() {
                       animationEasing="ease-out"
                     />
                     <Radar
-                      name="Coalition"
-                      dataKey="Coalition"
-                      stroke={COALITION}
-                      fill={COALITION}
+                      name={campPair.right}
+                      dataKey={campPair.right}
+                      stroke={campPair.rightColor}
+                      fill={campPair.rightColor}
                       fillOpacity={0.22}
                       isAnimationActive
                       animationBegin={260}

@@ -11,6 +11,7 @@ import { images, resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { getPartyColor } from "@/lib/partyColors";
 import { getPositionRank } from "@/lib/positions";
 
 type PartyTab = "info" | "candidates" | "contacts";
@@ -171,7 +172,17 @@ export default function PartyDetailScreen() {
     const catalog = PARTY_DETAILS[partyId];
     if (catalog) return catalog;
 
-    const camp = partyCamps.find((item) => item.id.toLowerCase() === partyId);
+    const camp = partyCamps.find((item) => {
+      const idMatch = item.id.toLowerCase() === partyId;
+      const nameSlug = item.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const shortSlug = (item.shortName || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-");
+      return idMatch || nameSlug === partyId || shortSlug === partyId;
+    });
     if (camp) {
       const fromCatalog = PARTY_DETAILS[camp.id.toLowerCase()];
       return {
@@ -203,7 +214,10 @@ export default function PartyDetailScreen() {
         name: fromCatalog?.name ?? name,
         shortName: fromCatalog?.shortName ?? name,
         motto: fromCatalog?.motto ?? "Student leadership for campus progress",
-        color: fromCatalog?.color ?? BrandColors.electionNavy,
+        color:
+          fromCatalog?.color ??
+          getPartyColor(name) ??
+          BrandColors.electionNavy,
         logo: fromCatalog?.logo,
         logoGallery: fromCatalog?.logoGallery,
         matchNames: fromCatalog?.matchNames ?? [name.toLowerCase()],

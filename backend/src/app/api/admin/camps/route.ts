@@ -2,8 +2,12 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
+import {
+  requireAdminContext,
+  requireElectionAccess,
+  scopedElectionWhere,
+} from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 export function OPTIONS(req: NextRequest) {
@@ -11,11 +15,19 @@ export function OPTIONS(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAuth(req);
-  if (auth instanceof Response) return withCors(req, auth);
+  const ctx = await requireAdminContext(req);
+  if (ctx instanceof Response) return withCors(req, ctx);
+
   const electionId = new URL(req.url).searchParams.get("electionId");
+  if (electionId) {
+    const access = await requireElectionAccess(req, electionId);
+    if (access instanceof Response) return withCors(req, access);
+  }
+
   const camps = await prisma.partyCamp.findMany({
-    where: electionId ? { electionId } : undefined,
+    where: electionId
+      ? { electionId }
+      : { election: scopedElectionWhere(ctx) },
     orderBy: { name: "asc" },
   });
   return withCors(req, Response.json({ camps }));
@@ -33,9 +45,6 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-
   const json = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
@@ -44,6 +53,14 @@ export async function POST(req: NextRequest) {
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
     );
   }
+
+  const access = await requireElectionAccess(
+    req,
+    parsed.data.electionId,
+    ["chairman", "unit_admin"],
+  );
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx } = access;
 
   const camp = await prisma.partyCamp.create({
     data: {
@@ -59,8 +76,8 @@ export async function POST(req: NextRequest) {
   });
 
   await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "camp.create",
     entityType: "PartyCamp",
     entityId: camp.id,

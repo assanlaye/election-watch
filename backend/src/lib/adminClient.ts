@@ -3,10 +3,22 @@
 const TOKEN_KEY = "ew_iec_token";
 const USER_KEY = "ew_iec_user";
 
+export type AdminAssignment = {
+  id: string;
+  unitId: string;
+  unitCode: string;
+  unitName: string;
+  unitKind: string;
+  role: string;
+};
+
 export type AdminUser = {
   id: string;
   username: string;
-  role: "chairman";
+  role: "chairman" | "unit_admin";
+  isUniversityAdmin?: boolean;
+  activeUnitCode?: string;
+  assignments?: AdminAssignment[];
 };
 
 export function getToken() {

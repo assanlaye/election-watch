@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import {
@@ -21,8 +21,16 @@ import {
   UNKNOWN_AVATAR,
   resolveCandidatePhotoUrl,
 } from "@/lib/candidatePhotos";
+import {
+  ITCA_ALLOWED_FACULTY,
+  ITCA_PARTIES,
+  UTGSU_PARTIES,
+  isItcaElection,
+  partiesForElection,
+} from "@/lib/electionRules";
+import { PARTY_PREVIEW_COLORS } from "@/marble-admin/admin/candidateFormUtils";
 
-type Election = { id: string; title: string; year: string };
+type Election = { id: string; title: string; year: string; type?: string };
 
 type Candidate = {
   id: string;
@@ -47,11 +55,6 @@ type Achievement = {
   title: string;
   description: string;
 };
-
-const PARTIES = [
-  { value: "Alliance", color: "#d50000" },
-  { value: "Coalition", color: "#1565c0" },
-] as const;
 
 const YEAR_LEVELS = ["2nd year", "3rd year", "4th year"] as const;
 const GENDERS = ["Male", "Female"] as const;
@@ -92,9 +95,7 @@ export default function CandidatesPage() {
   const [busy, setBusy] = useState(false);
   const [isChair, setIsChair] = useState(false);
   const [search, setSearch] = useState("");
-  const [partyFilter, setPartyFilter] = useState<"all" | "Alliance" | "Coalition">(
-    "all",
-  );
+  const [partyFilter, setPartyFilter] = useState<string>("all");
 
   const [name, setName] = useState("");
   const [position, setPosition] = useState(POSITION_OPTIONS[0] ?? "President");
@@ -102,7 +103,7 @@ export default function CandidatesPage() {
   const [department, setDepartment] = useState("");
   const [yearLevel, setYearLevel] = useState<string>(YEAR_LEVELS[0]);
   const [gender, setGender] = useState<"Male" | "Female" | "">("");
-  const [party, setParty] = useState<"Alliance" | "Coalition">("Alliance");
+  const [party, setParty] = useState<string>(UTGSU_PARTIES[0]);
   const [manifesto, setManifesto] = useState("");
   const [shortManifesto, setShortManifesto] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -116,6 +117,8 @@ export default function CandidatesPage() {
   ]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formStep, setFormStep] = useState<1 | 2 | 3>(1);
+  /** Blocks accidental submit when Next swaps into the Achievements step. */
+  const ignoreSubmitRef = useRef(false);
 
   const FORM_STEPS = [
     { id: 1 as const, label: "Details" },
@@ -124,7 +127,10 @@ export default function CandidatesPage() {
   ];
 
   useEffect(() => {
-    setIsChair(getStoredUser()?.role === "chairman");
+    setIsChair(
+      getStoredUser()?.role === "chairman" ||
+        getStoredUser()?.role === "unit_admin",
+    );
   }, []);
 
   async function loadElections() {
@@ -163,9 +169,53 @@ export default function CandidatesPage() {
     [elections, electionId],
   );
 
+  const itcaElection = isItcaElection(selectedElection ?? {});
+  const allowedParties = useMemo(
+    () => partiesForElection(selectedElection ?? {}),
+    [selectedElection],
+  );
+  const partyOptions = useMemo(
+    () =>
+      allowedParties.map((value) => ({
+        value,
+        color: PARTY_PREVIEW_COLORS[value] ?? "#6B7280",
+      })),
+    [allowedParties],
+  );
+  const facultyOptions = useMemo(
+    () => (itcaElection ? [ITCA_ALLOWED_FACULTY] : ALL_FACULTIES),
+    [itcaElection],
+  );
+
+  useEffect(() => {
+    if (!selectedElection) return;
+    const nextParties = partiesForElection(selectedElection);
+    if (!nextParties.includes(party)) {
+      setParty(nextParties[0] ?? "");
+    }
+    if (isItcaElection(selectedElection)) {
+      setFaculty(ITCA_ALLOWED_FACULTY);
+      if (
+        department &&
+        !getFacultyMajors(ITCA_ALLOWED_FACULTY).includes(department)
+      ) {
+        setDepartment("");
+      }
+    }
+    if (partyFilter !== "all" && !nextParties.includes(partyFilter)) {
+      setPartyFilter("all");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedElection?.id, selectedElection?.type, selectedElection?.title]);
+
   const majors = useMemo(
-    () => (faculty ? getFacultyMajors(faculty) : getAllMajors()),
-    [faculty],
+    () =>
+      faculty
+        ? getFacultyMajors(faculty)
+        : itcaElection
+          ? getFacultyMajors(ITCA_ALLOWED_FACULTY)
+          : getAllMajors(),
+    [faculty, itcaElection],
   );
 
   const filtered = useMemo(() => {
@@ -184,15 +234,21 @@ export default function CandidatesPage() {
 
   /**
    * Rule: each position may have at most 2 candidates —
-   * exactly one from Alliance and one from Coalition.
+   * exactly one from each of the two camps.
    * Never two from the same party for the same seat.
    */
   const MAX_PER_POSITION = 2;
 
   function normParty(value: string) {
     const v = value.trim().toLowerCase();
+    const match = allowedParties.find((p) => p.toLowerCase() === v);
+    if (match) return match;
     if (v === "coalition") return "Coalition";
-    return "Alliance";
+    if (v.includes("innovation") || v.includes("excellence")) {
+      return ITCA_PARTIES[1];
+    }
+    if (v.includes("dynamic")) return ITCA_PARTIES[0];
+    return allowedParties[0] ?? "Alliance";
   }
 
   function partyOwnsPosition(positionName: string, partyName: string) {
@@ -226,8 +282,8 @@ export default function CandidatesPage() {
 
   function seatTakenByParty(
     positionName: string,
-    partyName: "Alliance" | "Coalition",
-    extraFill?: { position: string; party: "Alliance" | "Coalition" } | null,
+    partyName: string,
+    extraFill?: { position: string; party: string } | null,
   ) {
     if (
       extraFill &&
@@ -249,13 +305,13 @@ export default function CandidatesPage() {
    * so the other party’s nominee can be entered next.
    */
   function resetForm(opts?: {
-    flipFromParty?: "Alliance" | "Coalition";
+    flipFromParty?: string;
     preferPosition?: string;
   }) {
     setEditingId(null);
     setFormStep(1);
     setName("");
-    setFaculty("");
+    setFaculty(itcaElection ? ITCA_ALLOWED_FACULTY : "");
     setDepartment("");
     setYearLevel(YEAR_LEVELS[0]);
     setGender("");
@@ -267,11 +323,10 @@ export default function CandidatesPage() {
     setManifestoPdfName(null);
     setAchievements([emptyAchievement()]);
 
-    const nextParty: "Alliance" | "Coalition" = opts?.flipFromParty
-      ? opts.flipFromParty === "Alliance"
-        ? "Coalition"
-        : "Alliance"
-      : "Alliance";
+    const camps = allowedParties;
+    const nextParty = opts?.flipFromParty
+      ? camps.find((p) => p !== opts.flipFromParty) ?? camps[0] ?? ""
+      : camps[0] ?? "";
     const justFilled =
       opts?.flipFromParty && opts.preferPosition
         ? {
@@ -306,7 +361,8 @@ export default function CandidatesPage() {
     setGender(
       c.gender === "Female" || c.gender === "Male" ? c.gender : "",
     );
-    setParty(c.party === "Coalition" ? "Coalition" : "Alliance");
+    setParty(normParty(c.party));
+    if (itcaElection) setFaculty(ITCA_ALLOWED_FACULTY);
     setManifesto(c.manifesto || "");
     setShortManifesto(c.shortManifesto || "");
     setPhotoUrl(resolveCandidatePhotoUrl(c.name, c.photoUrl));
@@ -357,16 +413,29 @@ export default function CandidatesPage() {
         );
         return;
       }
+      ignoreSubmitRef.current = true;
       setFormStep(2);
+      window.setTimeout(() => {
+        ignoreSubmitRef.current = false;
+      }, 0);
       return;
     }
     if (formStep === 2) {
+      ignoreSubmitRef.current = true;
       setFormStep(3);
+      window.setTimeout(() => {
+        ignoreSubmitRef.current = false;
+      }, 0);
     }
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onSubmit(e?: FormEvent) {
+    e?.preventDefault();
+    if (ignoreSubmitRef.current) return;
+    if (formStep !== 3) {
+      goNextStep();
+      return;
+    }
     if (!isChair) return;
     setBusy(true);
     setError(null);
@@ -391,7 +460,7 @@ export default function CandidatesPage() {
       ).length;
       if (existingForPost >= MAX_PER_POSITION) {
         setError(
-          `${position} already has both Alliance and Coalition nominees.`,
+          `${position} already has nominees from both ${allowedParties.join(" and ")}.`,
         );
         setBusy(false);
         return;
@@ -416,7 +485,7 @@ export default function CandidatesPage() {
         electionId,
         name,
         position,
-        faculty,
+        faculty: itcaElection ? ITCA_ALLOWED_FACULTY : faculty,
         department,
         party,
         gender,
@@ -490,14 +559,11 @@ export default function CandidatesPage() {
           <SearchableSelect
             label="Party"
             value={partyFilter}
-            onChange={(next) =>
-              setPartyFilter(next as "all" | "Alliance" | "Coalition")
-            }
+            onChange={setPartyFilter}
             searchable={false}
             options={[
               { value: "all", label: "All parties" },
-              { value: "Alliance", label: "Alliance" },
-              { value: "Coalition", label: "Coalition" },
+              ...allowedParties.map((p) => ({ value: p, label: p })),
             ]}
             placeholder="Filter by party"
           />
@@ -558,11 +624,7 @@ export default function CandidatesPage() {
       {tab === "add" && isChair ? (
         <form
           onSubmit={(e) => {
-            if (formStep !== 3) {
-              e.preventDefault();
-              goNextStep();
-              return;
-            }
+            e.preventDefault();
             void onSubmit(e);
           }}
           className="space-y-5 rounded-3xl border border-border bg-card p-4 shadow-card md:p-6"
@@ -648,6 +710,7 @@ export default function CandidatesPage() {
               ) : null}
               {formStep < 3 ? (
                 <button
+                  key="wizard-next"
                   type="button"
                   onClick={goNextStep}
                   className="inline-flex h-12 min-w-[120px] items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95"
@@ -656,8 +719,10 @@ export default function CandidatesPage() {
                 </button>
               ) : (
                 <button
-                  type="submit"
+                  key="wizard-save"
+                  type="button"
                   disabled={busy}
+                  onClick={() => void onSubmit()}
                   className="inline-flex h-12 min-w-[140px] items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95 disabled:pointer-events-none disabled:opacity-70"
                 >
                   {busy
@@ -702,30 +767,47 @@ export default function CandidatesPage() {
                   emptyText={`${party} already nominated for every listed seat`}
                   options={positionOptions}
                 />
-                <SearchableSelect
-                  label="Select Faculty"
-                  value={faculty}
-                  onChange={(next) => {
-                    setFaculty(next);
-                    if (
-                      department &&
-                      next &&
-                      !getFacultyMajors(next).includes(department)
-                    ) {
-                      setDepartment("");
-                    }
-                  }}
-                  placeholder="Select Faculty"
-                  options={ALL_FACULTIES.map((f) => ({
-                    value: f,
-                    label: f,
-                  }))}
-                />
+                <div className="space-y-1.5">
+                  <SearchableSelect
+                    label="Select Faculty"
+                    value={faculty}
+                    onChange={(next) => {
+                      if (itcaElection) {
+                        setFaculty(ITCA_ALLOWED_FACULTY);
+                        return;
+                      }
+                      setFaculty(next);
+                      if (
+                        department &&
+                        next &&
+                        !getFacultyMajors(next).includes(department)
+                      ) {
+                        setDepartment("");
+                      }
+                    }}
+                    placeholder="Select Faculty"
+                    disabled={itcaElection}
+                    options={facultyOptions.map((f) => ({
+                      value: f,
+                      label: f,
+                    }))}
+                  />
+                  {itcaElection ? (
+                    <p className="text-xs text-muted-foreground">
+                      ITCA candidates must be from School of Information,
+                      Technology & Communications only.
+                    </p>
+                  ) : null}
+                </div>
                 <SearchableSelect
                   label="Select Major"
                   value={department}
                   onChange={(major) => {
                     setDepartment(major);
+                    if (itcaElection) {
+                      setFaculty(ITCA_ALLOWED_FACULTY);
+                      return;
+                    }
                     if (!faculty && major) setFaculty(getMajorFaculty(major));
                   }}
                   placeholder="Select Major"
@@ -761,7 +843,7 @@ export default function CandidatesPage() {
                   label="Party"
                   value={party}
                   onChange={(next) => {
-                    const nextParty = next as "Alliance" | "Coalition";
+                    const nextParty = normParty(next);
                     setParty(nextParty);
                     // Drop the seat if this party already filled it.
                     if (position && partyOwnsPosition(position, nextParty)) {
@@ -780,7 +862,7 @@ export default function CandidatesPage() {
                     }
                   }}
                   searchable={false}
-                  options={PARTIES.map((p) => ({
+                  options={partyOptions.map((p) => ({
                     value: p.value,
                     label: p.value,
                     icon: (

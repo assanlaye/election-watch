@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
 import {
   findElectionForPublic,
@@ -12,6 +11,7 @@ import {
   projectUserAppData,
   tallyBallots,
 } from "@/lib/electionLogic";
+import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 const schema = z
@@ -44,9 +44,6 @@ export function OPTIONS(req: NextRequest) {
 
 /** Publish uncapped results for one station (merged) or all stations. */
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-
   const json = await req.json().catch(() => null);
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
@@ -55,6 +52,14 @@ export async function POST(req: NextRequest) {
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
     );
   }
+
+  const access = await requireElectionAccess(
+    req,
+    parsed.data.electionId,
+    ["chairman", "unit_admin"],
+  );
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx: auth } = access;
 
   const election = await findElectionForPublic({
     electionId: parsed.data.electionId,

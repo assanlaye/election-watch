@@ -1,5 +1,6 @@
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BellRing } from "lucide-react-native";
 
 import { AppMenu } from "@/components/AppMenu";
@@ -8,18 +9,25 @@ import { UserProfileButton } from "@/components/UserProfileButton";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
+const HEADER_ROW_HEIGHT = 56;
+
 export function AppHeader() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useThemeColors();
   const {
     data: { announcements },
   } = usePublicAppData();
   const count = announcements.length;
+  // Extra gap below the notch / status bar so the title clears the device frame.
+  const topPad = Math.max(insets.top, 12) + 10;
 
   return (
     <View
-      className="h-16 flex-row items-center justify-between border-b px-3"
+      className="flex-row items-center justify-between border-b px-3"
       style={{
+        paddingTop: topPad,
+        height: HEADER_ROW_HEIGHT + topPad,
         backgroundColor: colors.card,
         borderBottomColor: colors.border,
       }}
@@ -34,8 +42,8 @@ export function AppHeader() {
           position: "absolute",
           left: 0,
           right: 0,
-          top: 0,
-          bottom: 0,
+          top: topPad,
+          height: HEADER_ROW_HEIGHT,
           alignItems: "center",
           justifyContent: "center",
         }}

@@ -277,13 +277,21 @@ export default function DashboardPage() {
   );
   const partyVoteSource =
     presidentRace.length > 0 ? presidentRace : data.topCandidates;
+  const partyColorByName: Record<string, string> = {
+    Alliance: "#d50000",
+    Coalition: "#1565c0",
+    "Team Dynamic": "#d50000",
+    "Innovation and Excellence Team": "#1565c0",
+  };
+
   const partyTotals = partyVoteSource.reduce(
     (acc, c) => {
-      if (c.party === "Coalition") acc.Coalition += c.votes;
-      else if (c.party === "Alliance") acc.Alliance += c.votes;
+      const party = (c.party || "").trim();
+      if (!party || party === "Independent") return acc;
+      acc[party] = (acc[party] || 0) + c.votes;
       return acc;
     },
-    { Alliance: 0, Coalition: 0 },
+    {} as Record<string, number>,
   );
 
   // How many positions each party currently leads.
@@ -292,27 +300,22 @@ export default function DashboardPage() {
       const peers = data.topCandidates.filter((p) => p.position === c.position);
       const leader = [...peers].sort((a, b) => b.votes - a.votes)[0];
       if (!leader || leader.id !== c.id) return acc;
-      if (c.party === "Coalition") acc.Coalition += 1;
-      else if (c.party === "Alliance") acc.Alliance += 1;
+      const party = (c.party || "").trim();
+      if (!party || party === "Independent") return acc;
+      acc[party] = (acc[party] || 0) + 1;
       return acc;
     },
-    { Alliance: 0, Coalition: 0 },
+    {} as Record<string, number>,
   );
 
-  const partyRows = [
-    {
-      name: "Alliance",
-      votes: partyTotals.Alliance,
-      seats: seatsLeading.Alliance,
-      color: "#d50000",
-    },
-    {
-      name: "Coalition",
-      votes: partyTotals.Coalition,
-      seats: seatsLeading.Coalition,
-      color: "#1565c0",
-    },
-  ].sort((a, b) => b.votes - a.votes || b.seats - a.seats);
+  const partyRows = Object.keys({ ...partyTotals, ...seatsLeading })
+    .map((name) => ({
+      name,
+      votes: partyTotals[name] || 0,
+      seats: seatsLeading[name] || 0,
+      color: partyColorByName[name] || "#162B5A",
+    }))
+    .sort((a, b) => b.votes - a.votes || b.seats - a.seats);
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -325,25 +328,33 @@ export default function DashboardPage() {
             className="absolute inset-0 h-full w-full object-cover opacity-55"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-election-navy/95 via-election-navy/80 to-election-navy/35" />
+          {data.election.status === "open" ? (
+            <span
+              className="absolute right-4 top-4 z-10 flex h-3 w-3"
+              aria-label="Live open election"
+              title="Live"
+            >
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-70" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/50 [animation-delay:0.35s]" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)]" />
+            </span>
+          ) : null}
           <div className="relative flex min-h-0 flex-col justify-between gap-3 p-3.5 md:p-4">
             <div className="flex flex-col items-start gap-2.5">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/70">
-                  Live command center
-                </p>
-                <h1 className="mt-0.5 max-w-lg text-lg font-extrabold tracking-tight text-white md:text-xl">
+                <h1 className="max-w-lg text-lg font-extrabold tracking-tight text-white md:text-xl">
                   {data.election.title} Elections {data.election.year}.
                 </h1>
               </div>
-              <div className="rounded-xl border border-white/15 bg-black/25 px-3 py-2 backdrop-blur">
-                <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-white/65">
+              <div className="px-0 py-1">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/65">
                   {countdown.closed
                     ? "Ended"
                     : data.election.closesAt
                       ? "Ends in"
                       : "No end time set"}
                 </p>
-                <div className="flex gap-1.5">
+                <div className="flex gap-4">
                   {[
                     { label: "Hours", value: countdown.hours },
                     { label: "Minutes", value: countdown.minutes },
@@ -351,12 +362,12 @@ export default function DashboardPage() {
                   ].map((cell) => (
                     <div
                       key={cell.label}
-                      className="min-w-[64px] rounded-lg bg-white/10 px-2.5 py-1.5 text-center"
+                      className="min-w-[64px] text-center"
                     >
-                      <p className="font-mono text-xl font-extrabold tabular-nums leading-none text-white">
+                      <p className="font-mono text-3xl font-extrabold tabular-nums leading-none text-white md:text-4xl">
                         {cell.value}
                       </p>
-                      <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-white/65">
+                      <p className="mt-1.5 text-[11px] font-bold uppercase tracking-wide text-white/65">
                         {cell.label}
                       </p>
                     </div>

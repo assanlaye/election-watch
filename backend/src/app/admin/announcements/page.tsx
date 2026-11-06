@@ -111,7 +111,10 @@ export default function AnnouncementsPage() {
   const [isChair, setIsChair] = useState(false);
 
   useEffect(() => {
-    setIsChair(getStoredUser()?.role === "chairman");
+    setIsChair(
+      getStoredUser()?.role === "chairman" ||
+        getStoredUser()?.role === "unit_admin",
+    );
   }, []);
 
   async function load(currentElectionId?: string) {

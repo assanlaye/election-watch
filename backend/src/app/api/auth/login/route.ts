@@ -4,6 +4,7 @@ import { z } from "zod";
 import { writeAudit, clientIp } from "@/lib/audit";
 import { signSession, verifyPassword } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
+import { isUniversityAdmin, loadAssignments } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 
@@ -59,6 +60,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const assignments = await loadAssignments(user.id);
+  if (assignments.length === 0) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "No active organization assignment for this account" },
+        { status: 403 },
+      ),
+    );
+  }
+
   const token = await signSession({
     sub: user.id,
     username: user.username,
@@ -75,6 +87,8 @@ export async function POST(req: NextRequest) {
     ip,
   });
 
+  const activeUnitCode = assignments[0]!.unitCode;
+
   return withCors(
     req,
     Response.json({
@@ -83,6 +97,9 @@ export async function POST(req: NextRequest) {
         id: user.id,
         username: user.username,
         role: user.role,
+        isUniversityAdmin: isUniversityAdmin(user.role, assignments),
+        activeUnitCode,
+        assignments,
       },
     }),
   );

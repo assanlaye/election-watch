@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 
+# Next.js (web/ marketing + backend/)
+.next/
+out/
+
 # Expo / Metro
 .expo/
 dist/

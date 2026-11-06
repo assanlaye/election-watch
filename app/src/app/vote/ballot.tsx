@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -20,8 +20,8 @@ import { PillArrowButton } from "@/components/PillArrowButton";
 import { VoteCandidateCard } from "@/components/VoteCandidateCard";
 import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
-import { POSITIONS } from "@/data/types";
-import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { POSITIONS, type Candidate, type UserAppData } from "@/data/types";
+import { fetchPublicAppData } from "@/lib/api";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
@@ -31,11 +31,13 @@ export default function VoteBallotScreen() {
   const { colors } = useThemeColors();
   const { userId } = useAuth();
   const { user } = useUser();
-  const {
-    data: { candidates },
-  } = usePublicAppData();
 
   const pollingStation = useBallotStore((s) => s.pollingStation);
+  const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
+  const electionId = useBallotStore((s) => s.electionId);
+  const eligibleElections = useBallotStore((s) => s.eligibleElections);
+  const setElectionId = useBallotStore((s) => s.setElectionId);
+  const loadEligibleElections = useBallotStore((s) => s.loadEligibleElections);
   const selections = useBallotStore((s) => s.selections);
   const positionIndex = useBallotStore((s) => s.positionIndex);
   const phase = useBallotStore((s) => s.phase);
@@ -48,6 +50,9 @@ export default function VoteBallotScreen() {
   const backToBallot = useBallotStore((s) => s.backToBallot);
   const submit = useBallotStore((s) => s.submit);
 
+  const [ballotData, setBallotData] = useState<UserAppData | null>(null);
+  const candidates: Candidate[] = ballotData?.candidates ?? [];
+
   const voterKey =
     userId ||
     (typeof user?.unsafeMetadata?.matNumber === "string"
@@ -55,6 +60,28 @@ export default function VoteBallotScreen() {
       : "") ||
     user?.primaryEmailAddress?.emailAddress ||
     "";
+
+  useEffect(() => {
+    if (homeUnitCode) void loadEligibleElections();
+  }, [homeUnitCode, loadEligibleElections]);
+
+  useEffect(() => {
+    if (!electionId) {
+      setBallotData(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchPublicAppData({ electionId })
+      .then((res) => {
+        if (!cancelled) setBallotData(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setBallotData(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [electionId]);
 
   const ballotPositions = useMemo(
     () =>
@@ -136,8 +163,8 @@ export default function VoteBallotScreen() {
     else router.replace("/home");
   };
 
-  // Already cast or no station (except done) — keep done reachable
-  if (!cast && !pollingStation && phase !== "done") {
+  // Already cast or no home association (except done) — keep done reachable
+  if (!cast && !homeUnitCode && phase !== "done") {
     return (
       <View
         style={{
@@ -155,7 +182,7 @@ export default function VoteBallotScreen() {
             textAlign: "center",
           }}
         >
-          Choose a polling station first.
+          Confirm your home association first.
         </AppText>
         <Pressable
           onPress={() => router.replace("/vote")}
@@ -167,7 +194,7 @@ export default function VoteBallotScreen() {
               color: BrandColors.electionNavy,
             }}
           >
-            Back to stations
+            Back to associations
           </AppText>
         </Pressable>
       </View>
@@ -180,7 +207,7 @@ export default function VoteBallotScreen() {
         style={{
           flex: 1,
           backgroundColor: colors.background,
-          paddingTop: insets.top + 16,
+          paddingTop: Math.max(insets.top, 20) + 18,
           paddingBottom: insets.bottom + 24,
           paddingHorizontal: 24,
           alignItems: "center",
@@ -295,7 +322,7 @@ export default function VoteBallotScreen() {
         {/* Title sits on gradient — sheet starts below */}
         <View
           style={{
-            paddingTop: insets.top + 20,
+            paddingTop: Math.max(insets.top, 20) + 18,
             paddingHorizontal: 16,
             paddingBottom: 18,
             flexDirection: "row",
@@ -328,7 +355,7 @@ export default function VoteBallotScreen() {
             >
               Review your ballot
             </AppText>
-            {pollingStation ? (
+            {homeUnitCode ? (
               <AppText
                 numberOfLines={2}
                 style={{
@@ -339,7 +366,10 @@ export default function VoteBallotScreen() {
                   color: "rgba(255,255,255,0.78)",
                 }}
               >
-                {pollingStation}
+                Home: {homeUnitCode}
+                {ballotData?.electionType
+                  ? ` · Ballot: ${ballotData.electionType}`
+                  : ""}
               </AppText>
             ) : null}
           </View>
@@ -511,7 +541,12 @@ export default function VoteBallotScreen() {
               labelColor="#ffffff"
               disabled={submitting}
               onPress={() => {
-                void submit(voterKey).catch((err) => {
+                const station =
+                  ballotData?.pollingStations?.[0]?.name ||
+                  pollingStation ||
+                  homeUnitCode ||
+                  undefined;
+                void submit(voterKey, station ?? undefined).catch((err) => {
                   Alert.alert(
                     "Ballot not submitted",
                     err instanceof Error ? err.message : "Try again",
@@ -535,9 +570,65 @@ export default function VoteBallotScreen() {
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: colors.background,
+          padding: 24,
+          gap: 16,
         }}
       >
-        <ActivityIndicator color={BrandColors.electionNavy} />
+        {eligibleElections.length > 0 ? (
+          <>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 18,
+                color: colors.foreground,
+                textAlign: "center",
+              }}
+            >
+              Choose an election to vote
+            </AppText>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_400Regular",
+                fontSize: 14,
+                color: colors.mutedForeground,
+                textAlign: "center",
+              }}
+            >
+              You may cast ballots for UTGSU and {homeUnitCode} only.
+            </AppText>
+            <View style={{ width: "100%", gap: 10, marginTop: 8 }}>
+              {eligibleElections.map((el) => (
+                <Pressable
+                  key={el.id}
+                  onPress={() => setElectionId(el.id)}
+                  style={{
+                    borderRadius: 14,
+                    paddingVertical: 14,
+                    paddingHorizontal: 16,
+                    backgroundColor:
+                      electionId === el.id
+                        ? BrandColors.electionNavy
+                        : colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <AppText
+                    style={{
+                      fontFamily: "PlusJakartaSans_700Bold",
+                      color:
+                        electionId === el.id ? "#ffffff" : colors.foreground,
+                    }}
+                  >
+                    {el.type || el.title} {el.year}
+                  </AppText>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <ActivityIndicator color={BrandColors.electionNavy} />
+        )}
       </View>
     );
   }
@@ -557,6 +648,45 @@ export default function VoteBallotScreen() {
         totalSteps={totalSteps}
         percentComplete={percentComplete}
       />
+      {eligibleElections.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            gap: 8,
+          }}
+        >
+          {eligibleElections.map((el) => {
+            const active = el.id === electionId;
+            return (
+              <Pressable
+                key={el.id}
+                onPress={() => setElectionId(el.id)}
+                style={{
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  backgroundColor: active
+                    ? BrandColors.electionNavy
+                    : colors.muted,
+                }}
+              >
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 13,
+                    color: active ? "#ffffff" : colors.foreground,
+                  }}
+                >
+                  {el.type || el.title}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
       <View style={{ flex: 1 }} onLayout={onListLayout}>
         <ScrollView
           style={{ flex: 1 }}
@@ -615,7 +745,7 @@ function BallotHeader({
   return (
     <View
       style={{
-        paddingTop: insetTop + 8,
+        paddingTop: Math.max(insetTop, 20) + 18,
         paddingHorizontal: 16,
         paddingBottom: showProgress ? 14 : 12,
         backgroundColor: colors.background,
@@ -624,17 +754,41 @@ function BallotHeader({
     >
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
+          height: 40,
+          justifyContent: "center",
         }}
       >
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <AppText
+            numberOfLines={1}
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              fontSize: 17,
+              color: colors.foreground,
+              textAlign: "center",
+              paddingHorizontal: 48,
+            }}
+          >
+            {title}
+          </AppText>
+        </View>
         {onBack ? (
           <Pressable
             onPress={onBack}
             hitSlop={8}
             accessibilityLabel="Back"
             style={({ pressed }) => ({
+              alignSelf: "flex-start",
+              zIndex: 2,
               opacity: pressed ? 0.92 : 1,
             })}
           >
@@ -662,17 +816,6 @@ function BallotHeader({
             </LinearGradient>
           </Pressable>
         ) : null}
-        <AppText
-          numberOfLines={1}
-          style={{
-            flex: 1,
-            fontFamily: "PlusJakartaSans_700Bold",
-            fontSize: 17,
-            color: colors.foreground,
-          }}
-        >
-          {title}
-        </AppText>
       </View>
 
       {showProgress ? (

@@ -1,8 +1,7 @@
 import { NextRequest } from "next/server";
 
-import { requireAuth } from "@/lib/auth";
-import { preflight, withCors } from "@/lib/cors";
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
+import { preflight, withCors } from "@/lib/cors";
 import {
   findElectionForPublic,
   latestRelease,
@@ -11,6 +10,11 @@ import {
   tallyBallots,
   talliesFromRelease,
 } from "@/lib/electionLogic";
+import {
+  electionInScope,
+  findScopedElection,
+  requireAdminContext,
+} from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 export function OPTIONS(req: NextRequest) {
@@ -18,26 +22,37 @@ export function OPTIONS(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
+  const ctx = await requireAdminContext(req, ["chairman", "unit_admin"]);
+  if (ctx instanceof Response) return withCors(req, ctx);
 
-  const electionId = new URL(req.url).searchParams.get("electionId");
-  const election = await findElectionForPublic({ electionId });
-  if (!election) {
+  const url = new URL(req.url);
+  const electionId = url.searchParams.get("electionId");
+  const unit = url.searchParams.get("unit") || url.searchParams.get("type");
+
+  const election = await findScopedElection(ctx, { electionId, type: unit });
+  if (!election || !electionInScope(election, ctx)) {
     return withCors(
       req,
       Response.json({ error: "No election found" }, { status: 404 }),
     );
   }
 
-  const ballots = await loadBallots(election.id);
+  const full = await findElectionForPublic({ electionId: election.id });
+  if (!full) {
+    return withCors(
+      req,
+      Response.json({ error: "No election found" }, { status: 404 }),
+    );
+  }
+
+  const ballots = await loadBallots(full.id);
   const live = tallyBallots(ballots);
-  const release = await latestRelease(election.id);
+  const release = await latestRelease(full.id);
   const published = talliesFromRelease(ballots, release);
-  const projection = projectUserAppData(election, live, { published: true });
+  const projection = projectUserAppData(full, live, { published: true });
 
   const pendingAnnouncements = await prisma.announcement.count({
-    where: { electionId: election.id, approvalStatus: "pending" },
+    where: { electionId: full.id, approvalStatus: "pending" },
   });
   const recentAudit = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
@@ -48,24 +63,29 @@ export async function GET(req: NextRequest) {
     req,
     Response.json({
       election: {
-        id: election.id,
-        title: election.title,
-        year: election.year,
-        type: election.type,
-        status: election.status,
-        resultsPublishedAt: election.resultsPublishedAt,
-        resultsSnapshotHash: election.resultsSnapshotHash,
-        closesAt: election.closesAt,
+        id: full.id,
+        title: full.title,
+        year: full.year,
+        type: full.type,
+        status: full.status,
+        resultsPublishedAt: full.resultsPublishedAt,
+        resultsSnapshotHash: full.resultsSnapshotHash,
+        closesAt: full.closesAt,
+      },
+      scope: {
+        isUniversityAdmin: ctx.isUniversityAdmin,
+        assignments: ctx.assignments,
+        activeUnitCode: full.type || full.title,
       },
       metrics: {
         recordedTotalVotes: live.ballotCount,
         publishedVotes: published.ballotCount,
         recordedInvalidVotes: 0,
-        registeredVoters: election.registeredVoters,
+        registeredVoters: full.registeredVoters,
         pendingSubmissions: 0,
         pendingAnnouncements,
         candidateCount: projection.candidates.length,
-        stationCount: election.stations.length,
+        stationCount: full.stations.length,
       },
       topCandidates: [...projection.candidates]
         .sort((a, b) => b.votes - a.votes)

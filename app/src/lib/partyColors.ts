@@ -19,12 +19,30 @@ export const INDEPENDENT_COLORS = [
   "#ea580c",
 ] as const;
 
+/** Known party display colors (UTGSU + ITCA dummy camps). */
+export const PARTY_COLOR_BY_NAME: Record<string, string> = {
+  Alliance: BrandColors.alliance,
+  Coalition: BrandColors.coalition,
+  "Team Dynamic": "#d50000",
+  "Innovation and Excellence Team": "#1565c0",
+};
+
+export function getPartyColor(partyName: string | undefined | null): string | null {
+  if (!partyName) return null;
+  const direct = PARTY_COLOR_BY_NAME[partyName];
+  if (direct) return direct;
+  const key = Object.keys(PARTY_COLOR_BY_NAME).find(
+    (name) => name.toLowerCase() === partyName.trim().toLowerCase(),
+  );
+  return key ? PARTY_COLOR_BY_NAME[key]! : null;
+}
+
 export function getCandidateBarColor(
   candidate: Candidate,
   positionCandidates: Candidate[],
 ): string {
-  if (candidate.party === "Alliance") return BrandColors.alliance;
-  if (candidate.party === "Coalition") return BrandColors.coalition;
+  const partyColor = getPartyColor(candidate.party);
+  if (partyColor) return partyColor;
 
   if (
     candidate.independentColor &&

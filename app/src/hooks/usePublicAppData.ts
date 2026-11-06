@@ -6,7 +6,9 @@ export function usePublicAppData() {
   const data = usePublicStore((state) => state.data);
   const isLoading = usePublicStore((state) => state.isLoading);
   const selectedYear = usePublicStore((state) => state.selectedYear);
+  const selectedUnion = usePublicStore((state) => state.selectedUnion);
   const setSelectedYear = usePublicStore((state) => state.setSelectedYear);
+  const setSelectedUnion = usePublicStore((state) => state.setSelectedUnion);
   const source = usePublicStore((state) => state.source);
   const error = usePublicStore((state) => state.error);
   const refreshStore = usePublicStore((state) => state.refresh);
@@ -23,7 +25,9 @@ export function usePublicAppData() {
     data,
     isLoading,
     selectedYear,
+    selectedUnion,
     setSelectedYear,
+    setSelectedUnion,
     source,
     error,
     refresh,

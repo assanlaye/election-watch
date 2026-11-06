@@ -2,8 +2,16 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
+import {
+  partiesForElection,
+  resolveFacultyForElection,
+} from "@/lib/electionRules";
+import {
+  requireAdminContext,
+  requireElectionAccess,
+  scopedElectionWhere,
+} from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 export function OPTIONS(req: NextRequest) {
@@ -11,18 +19,24 @@ export function OPTIONS(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAuth(req);
-  if (auth instanceof Response) return withCors(req, auth);
+  const ctx = await requireAdminContext(req);
+  if (ctx instanceof Response) return withCors(req, ctx);
 
   const electionId = new URL(req.url).searchParams.get("electionId");
+  if (electionId) {
+    const access = await requireElectionAccess(req, electionId);
+    if (access instanceof Response) return withCors(req, access);
+  }
+
   const candidates = await prisma.candidate.findMany({
-    where: electionId ? { electionId } : undefined,
+    where: electionId
+      ? { electionId }
+      : { election: scopedElectionWhere(ctx) },
     orderBy: [{ position: "asc" }, { name: "asc" }],
   });
   return withCors(req, Response.json({ candidates }));
 }
 
-const PARTIES = ["Alliance", "Coalition"] as const;
 const GENDERS = ["Male", "Female"] as const;
 
 const createSchema = z.object({
@@ -31,7 +45,7 @@ const createSchema = z.object({
   position: z.string().min(1),
   department: z.string().optional(),
   faculty: z.string().optional(),
-  party: z.enum(PARTIES).default("Alliance"),
+  party: z.string().min(1),
   gender: z.enum(GENDERS),
   photoUrl: z.string().nullable().optional(),
   bannerImageUrl: z.string().nullable().optional(),
@@ -44,9 +58,6 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-
   const json = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
@@ -56,17 +67,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const election = await prisma.election.findUnique({
-    where: { id: parsed.data.electionId },
-  });
-  if (!election) {
+  const access = await requireElectionAccess(
+    req,
+    parsed.data.electionId,
+    ["chairman", "unit_admin"],
+  );
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx, election } = access;
+
+  const allowedParties = partiesForElection(election);
+  if (
+    !allowedParties.some(
+      (p) => p.toLowerCase() === parsed.data.party.trim().toLowerCase(),
+    )
+  ) {
     return withCors(
       req,
-      Response.json({ error: "Election not found" }, { status: 404 }),
+      Response.json(
+        {
+          error: `Party must be one of: ${allowedParties.join(", ")}`,
+        },
+        { status: 400 },
+      ),
     );
   }
 
-  // One nominee per party per seat (Alliance + Coalition allowed; not two from same party).
+  const facultyResolved = resolveFacultyForElection(
+    election,
+    parsed.data.faculty,
+  );
+  if (facultyResolved.error) {
+    return withCors(
+      req,
+      Response.json({ error: facultyResolved.error }, { status: 400 }),
+    );
+  }
+
+  // One nominee per party per seat (exactly two camps allowed).
   const sameSeat = await prisma.candidate.findMany({
     where: {
       electionId: parsed.data.electionId,
@@ -93,7 +130,7 @@ export async function POST(req: NextRequest) {
       req,
       Response.json(
         {
-          error: `${parsed.data.position} already has Alliance and Coalition nominees.`,
+          error: `${parsed.data.position} already has nominees from both parties.`,
         },
         { status: 409 },
       ),
@@ -106,7 +143,7 @@ export async function POST(req: NextRequest) {
       name: parsed.data.name,
       position: parsed.data.position,
       department: parsed.data.department ?? "",
-      faculty: parsed.data.faculty ?? "",
+      faculty: facultyResolved.faculty,
       party: parsed.data.party,
       gender: parsed.data.gender,
       independentColor: null,
@@ -122,8 +159,8 @@ export async function POST(req: NextRequest) {
   });
 
   await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "candidate.create",
     entityType: "Candidate",
     entityId: candidate.id,
@@ -131,6 +168,5 @@ export async function POST(req: NextRequest) {
     after: candidate,
     ip: clientIp(req.headers),
   });
-
   return withCors(req, Response.json({ candidate }, { status: 201 }));
 }

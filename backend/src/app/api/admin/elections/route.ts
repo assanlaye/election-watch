@@ -2,9 +2,13 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
 import { ELECTION_TYPES } from "@/lib/electionTypes";
+import {
+  electionInScope,
+  requireAdminContext,
+  scopedElectionWhere,
+} from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 export function OPTIONS(req: NextRequest) {
@@ -12,13 +16,28 @@ export function OPTIONS(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAuth(req);
-  if (auth instanceof Response) return withCors(req, auth);
+  const ctx = await requireAdminContext(req);
+  if (ctx instanceof Response) return withCors(req, ctx);
 
   const elections = await prisma.election.findMany({
+    where: scopedElectionWhere(ctx),
     orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
   });
-  return withCors(req, Response.json({ elections, types: ELECTION_TYPES }));
+
+  const types = ELECTION_TYPES.filter((t) =>
+    ctx.allowedUnitCodes.includes(t),
+  );
+
+  return withCors(
+    req,
+    Response.json({
+      elections,
+      types,
+      assignments: ctx.assignments,
+      isUniversityAdmin: ctx.isUniversityAdmin,
+      allowedUnitCodes: ctx.allowedUnitCodes,
+    }),
+  );
 }
 
 const createSchema = z.object({
@@ -31,8 +50,8 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
+  const ctx = await requireAdminContext(req, ["chairman", "unit_admin"]);
+  if (ctx instanceof Response) return withCors(req, ctx);
 
   const json = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(json);
@@ -43,11 +62,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const type = ELECTION_TYPES.includes(
+  let type = ELECTION_TYPES.includes(
     parsed.data.type as (typeof ELECTION_TYPES)[number],
   )
     ? parsed.data.type
     : parsed.data.title;
+
+  if (!ctx.allowedUnitCodes.includes(type)) {
+    type = ctx.allowedUnitCodes[0]!;
+  }
+
+  if (!electionInScope({ type, title: parsed.data.title }, ctx)) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "You can only create elections for your assigned organization" },
+        { status: 403 },
+      ),
+    );
+  }
+
+  const unit = await prisma.organizationUnit.findUnique({
+    where: { code: type },
+  });
 
   const existing = await prisma.election.findUnique({
     where: {
@@ -90,6 +127,7 @@ export async function POST(req: NextRequest) {
         title: parsed.data.title,
         year: parsed.data.year,
         type,
+        organizationUnitId: unit?.id,
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
         closesAt,
@@ -97,8 +135,8 @@ export async function POST(req: NextRequest) {
     });
 
     await writeAudit({
-      actorId: auth.userId,
-      actorUsername: auth.session.username,
+      actorId: ctx.userId,
+      actorUsername: ctx.session.username,
       action: "election.create",
       entityType: "Election",
       entityId: election.id,

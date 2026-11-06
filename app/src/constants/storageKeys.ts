@@ -5,4 +5,6 @@ export const STORAGE_KEYS = {
   /** Local-only flag: student has submitted a ballot this device/session era */
   ballotCast: "election_watch_ballot_cast_v2",
   ballotStation: "election_watch_ballot_station_v2",
+  /** Confirmed home association for casting (e.g. ITCA). */
+  homeUnit: "election_watch_home_unit_v1",
 } as const;

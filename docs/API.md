@@ -6,7 +6,7 @@ Base URL (dev): `http://localhost:4000`
 
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
-| GET | `/api/public/app-data?year=&electionId=` | none | `UserAppData` projection; vote totals are **0** until results are published |
+| GET | `/api/public/app-data?year=&electionId=` | none | `UserAppData` projection; live tallies while `status=open`, frozen release tallies after publish; drafts stay at **0** |
 
 ## Auth (IEC)
 
@@ -37,7 +37,7 @@ Base URL (dev): `http://localhost:4000`
 
 ## Transparency rules
 
-1. Public tallies gated by `Election.resultsPublishedAt`.
+1. Public tallies: live while election is `open`; frozen to the published release after `resultsPublishedAt`; hidden for drafts.
 2. Publish freezes `resultsSnapshotJson` + `resultsSnapshotHash`.
 3. Mutating admin actions append `AuditLog` rows.
 4. Expo `/vote` is a local practice ballot — it must not write server tallies.

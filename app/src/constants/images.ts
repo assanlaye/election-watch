@@ -113,6 +113,25 @@ function isUnknownAvatarPath(path: string) {
   );
 }
 
+function absolutePhotoUri(path: string): string {
+  if (
+    path.startsWith("http://") ||
+    path.startsWith("https://") ||
+    path.startsWith("data:") ||
+    path.startsWith("file:")
+  ) {
+    return path;
+  }
+  // Backend serves portraits from /candidates_profiles/... — need absolute URL on device.
+  if (path.startsWith("/")) {
+    const base =
+      process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
+      "http://localhost:4000";
+    return `${base}${path}`;
+  }
+  return path;
+}
+
 /**
  * Normalize local (`require`) and remote photo values for expo-image.
  * On web, Metro often returns `{ uri: string }` (or a string URL) instead of a numeric asset id.
@@ -138,25 +157,27 @@ export function resolveCandidatePhoto(
     if (!photo.length) return unknown;
     // Backend default path — use the bundled asset on device/web.
     if (isUnknownAvatarPath(photo)) return unknown;
-    return { uri: photo };
+    return { uri: absolutePhotoUri(photo) };
   }
 
   if (typeof photo === "object") {
     if (typeof photo.uri === "string" && photo.uri.length > 0) {
       if (isUnknownAvatarPath(photo.uri)) return unknown;
-      return { uri: photo.uri };
+      return { uri: absolutePhotoUri(photo.uri) };
     }
     if (typeof photo.uri === "number") return photo.uri;
     if (typeof photo.default === "number") return photo.default;
     if (typeof photo.default === "string" && photo.default.length > 0) {
-      return { uri: photo.default };
+      return { uri: absolutePhotoUri(photo.default) };
     }
     if (
       photo.default &&
       typeof photo.default === "object" &&
       typeof (photo.default as { uri?: unknown }).uri === "string"
     ) {
-      return { uri: (photo.default as { uri: string }).uri };
+      return {
+        uri: absolutePhotoUri((photo.default as { uri: string }).uri),
+      };
     }
   }
 

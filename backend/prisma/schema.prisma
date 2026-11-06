@@ -28,6 +28,38 @@ enum ApprovalStatus {
 
 enum AdminRole {
   chairman
+  unit_admin
+}
+
+model OrganizationUnit {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  /// university | association
+  kind      String   @default("association")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  elections   Election[]
+  assignments AdminAssignment[]
+}
+
+model AdminAssignment {
+  id        String   @id @default(cuid())
+  adminId   String
+  unitId    String
+  /// university_chairman | unit_admin
+  role      String   @default("unit_admin")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  admin AdminUser        @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  unit  OrganizationUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([adminId, unitId])
+  @@index([unitId])
 }
 
 model AdminUser {
@@ -41,6 +73,7 @@ model AdminUser {
 
   auditLogs    AuditLog[]
   releases     ResultsRelease[]
+  assignments  AdminAssignment[]
 }
 
 model Election {
@@ -48,6 +81,7 @@ model Election {
   title               String
   year                String
   type                String         @default("UTGSU")
+  organizationUnitId  String?
   status              ElectionStatus @default(draft)
   resultsPublishedAt  DateTime?
   resultsSnapshotJson String?
@@ -57,14 +91,17 @@ model Election {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  candidates    Candidate[]
-  announcements Announcement[]
-  stations      PollingStation[]
-  partyCamps    PartyCamp[]
-  ballots       Ballot[]
-  releases      ResultsRelease[]
+  organizationUnit OrganizationUnit? @relation(fields: [organizationUnitId], references: [id], onDelete: SetNull)
+  candidates       Candidate[]
+  announcements    Announcement[]
+  stations         PollingStation[]
+  partyCamps       PartyCamp[]
+  ballots          Ballot[]
+  releases         ResultsRelease[]
 
   @@unique([title, year])
+  @@index([type, year])
+  @@index([organizationUnitId])
 }
 
 model PartyCamp {
@@ -196,4 +233,22 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([entityType, entityId])
+}
+
+/// Expo push tokens for student devices (announcement fan-out).
+model DevicePushToken {
+  id          String   @id @default(cuid())
+  /// Expo push token (ExponentPushToken[...])
+  token       String   @unique
+  platform    String   @default("")
+  /// Confirmed home association (e.g. ITCA); UTGSU pushes go to all tokens
+  homeUnit    String?
+  clerkUserId String?
+  lastSeenAt  DateTime @default(now())
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, homeUnit])
+  @@index([clerkUserId])
 }

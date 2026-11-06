@@ -69,11 +69,11 @@ function TotalVotesIcon({
 
 const unions = [
   { value: "UTGSU", label: "UTGSU", disabled: false },
+  { value: "ITCA", label: "ITCA", disabled: false },
   { value: "AESSA", label: "AESSA (Coming Soon)", disabled: true },
   { value: "AESA", label: "AESA (Coming Soon)", disabled: true },
   { value: "ECOMANSA", label: "ECOMANSA (Coming Soon)", disabled: true },
   { value: "EDUSA", label: "EDUSA (Coming Soon)", disabled: true },
-  { value: "ITCA", label: "ITCA (Coming Soon)", disabled: true },
   { value: "JSA", label: "JSA (Coming Soon)", disabled: true },
   { value: "LSA", label: "LSA (Coming Soon)", disabled: true },
   { value: "SoSHSA", label: "SoSHSA (Coming Soon)", disabled: true },
@@ -107,14 +107,15 @@ export default function HomeScreen() {
       votingOpen,
     },
     selectedYear,
+    selectedUnion,
     setSelectedYear,
+    setSelectedUnion,
   } = usePublicAppData();
 
   const cast = useBallotStore((s) => s.cast);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
 
   const [activeTab, setActiveTab] = useState<"overview" | "results">("overview");
-  const [selectedUnion, setSelectedUnion] = useState("UTGSU");
   const [facultySearch, setFacultySearch] = useState("");
   const [facultySearchFocused, setFacultySearchFocused] = useState(false);
   const [resultsSubTab, setResultsSubTab] = useState<

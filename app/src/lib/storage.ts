@@ -38,10 +38,19 @@ export async function getBallotStation(): Promise<string | null> {
   return AsyncStorage.getItem(STORAGE_KEYS.ballotStation);
 }
 
+export async function getHomeUnit(): Promise<string | null> {
+  return AsyncStorage.getItem(STORAGE_KEYS.homeUnit);
+}
+
+export async function setHomeUnit(code: string): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEYS.homeUnit, code);
+}
+
 /** Clears local ballot lock so the same account can vote again (testing). */
 export async function clearBallotCast(): Promise<void> {
   await AsyncStorage.multiRemove([
     STORAGE_KEYS.ballotCast,
     STORAGE_KEYS.ballotStation,
+    STORAGE_KEYS.homeUnit,
   ]);
 }

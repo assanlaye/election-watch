@@ -4,6 +4,7 @@ import { z } from "zod";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { hashVoterKey } from "@/lib/electionLogic";
+import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 
@@ -12,6 +13,8 @@ const bodySchema = z.object({
   year: z.string().optional(),
   stationId: z.string().min(1).optional(),
   stationName: z.string().min(1).optional(),
+  /** Confirmed home association from /vote picker (e.g. ITCA). */
+  homeUnit: z.string().min(1).optional(),
   /** Opaque voter identity from the client (Clerk user id preferred). */
   voterKey: z.string().min(8),
   /** position → candidateId */
@@ -67,6 +70,23 @@ export async function POST(req: NextRequest) {
     return withCors(
       req,
       Response.json({ error: "Election is not open for voting" }, { status: 403 }),
+    );
+  }
+  if (
+    !canCastForElectionType(
+      election.type || election.title,
+      parsed.data.homeUnit,
+    )
+  ) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "You can only vote in UTGSU and your confirmed home association",
+        },
+        { status: 403 },
+      ),
     );
   }
   if (election.closesAt && election.closesAt.getTime() <= Date.now()) {

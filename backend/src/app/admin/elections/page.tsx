@@ -93,11 +93,7 @@ export default function ElectionsPage() {
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
-  const utgsuElections = useMemo(
-    () =>
-      elections.filter((el) => el.title === "UTGSU" || el.type === "UTGSU"),
-    [elections],
-  );
+  const visibleElections = useMemo(() => elections, [elections]);
 
   async function load() {
     const res = await api<{ elections: Election[]; types: string[] }>(
@@ -174,14 +170,12 @@ export default function ElectionsPage() {
               label="Union / election"
               value={title}
               onChange={(next) => {
-                if (next !== "UTGSU") return;
                 setTitle(next);
                 setType(next);
               }}
               options={types.map((t) => ({
                 value: t,
-                label: t !== "UTGSU" ? `${t} (soon)` : t,
-                disabled: t !== "UTGSU",
+                label: t,
               }))}
               placeholder="Select union"
             />
@@ -225,9 +219,9 @@ export default function ElectionsPage() {
           </h2>
         </div>
 
-        {utgsuElections.length === 0 ? (
+        {visibleElections.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-muted-foreground md:px-6">
-            No UTGSU elections yet. Create one above.
+            No elections yet. Create one above.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -241,7 +235,7 @@ export default function ElectionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {utgsuElections.map((el) => (
+                {visibleElections.map((el) => (
                   <tr
                     key={el.id}
                     className="border-b border-border last:border-b-0"

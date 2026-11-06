@@ -541,6 +541,7 @@ const camps2025: PartyCamp[] = [
 
 export const utgsu2025Data: UserAppData = {
   electionYear: "2025",
+  electionType: "UTGSU",
   status: "final",
   candidates: candidates2025,
   positions: positions2025,

@@ -105,7 +105,11 @@ export default function CandidateDetailScreen() {
   }
 
   const bannerUri = candidate.bannerImage || DEFAULT_CANDIDATE_BANNER;
-  const photoSource = resolveCandidatePhoto(candidate.photo);
+  const photoSource = resolveCandidatePhoto(
+    candidate.photo,
+    "circle",
+    candidate.name,
+  );
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -172,6 +176,8 @@ export default function CandidateDetailScreen() {
               source={photoSource}
               style={{ width: "100%", height: "100%" }}
               contentFit="cover"
+              cachePolicy="memory-disk"
+              recyclingKey={candidate.id}
             />
           </Pressable>
         </View>

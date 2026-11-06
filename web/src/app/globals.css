@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --navy: #162b5a;
+  --navy-deep: #0a1e8a;
+  --gold: #f5c518;
+  --green: #2e9e3e;
+  --ground: #f4f6f9;
+  --ink: #0f1729;
+  --mute: #6b7285;
+  --line: #d9dee8;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--gold) 55%, white);
+  color: var(--ink);
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  animation: reveal-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-delay-1 {
+  animation-delay: 0.12s;
+}
+
+.reveal-delay-2 {
+  animation-delay: 0.24s;
+}
+
+.reveal-delay-3 {
+  animation-delay: 0.36s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal,
+  .animate-rise-in,
+  .animate-fade-in,
+  .animate-phone-float {
+    animation: none !important;
+  }
+}

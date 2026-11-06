@@ -96,28 +96,61 @@ const electionInclude = {
 export async function findElectionForPublic(params?: {
   electionId?: string | null;
   year?: string | null;
+  /** Organization / union code (UTGSU, ITCA, …). */
+  type?: string | null;
 }) {
+  const typeFilter = params?.type?.trim()
+    ? {
+        OR: [
+          { type: params.type.trim() },
+          { title: params.type.trim() },
+          { organizationUnit: { code: params.type.trim() } },
+        ],
+      }
+    : null;
+
   if (params?.electionId) {
     return prisma.election.findUnique({
       where: { id: params.electionId },
       include: electionInclude,
     });
   }
-  if (params?.year) {
-    return prisma.election.findFirst({
-      where: { year: params.year },
-      orderBy: { updatedAt: "desc" },
+
+  if (params?.year || typeFilter) {
+    // Year-only (no type): prefer UTGSU for backward compatibility.
+    const where = {
+      ...(params?.year ? { year: params.year } : {}),
+      ...(typeFilter
+        ? typeFilter
+        : params?.year
+          ? { OR: [{ type: "UTGSU" }, { title: "UTGSU" }] }
+          : {}),
+    };
+    const match = await prisma.election.findFirst({
+      where,
+      orderBy: [{ updatedAt: "desc" }],
       include: electionInclude,
     });
+    if (match) return match;
+    // Fallback if no UTGSU row for that year.
+    if (params?.year && !typeFilter) {
+      return prisma.election.findFirst({
+        where: { year: params.year },
+        orderBy: [{ updatedAt: "desc" }],
+        include: electionInclude,
+      });
+    }
+    return match;
   }
 
-  // Prefer an election students can vote in right now.
+  // Prefer an election students can vote in right now (UTGSU first).
   const now = new Date();
   const votingOpen = await prisma.election.findFirst({
     where: {
       status: "open",
       resultsPublishedAt: null,
       closesAt: { gt: now },
+      OR: [{ type: "UTGSU" }, { title: "UTGSU" }],
     },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
     include: electionInclude,
@@ -133,6 +166,32 @@ export async function findElectionForPublic(params?: {
 
   return prisma.election.findFirst({
     orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
+    include: electionInclude,
+  });
+}
+
+/** Open elections a voter may cast in: UTGSU + optional home association. */
+export async function findEligibleOpenElections(homeUnit?: string | null) {
+  const now = new Date();
+  const codes = ["UTGSU"];
+  const home = homeUnit?.trim();
+  if (home && home.toUpperCase() !== "UTGSU") codes.push(home);
+
+  return prisma.election.findMany({
+    where: {
+      status: "open",
+      OR: [
+        { type: { in: codes } },
+        { title: { in: codes } },
+        { organizationUnit: { code: { in: codes } } },
+      ],
+      AND: [
+        {
+          OR: [{ closesAt: null }, { closesAt: { gt: now } }],
+        },
+      ],
+    },
+    orderBy: [{ type: "asc" }, { year: "desc" }],
     include: electionInclude,
   });
 }
@@ -280,9 +339,12 @@ type ElectionBundle = Election & {
 export function projectUserAppData(
   election: ElectionBundle,
   tallies: Tallies,
-  options?: { published: boolean },
+  options?: { published: boolean; revealVotes?: boolean },
 ): UserAppData {
   const published = options?.published ?? Boolean(election.resultsPublishedAt);
+  const revealVotes =
+    options?.revealVotes ??
+    (published || election.status === "open");
 
   const candidates: PublicCandidate[] = election.candidates.map((c) => {
     let achievements: unknown[] = [];
@@ -307,7 +369,7 @@ export function projectUserAppData(
       manifestoPdfName: c.manifestoPdfName ?? undefined,
       shortManifesto: c.shortManifesto,
       achievements,
-      votes: published ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
+      votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
       year: c.yearLevel,
     };
   });
@@ -338,6 +400,7 @@ export function projectUserAppData(
   return {
     electionId: election.id,
     electionYear: election.year,
+    electionType: election.type || election.title,
     status:
       election.status === "open" && !published ? "live" : "final",
     resultsPublishedAt: election.resultsPublishedAt?.toISOString() ?? null,
@@ -361,10 +424,10 @@ export function projectUserAppData(
       logoDataUrl: c.logoDataUrl ?? undefined,
       isActive: c.isActive,
     })),
-    recordedTotalVotes: published ? tallies.ballotCount : 0,
+    recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,
     recordedInvalidVotes: 0,
     registeredVoters: election.registeredVoters,
-    approvedStationVoteTotalsByName: published
+    approvedStationVoteTotalsByName: revealVotes
       ? tallies.totalsByStationName
       : {},
   };

@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
+import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -16,10 +16,14 @@ export function OPTIONS(req: NextRequest) {
   return preflight(req);
 }
 
-export async function PATCH(req: NextRequest, ctx: Ctx) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-  const { id } = await ctx.params;
+export async function PATCH(req: NextRequest, routeCtx: Ctx) {
+  const { id } = await routeCtx.params;
+  const access = await requireElectionAccess(req, id, [
+    "chairman",
+    "unit_admin",
+  ]);
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx } = access;
 
   const before = await prisma.election.findUnique({
     where: { id },
@@ -74,8 +78,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   });
 
   await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "election.status",
     entityType: "Election",
     entityId: id,

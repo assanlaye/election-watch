@@ -37,6 +37,13 @@
       "expo-secure-store",
       "@clerk/expo",
       [
+        "expo-notifications",
+        {
+          "color": "#d50000",
+          "defaultChannel": "announcements"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow Election Watch to access your photos to set a profile picture."

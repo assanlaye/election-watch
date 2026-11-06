@@ -7,6 +7,7 @@ import {
   latestRelease,
   loadBallots,
   projectUserAppData,
+  tallyBallots,
   talliesFromRelease,
 } from "@/lib/electionLogic";
 import { rateLimit } from "@/lib/rateLimit";
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest) {
   const election = await findElectionForPublic({
     electionId: searchParams.get("electionId"),
     year: searchParams.get("year"),
+    type: searchParams.get("type") || searchParams.get("unit"),
   });
   if (!election) {
     return withCors(
@@ -44,10 +46,20 @@ export async function GET(req: NextRequest) {
   }
 
   const published = Boolean(election.resultsPublishedAt);
-  const ballots = published ? await loadBallots(election.id) : [];
-  const release = published ? await latestRelease(election.id) : null;
-  const tallies = talliesFromRelease(ballots, release);
-  const data = projectUserAppData(election, tallies, { published });
+  // Live open races expose running tallies; drafts stay hidden until publish.
+  const revealVotes = published || election.status === "open";
+  const ballots = revealVotes ? await loadBallots(election.id) : [];
+  const tallies = published
+    ? talliesFromRelease(ballots, await latestRelease(election.id))
+    : tallyBallots(ballots, {
+        stationIds: null,
+        maxBallots: null,
+        perStationCaps: null,
+      });
+  const data = projectUserAppData(election, tallies, {
+    published,
+    revealVotes,
+  });
 
   return withCors(req, Response.json({ data, source: "api" }));
 }

@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
 import {
   findElectionForPublic,
@@ -11,6 +10,7 @@ import {
   projectUserAppData,
   tallyBallots,
 } from "@/lib/electionLogic";
+import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -24,10 +24,14 @@ export function OPTIONS(req: NextRequest) {
 }
 
 /** Convenience toggle — prefer /api/admin/results/publish for station-by-station. */
-export async function POST(req: NextRequest, ctx: Ctx) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-  const { id } = await ctx.params;
+export async function POST(req: NextRequest, routeCtx: Ctx) {
+  const { id } = await routeCtx.params;
+  const access = await requireElectionAccess(req, id, [
+    "chairman",
+    "unit_admin",
+  ]);
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx: auth } = access;
 
   const json = await req.json().catch(() => null);
   const parsed = schema.safeParse(json);
@@ -89,7 +93,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
     return withCors(
       req,
-      Response.json({ release, snapshotHash: hash, ballotCount: tallies.ballotCount }),
+      Response.json({
+        release,
+        snapshotHash: hash,
+        ballotCount: tallies.ballotCount,
+      }),
     );
   }
 

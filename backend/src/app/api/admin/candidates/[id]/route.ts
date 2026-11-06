@@ -2,8 +2,12 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
-import { requireAuth } from "@/lib/auth";
 import { preflight, withCors } from "@/lib/cors";
+import {
+  partiesForElection,
+  resolveFacultyForElection,
+} from "@/lib/electionRules";
+import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -12,7 +16,6 @@ export function OPTIONS(req: NextRequest) {
   return preflight(req);
 }
 
-const PARTIES = ["Alliance", "Coalition"] as const;
 const GENDERS = ["Male", "Female"] as const;
 
 const patchSchema = z.object({
@@ -20,7 +23,7 @@ const patchSchema = z.object({
   position: z.string().min(1).optional(),
   department: z.string().optional(),
   faculty: z.string().optional(),
-  party: z.enum(PARTIES).optional(),
+  party: z.string().min(1).optional(),
   gender: z.enum(GENDERS).optional(),
   photoUrl: z.string().nullable().optional(),
   bannerImageUrl: z.string().nullable().optional(),
@@ -32,15 +35,20 @@ const patchSchema = z.object({
   achievementsJson: z.string().optional(),
 });
 
-export async function PATCH(req: NextRequest, ctx: Ctx) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-  const { id } = await ctx.params;
+export async function PATCH(req: NextRequest, routeCtx: Ctx) {
+  const { id } = await routeCtx.params;
 
   const before = await prisma.candidate.findUnique({ where: { id } });
   if (!before) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
+
+  const access = await requireElectionAccess(req, before.electionId, [
+    "chairman",
+    "unit_admin",
+  ]);
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx, election } = access;
 
   const json = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(json);
@@ -48,6 +56,34 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     return withCors(
       req,
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
+    );
+  }
+
+  const allowedParties = partiesForElection(election);
+  if (parsed.data.party) {
+    if (
+      !allowedParties.some(
+        (p) => p.toLowerCase() === parsed.data.party!.trim().toLowerCase(),
+      )
+    ) {
+      return withCors(
+        req,
+        Response.json(
+          { error: `Party must be one of: ${allowedParties.join(", ")}` },
+          { status: 400 },
+        ),
+      );
+    }
+  }
+
+  const facultyResolved = resolveFacultyForElection(
+    election,
+    parsed.data.faculty ?? before.faculty,
+  );
+  if (facultyResolved.error) {
+    return withCors(
+      req,
+      Response.json({ error: facultyResolved.error }, { status: 400 }),
     );
   }
 
@@ -81,7 +117,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
         req,
         Response.json(
           {
-            error: `${nextPosition} already has Alliance and Coalition nominees.`,
+            error: `${nextPosition} already has nominees from both parties.`,
           },
           { status: 409 },
         ),
@@ -93,13 +129,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     where: { id },
     data: {
       ...parsed.data,
+      faculty: facultyResolved.faculty,
       ...(parsed.data.party ? { independentColor: null } : {}),
     },
   });
 
   await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "candidate.update",
     entityType: "Candidate",
     entityId: id,
@@ -112,20 +149,26 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   return withCors(req, Response.json({ candidate }));
 }
 
-export async function DELETE(req: NextRequest, ctx: Ctx) {
-  const auth = await requireAuth(req, ["chairman"]);
-  if (auth instanceof Response) return withCors(req, auth);
-  const { id } = await ctx.params;
+export async function DELETE(req: NextRequest, routeCtx: Ctx) {
+  const { id } = await routeCtx.params;
 
   const before = await prisma.candidate.findUnique({ where: { id } });
   if (!before) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
 
+  const access = await requireElectionAccess(req, before.electionId, [
+    "chairman",
+    "unit_admin",
+  ]);
+  if (access instanceof Response) return withCors(req, access);
+  const { ctx } = access;
+
   await prisma.candidate.delete({ where: { id } });
+
   await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "candidate.delete",
     entityType: "Candidate",
     entityId: id,
