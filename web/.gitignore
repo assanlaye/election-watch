@@ -1,6 +1,7 @@
 node_modules/
 .next/
 out/
+data/waitlist.json
 *.tsbuildinfo
 next-env.d.ts
 .env
@@ -8,3 +9,5 @@ next-env.d.ts
 !.env.example
 .DS_Store
 Thumbs.db
+.vercel
+.vercel-symlink-patch.cjs

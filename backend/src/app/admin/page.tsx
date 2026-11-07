@@ -167,7 +167,14 @@ function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
-function getCountdown(closesAt: string | null, now: Date) {
+function getCountdown(
+  closesAt: string | null,
+  now: Date,
+  status?: string | null,
+) {
+  if (status === "closed" || status === "draft") {
+    return { hours: "00", minutes: "00", seconds: "00", closed: true };
+  }
   if (!closesAt) {
     return { hours: "00", minutes: "00", seconds: "00", closed: true };
   }
@@ -206,9 +213,12 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (data?.election.status === "closed" || data?.election.status === "draft") {
+      return;
+    }
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [data?.election.status]);
 
   const turnout = useMemo(() => {
     if (!data?.metrics.registeredVoters) return 0;
@@ -226,8 +236,13 @@ export default function DashboardPage() {
   }, [data]);
 
   const countdown = useMemo(
-    () => getCountdown(data?.election.closesAt ?? null, now),
-    [data?.election.closesAt, now],
+    () =>
+      getCountdown(
+        data?.election.closesAt ?? null,
+        now,
+        data?.election.status,
+      ),
+    [data?.election.closesAt, data?.election.status, now],
   );
 
   const positionOptions = useMemo(() => {

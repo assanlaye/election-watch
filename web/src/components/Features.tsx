@@ -1,21 +1,23 @@
 import Image from "next/image";
 
+import { Reveal } from "@/components/Reveal";
+
 const features = [
   {
-    title: "Browse candidates",
-    body: "Filter by position, see party and faculty tags, and open profiles before election day.",
+    title: "Browse the slate",
+    body: "Filter by position, party, and faculty, then open the profiles that matter to you.",
     image: "/screenshots/candidates.png",
     alt: "Candidates list screen",
     bullets: [
       "Position filters",
       "Party and faculty tags",
-      "Level and manifesto details",
+      "Fast scan before election day",
     ],
     bulletColor: "bg-green-utg",
   },
   {
     title: "Explore political parties",
-    body: "Find Alliance, Coalition, and every camp on the ballot: logos, flag bearers, and more.",
+    body: "Logos, short names, and flag bearers for every camp on the ballot.",
     image: "/screenshots/parties.png",
     alt: "Political parties screen",
     bullets: [
@@ -26,14 +28,14 @@ const features = [
     bulletColor: "bg-gold",
   },
   {
-    title: "See published results",
-    body: "Public tallies appear only after station results are released, never a half open count.",
+    title: "Follow the results",
+    body: "Live tallies and final standings with clear bars, percentages, and filters by position.",
     image: "/screenshots/results.png",
     alt: "Election results screen",
     bullets: [
       "Filter by position and faculty",
       "Clear vote bars and percentages",
-      "Published results stay published",
+      "Campus wide race overview",
     ],
     bulletColor: "bg-navy-deep",
   },
@@ -43,12 +45,14 @@ export function Features() {
   return (
     <section id="features" className="scroll-mt-20 bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <p className="text-sm font-bold uppercase tracking-[0.18em] text-navy-deep">
-          Features
-        </p>
-        <h2 className="mt-3 max-w-3xl font-display text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
-          Everything you need for a clear campus election.
-        </h2>
+        <Reveal>
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-navy-deep">
+            Features
+          </p>
+          <h2 className="mt-3 max-w-3xl font-display text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
+            Screens that carry the election.
+          </h2>
+        </Reveal>
 
         <div className="mt-10 space-y-14">
           {features.map((feature, i) => {
@@ -58,7 +62,10 @@ export function Features() {
                 key={feature.title}
                 className="grid items-center gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10"
               >
-                <div className={reverse ? "lg:order-2" : undefined}>
+                <Reveal
+                  variant={reverse ? "right" : "left"}
+                  className={reverse ? "lg:order-2" : undefined}
+                >
                   <h3 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">
                     {feature.title}
                   </h3>
@@ -75,9 +82,11 @@ export function Features() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </Reveal>
 
-                <div
+                <Reveal
+                  variant={reverse ? "left" : "right"}
+                  delay={160}
                   className={`relative mx-auto w-full max-w-[200px] sm:max-w-[240px] lg:max-w-[280px] ${
                     reverse
                       ? "lg:order-1 lg:mx-0 lg:justify-self-start"
@@ -90,9 +99,9 @@ export function Features() {
                     width={640}
                     height={1280}
                     unoptimized
-                    className="h-auto w-full object-contain drop-shadow-xl"
+                    className="h-auto w-full object-contain drop-shadow-xl transition duration-700 ease-out hover:-translate-y-2 hover:drop-shadow-2xl"
                   />
-                </div>
+                </Reveal>
               </article>
             );
           })}

@@ -2,16 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 
 const links = [
-  { href: "#why", label: "Why" },
-  { href: "#inside", label: "Inside" },
-  { href: "#features", label: "Features" },
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#faq", label: "FAQ" },
+  { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function SiteHeader() {
   return (
-    <header className="absolute inset-x-0 top-0 z-40">
+    <header className="motion-header absolute inset-x-0 top-0 z-50">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5">
           <Image
@@ -40,7 +38,7 @@ export function SiteHeader() {
         </nav>
 
         <a
-          href="#how-it-works"
+          href="/#how-it-works"
           className="rounded-md bg-gold px-3.5 py-2 text-sm font-bold text-navy-ink transition hover:brightness-105 md:hidden"
         >
           How it works

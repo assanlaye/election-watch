@@ -11,6 +11,8 @@
   --ink: #0f1729;
   --mute: #6b7285;
   --line: #d9dee8;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -30,10 +32,12 @@ body {
   color: var(--ink);
 }
 
+/* ——— Load / hero entrance ——— */
+
 @keyframes reveal-up {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(28px);
   }
   to {
     opacity: 1;
@@ -41,20 +45,193 @@ body {
   }
 }
 
+@keyframes header-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ken-burns {
+  from {
+    transform: scale(1.08) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.16) translate3d(-1.5%, 1%, 0);
+  }
+}
+
+@keyframes phone-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+@keyframes glow-breathe {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.48;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes gold-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes notif-stack {
+  0%,
+  100% {
+    transform: translateY(0) scale(0.96);
+  }
+  50% {
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
 .reveal {
-  animation: reveal-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: reveal-up 0.9s var(--ease-out-expo) both;
 }
 
 .reveal-delay-1 {
-  animation-delay: 0.12s;
+  animation-delay: 0.14s;
 }
 
 .reveal-delay-2 {
-  animation-delay: 0.24s;
+  animation-delay: 0.28s;
 }
 
 .reveal-delay-3 {
-  animation-delay: 0.36s;
+  animation-delay: 0.42s;
+}
+
+.reveal-delay-4 {
+  animation-delay: 0.56s;
+}
+
+.motion-header {
+  animation: header-in 0.8s var(--ease-out-expo) both;
+}
+
+.motion-kenburns {
+  animation: ken-burns 22s ease-out forwards;
+  will-change: transform;
+}
+
+.motion-phone-float {
+  animation: phone-float 5.5s var(--ease-out-soft) infinite;
+  will-change: transform;
+}
+
+.motion-glow {
+  animation: glow-breathe 7s ease-in-out infinite;
+}
+
+.motion-cta {
+  background-image: linear-gradient(
+    110deg,
+    var(--gold) 0%,
+    #ffe28a 42%,
+    var(--gold) 78%
+  );
+  background-size: 200% 100%;
+  transition: transform 0.35s var(--ease-out-soft), filter 0.35s ease;
+}
+
+.motion-cta:hover {
+  animation: gold-shimmer 1.1s linear infinite;
+  filter: brightness(1.04);
+  transform: translateY(-2px);
+}
+
+.motion-notif-back {
+  animation: notif-stack 4.8s var(--ease-out-soft) infinite;
+}
+
+/* ——— Scroll reveals ——— */
+
+.motion-reveal {
+  opacity: 0;
+  transition:
+    opacity 0.95s var(--ease-out-expo),
+    transform 0.95s var(--ease-out-expo),
+    filter 0.95s var(--ease-out-expo);
+  transition-delay: var(--motion-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.motion-up {
+  transform: translate3d(0, 36px, 0);
+}
+
+.motion-left {
+  transform: translate3d(-40px, 0, 0);
+}
+
+.motion-right {
+  transform: translate3d(40px, 0, 0);
+}
+
+.motion-scale {
+  transform: translate3d(0, 18px, 0) scale(0.96);
+}
+
+.motion-fade {
+  transform: none;
+  filter: blur(6px);
+}
+
+.motion-reveal.is-in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+.motion-hover-lift {
+  transition:
+    transform 0.45s var(--ease-out-soft),
+    box-shadow 0.45s var(--ease-out-soft);
+}
+
+.motion-hover-lift:hover {
+  transform: translateY(-6px);
+  box-shadow:
+    0 18px 40px rgba(15, 23, 41, 0.1),
+    0 4px 12px rgba(15, 23, 41, 0.04);
+}
+
+@keyframes assoc-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.assoc-carousel-track {
+  animation: assoc-marquee 28s linear infinite;
+}
+
+.assoc-carousel:hover .assoc-carousel-track {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -63,9 +240,24 @@ body {
   }
 
   .reveal,
-  .animate-rise-in,
-  .animate-fade-in,
-  .animate-phone-float {
+  .motion-header,
+  .motion-kenburns,
+  .motion-phone-float,
+  .motion-glow,
+  .motion-cta,
+  .motion-notif-back,
+  .assoc-carousel-track {
     animation: none !important;
+  }
+
+  .motion-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+
+  .motion-hover-lift:hover {
+    transform: none;
   }
 }

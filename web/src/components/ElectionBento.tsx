@@ -1,233 +1,292 @@
 import Image from "next/image";
 
+import { Reveal } from "@/components/Reveal";
+
+/** Same palette as the app vote station / association grid. */
+const ASSOC_TILES = [
+  { bg: "#162B5A", fg: "#ffffff" },
+  { bg: "#F2D6C4", fg: "#0f1729" },
+  { bg: "#D7E4F2", fg: "#0f1729" },
+  { bg: "#F07A2A", fg: "#ffffff" },
+  { bg: "#2E9E3E", fg: "#ffffff" },
+  { bg: "#7B5EA7", fg: "#ffffff" },
+] as const;
+
+const COMING_SOON: { label: string; logo?: string }[] = [
+  { label: "AESSA" },
+  { label: "AESA" },
+  { label: "ECOMANSA" },
+  { label: "EDUSA" },
+  { label: "JSA" },
+  { label: "LSA" },
+  { label: "SoSHSA", logo: "/brand/sosha-logo.jpg" },
+  { label: "SAPEH" },
+  { label: "UTG DA" },
+  { label: "UNIGAMSA" },
+  { label: "UTG NSA", logo: "/brand/nsa-logo.jpeg" },
+  { label: "SSA", logo: "/brand/ssa-logo.jpg" },
+  { label: "FoUTG" },
+];
+
+const tile =
+  "rounded-[1.75rem] bg-white p-5 shadow-bento sm:p-6 transition-[box-shadow,transform] duration-300 hover:shadow-bento-lg";
+
 /**
- * Dark bento showcase inspired by product marketing grids, filled with
- * Election Watch onboarding ideas: live updates, candidate meet, vote from
- * home notifications, Alliance/Coalition, campus unions.
+ * Light Apple-style bento: soft grey canvas, white tiles, quiet shadows.
+ * Owns alerts, parties, associations, and vote from anywhere.
  */
 export function ElectionBento() {
+  const carouselItems = [...COMING_SOON, ...COMING_SOON];
+
   return (
     <section
       id="inside"
-      className="scroll-mt-20 bg-[#070b16] py-20 text-white [hyphens:none] sm:py-28"
+      className="scroll-mt-20 bg-[#F5F5F7] py-20 text-navy-ink [hyphens:none] sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <p className="text-sm font-bold uppercase tracking-[0.18em] text-gold">
-          Inside the app
-        </p>
-        <h2 className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          Live races, real candidates, and alerts that matter.
-        </h2>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-white/65 sm:text-lg">
-          The same beats you see in onboarding, distilled into one glance.
-        </p>
+        <Reveal>
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-navy-deep">
+            Inside the app
+          </p>
+          <h2 className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
+            Alerts and associations in one glance.
+          </h2>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-mute sm:text-lg">
+            The parts of Election Watch you feel day to day on campus.
+          </p>
+        </Reveal>
 
-        <div className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 md:auto-rows-[minmax(148px,auto)]">
-          {/* Live updates — large hero tile */}
-          <article className="col-span-2 row-span-2 flex flex-col justify-between overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#162B5A] via-[#0f1c3a] to-[#070b16] p-5 shadow-[0_0_40px_-12px_rgba(212,175,55,0.35)] sm:p-6 md:col-span-2">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold/90">
-                Live election updates
-              </p>
-              <h3 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-                All in one race view
-              </h3>
-              <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/65 sm:text-base">
-                Vote counts, leaderboards, and clear position breakdowns as the
-                campus race unfolds.
-              </p>
-            </div>
-
-            <div className="mt-8 space-y-3">
-              {/* Live Activity style pill */}
-              <div className="mx-auto flex max-w-[280px] items-center gap-3 rounded-full bg-black/70 px-3.5 py-2 ring-1 ring-white/15 backdrop-blur">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E11D48] opacity-60" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#E11D48]" />
-                </span>
-                <span className="flex-1 truncate text-xs font-semibold text-white/85">
-                  UTGSU President · live
-                </span>
-                <span className="font-mono text-[11px] font-bold text-gold">
-                  166:34
-                </span>
-              </div>
-
-              <div className="rounded-2xl bg-black/50 px-4 py-5 ring-1 ring-white/10">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold text-white/80">
-                    UTGSU 2026
-                  </span>
-                  <span className="rounded-full bg-[#E11D48] px-3 py-1 text-xs font-bold">
-                    Vote
-                  </span>
-                </div>
-                <p className="mt-3 font-mono text-3xl font-bold tracking-wider text-gold sm:text-4xl">
-                  166:34:07
-                </p>
-                <p className="mt-1 text-xs text-white/45">Closes in</p>
-              </div>
-            </div>
-          </article>
-
-          {/* Notifications — stacked like onboarding VoteFromHome */}
-          <article className="col-span-2 flex flex-col justify-between overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0e1424] p-5 md:col-span-2">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/45">
+        <div className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          {/* Notifications */}
+          <Reveal className="col-span-2 md:col-span-2" delay={60}>
+          <article
+            className={`${tile} motion-hover-lift flex h-full flex-col justify-between`}
+          >
+            <p className="text-xs font-semibold tracking-tight text-mute">
               Campus alerts
             </p>
             <div className="relative mt-4 min-h-[148px]">
-              <div className="absolute inset-x-3 top-7 scale-[0.96] rounded-2xl bg-white/75 p-3.5 opacity-75 shadow-lg backdrop-blur-sm">
+              <div className="motion-notif-back absolute inset-x-3 top-7 scale-[0.96] rounded-2xl bg-navy/80 p-3.5 opacity-80 shadow-soft">
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 h-8 w-8 shrink-0 rounded-lg bg-navy/15" />
+                  <span className="mt-0.5 h-8 w-8 shrink-0 rounded-lg bg-white/15" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#3c3c4399]">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
                         Election Watch
                       </p>
-                      <span className="text-[10px] text-[#3c3c438c]">2m</span>
+                      <span className="text-[10px] text-white/45">2m</span>
                     </div>
-                    <p className="mt-1 text-[12px] font-bold text-black">
+                    <p className="mt-1 text-[12px] font-semibold text-white/90">
                       Polling stations updated
                     </p>
-                    <p className="mt-0.5 truncate text-[11px] text-[#3c3c43d9]">
+                    <p className="mt-0.5 truncate text-[11px] text-white/55">
                       Faraba campus map refreshed for election day.
                     </p>
                   </div>
                 </div>
               </div>
-              <div className="relative z-10 rounded-2xl bg-white/95 p-3.5 shadow-xl ring-1 ring-black/5 backdrop-blur">
+              <div className="relative z-10 rounded-2xl bg-navy p-3.5 shadow-bento-lg">
                 <div className="flex items-start gap-3">
                   <Image
                     src="/brand/marble-utg-logo.png"
                     alt=""
                     width={32}
                     height={32}
-                    className="h-8 w-8 shrink-0 rounded-lg object-contain"
+                    className="h-8 w-8 shrink-0 rounded-lg bg-white/10 object-contain p-0.5"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#3c3c4399]">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
                         Election Watch
                       </p>
-                      <span className="text-[10px] text-[#3c3c438c]">now</span>
+                      <span className="text-[10px] text-white/45">now</span>
                     </div>
-                    <p className="mt-1 text-[13px] font-bold leading-snug text-black">
+                    <p className="mt-1 text-[13px] font-semibold leading-snug text-white">
                       Voting is open for UTGSU 2026
                     </p>
-                    <p className="mt-1 text-[12px] leading-snug text-[#3c3c43d9]">
-                      Cast your ballot from anywhere on campus. No queues,
-                      just your choice.
+                    <p className="mt-1 text-[12px] leading-snug text-white/70">
+                      The voting window is open for eligible students.
                     </p>
                   </div>
                 </div>
               </div>
             </div>
-            <p className="mt-5 text-sm font-medium text-white/70">
-              Approved announcements land as clear banners, not noise.
+            <p className="mt-5 text-sm text-mute">
+              Election alerts land as clear banners, not noise.
             </p>
           </article>
+          </Reveal>
 
-          {/* Alliance / Coalition — Dynamic Profiles style */}
-          <article className="col-span-1 flex flex-col justify-between rounded-[1.75rem] border border-white/10 bg-[#0e1424] p-4 sm:p-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">
-              Party camps
+          {/* Live associations with logos */}
+          <Reveal className="col-span-2 md:col-span-2" delay={140}>
+          <article
+            className={`${tile} motion-hover-lift flex h-full flex-col justify-between`}
+          >
+            <p className="text-xs font-semibold tracking-tight text-mute">
+              Live now
             </p>
-            <div className="mt-4 space-y-2">
-              <div className="relative flex items-center gap-2 rounded-xl bg-[#d50000]/18 px-3 py-2.5 ring-2 ring-[#d50000]/55 shadow-[0_0_24px_-6px_rgba(213,0,0,0.55)]">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#d50000]" />
-                <span className="text-sm font-bold">Alliance</span>
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#d50000] text-[10px] font-bold text-white">
-                  ✓
-                </span>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-navy sm:text-xl">
+              UTGSU and ITCA
+            </h3>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="flex flex-col items-center justify-center rounded-2xl bg-white px-3 py-5 shadow-soft ring-1 ring-black/[0.06]">
+                <Image
+                  src="/brand/utgsu-logo-clear.png"
+                  alt="UTGSU logo"
+                  width={120}
+                  height={120}
+                  unoptimized
+                  className="h-20 w-20 object-contain sm:h-24 sm:w-24"
+                />
+                <p className="mt-3 text-xs font-semibold tracking-tight text-navy">
+                  UTGSU
+                </p>
               </div>
-              <div className="flex items-center gap-2 rounded-xl bg-[#1565c0]/12 px-3 py-2.5 ring-1 ring-[#1565c0]/30">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#1565c0]" />
-                <span className="text-sm font-bold text-white/90">Coalition</span>
+              <div className="flex flex-col items-center justify-center rounded-2xl bg-white px-3 py-5 shadow-soft ring-1 ring-black/[0.06]">
+                <Image
+                  src="/brand/itca-logo-clear.png"
+                  alt="ITCA logo"
+                  width={280}
+                  height={120}
+                  unoptimized
+                  className="h-16 w-full object-contain sm:h-20"
+                />
+                <p className="mt-3 text-xs font-semibold tracking-tight text-navy">
+                  ITCA
+                </p>
               </div>
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-white/55">
-              Color coded camps so the slate stays readable.
+            <p className="mt-5 text-sm text-mute">
+              Both races are open in the app today.
             </p>
           </article>
+          </Reveal>
 
-          {/* Meet candidates */}
-          <article className="col-span-1 flex flex-col justify-between overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0e1424] p-4 sm:p-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">
-              Meet the candidates
-            </p>
-            <div className="mt-4 flex -space-x-2">
-              {(
-                [
-                  { label: "IF", color: "#d50000" },
-                  { label: "OB", color: "#1565c0" },
-                  { label: "AN", color: "#d50000" },
-                ] as const
-              ).map((avatar) => (
-                <span
-                  key={avatar.label}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0e1424] text-[10px] font-bold"
-                  style={{ backgroundColor: avatar.color }}
-                >
-                  {avatar.label}
-                </span>
-              ))}
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0e1424] bg-white/10 text-[10px] font-bold text-white/70">
-                +
-              </span>
-            </div>
-            <p className="mt-4 text-xs leading-relaxed text-white/55">
-              Profiles, parties, and manifestos before you vote.
-            </p>
-          </article>
-
-          {/* Unions / associations */}
-          <article className="col-span-2 rounded-[1.75rem] border border-white/10 bg-[#0e1424] p-5 md:col-span-2">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/45">
+          {/* Associations carousel + waitlist */}
+          <Reveal className="col-span-2 md:col-span-2" delay={200}>
+          <article className={`${tile} motion-hover-lift h-full`}>
+            <p className="text-xs font-semibold tracking-tight text-mute">
               Campus associations
             </p>
-            <h3 className="mt-2 text-lg font-bold tracking-tight sm:text-xl">
-              One app across student unions
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-navy">
+              More races on the way
             </h3>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {["UTGSU", "AESSA", "ECOMANSA", "LSA", "ITCA"].map((union, i) => (
-                <span
-                  key={union}
-                  className={
-                    i === 0
-                      ? "rounded-full border border-gold/40 bg-gold/15 px-3.5 py-1.5 text-sm font-semibold text-gold"
-                      : "rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm font-semibold text-white/85"
-                  }
-                >
-                  {union}
-                </span>
-              ))}
-            </div>
-            <p className="mt-4 text-sm text-white/55">
-              Switch year and union filters the way the home screen does.
+            <p className="mt-2 text-sm leading-relaxed text-mute">
+              Coming Soon associations scroll here until their races open.
             </p>
+            <div className="assoc-carousel relative mt-4 -mx-5 overflow-hidden sm:-mx-6">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-white to-transparent sm:w-10"
+              />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-white to-transparent sm:w-10"
+              />
+              <div className="assoc-carousel-track flex w-max gap-2.5 px-5 sm:gap-3 sm:px-6">
+                {carouselItems.map((assoc, i) => {
+                  const palette = ASSOC_TILES[i % ASSOC_TILES.length];
+                  return (
+                    <div
+                      key={`${assoc.label}-${i}`}
+                      className="relative flex h-[88px] w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-[1.25rem] px-1.5 shadow-soft sm:h-[100px] sm:w-[100px]"
+                      style={
+                        assoc.logo
+                          ? { backgroundColor: "#ffffff" }
+                          : {
+                              backgroundColor: palette.bg,
+                              color: palette.fg,
+                            }
+                      }
+                    >
+                      <span
+                        className={`absolute right-1.5 top-1.5 z-10 rounded-full px-1.5 py-0.5 text-[9px] font-semibold tracking-tight ${
+                          assoc.logo
+                            ? "bg-black/10 text-navy"
+                            : "bg-black/15"
+                        }`}
+                      >
+                        Soon
+                      </span>
+                      {assoc.logo ? (
+                        <Image
+                          src={assoc.logo}
+                          alt={`${assoc.label} logo`}
+                          width={120}
+                          height={120}
+                          className="h-[78%] w-[78%] object-contain"
+                        />
+                      ) : (
+                        <span
+                          className="text-center text-[11px] font-extrabold tracking-wide sm:text-xs"
+                          style={{ color: palette.fg }}
+                        >
+                          {assoc.label}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </article>
+          </Reveal>
 
-          {/* Vote from anywhere */}
-          <article className="col-span-2 flex flex-col justify-between rounded-[1.75rem] border border-gold/30 bg-gradient-to-r from-[#162B5A] to-[#0a1e8a] p-5 shadow-[0_0_36px_-10px_rgba(212,175,55,0.4)] md:col-span-2 sm:flex-row sm:items-center sm:gap-6">
+          {/* Pilot waitlist CTA */}
+          <Reveal className="col-span-2 md:col-span-2" delay={260} variant="scale">
+          <article className="relative flex h-full flex-col justify-between overflow-hidden rounded-[1.75rem] bg-navy p-5 text-white shadow-bento-lg sm:p-6">
+            <div className="relative z-10 max-w-[58%]">
+              <p className="text-xs font-semibold tracking-tight text-gold">
+                Pilot access
+              </p>
+              <h3 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
+                Join the waitlist
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-white/70">
+                Get invited when the Election Watch pilot opens so you can test
+                the app before the full campus release.
+              </p>
+            </div>
+            <a
+              href="/waitlist"
+              className="motion-cta relative z-10 mt-6 inline-flex w-full items-center justify-center rounded-full px-5 py-3.5 text-sm font-bold text-navy-ink shadow-soft sm:w-auto"
+            >
+              Join the waitlist
+            </a>
+            <Image
+              src="/screenshots/vote.png"
+              alt="Election Watch vote screen for President"
+              width={720}
+              height={1480}
+              className="pointer-events-none absolute -bottom-[8%] right-4 top-6 w-[34%] max-w-none object-cover object-top opacity-95 sm:right-5 sm:top-7 sm:w-[36%]"
+            />
+          </article>
+          </Reveal>
+
+          {/* Vote CTA */}
+          <Reveal className="col-span-2 md:col-span-4" delay={120}>
+          <article
+            className={`${tile} motion-hover-lift flex flex-col justify-between sm:flex-row sm:items-center sm:gap-6`}
+          >
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">
+              <p className="text-xs font-semibold tracking-tight text-mute">
                 Vote from anywhere
               </p>
-              <h3 className="mt-2 text-xl font-bold tracking-tight">
+              <h3 className="mt-2 text-xl font-semibold tracking-tight text-navy">
                 No queues. Just your choice.
               </h3>
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70">
-                Pick a virtual polling station, complete the ballot, and submit
-                when the race is open.
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-mute">
+                Pick a virtual polling station and submit when the race is open.
               </p>
             </div>
             <a
               href="#how-it-works"
-              className="mt-5 inline-flex shrink-0 items-center justify-center rounded-full bg-gold px-5 py-3 text-sm font-bold text-navy-ink transition hover:brightness-105 sm:mt-0"
+              className="mt-5 inline-flex shrink-0 items-center justify-center rounded-full bg-navy px-5 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-navy-deep sm:mt-0"
             >
               See how it works
             </a>
           </article>
+          </Reveal>
         </div>
       </div>
     </section>

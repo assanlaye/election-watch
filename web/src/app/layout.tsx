@@ -18,11 +18,15 @@ const sans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Election Watch: Transparent campus elections",
   description:
-    "UTGSU election monitoring for students. Browse candidates, cast ballots, and see results when they are published.",
+    "Campus elections for UTG students. Browse candidates, cast ballots, and follow live results.",
+  icons: {
+    icon: [{ url: "/favicon.png", type: "image/png" }],
+    apple: [{ url: "/favicon.png" }],
+  },
   openGraph: {
     title: "Election Watch",
     description:
-      "Transparent campus elections for UTGSU: candidates, ballots, and published results.",
+      "Transparent campus elections: candidates, ballots, and live results.",
     type: "website",
   },
 };

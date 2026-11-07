@@ -1,3 +1,4 @@
+import { BeforeYouVote } from "@/components/BeforeYouVote";
 import { ElectionBento } from "@/components/ElectionBento";
 import { Faq } from "@/components/Faq";
 import { Features } from "@/components/Features";
@@ -11,9 +12,10 @@ export default function HomePage() {
   return (
     <>
       <SiteHeader />
-      <main>
+      <main className="relative z-0">
         <Hero />
         <Why />
+        <BeforeYouVote />
         <ElectionBento />
         <Features />
         <HowItWorks />

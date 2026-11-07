@@ -25,6 +25,11 @@ const config: Config = {
       },
       boxShadow: {
         phone: "0 28px 80px rgba(15, 23, 41, 0.35)",
+        bento:
+          "0 1px 2px rgba(15, 23, 41, 0.04), 0 8px 24px rgba(15, 23, 41, 0.06)",
+        "bento-lg":
+          "0 2px 4px rgba(15, 23, 41, 0.04), 0 16px 40px rgba(15, 23, 41, 0.08)",
+        soft: "0 4px 20px rgba(0, 0, 0, 0.05)",
       },
       keyframes: {
         "rise-in": {
