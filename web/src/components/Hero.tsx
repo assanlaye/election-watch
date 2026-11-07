@@ -58,7 +58,7 @@ export function Hero() {
         </div>
 
         <div className="reveal reveal-delay-4 relative mx-auto mt-8 w-[min(82%,300px)] overflow-hidden rounded-t-[1.75rem]">
-          <div className="motion-phone-float relative aspect-[9/11] w-full">
+          <div className="relative aspect-[9/11] w-full">
             <Image
               src="/brand/results-hero.png"
               alt="Election Watch results screen"
