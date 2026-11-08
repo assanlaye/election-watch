@@ -418,10 +418,12 @@ export default function HomeScreen() {
           <>
             <View className="mt-6 px-4" style={{ gap: 12 }}>
               <LiveElectionCard
+                key={`${selectedUnion}-${selectedYear}`}
                 union={selectedUnion || ELECTION_TITLE}
                 year={selectedYear || ELECTION_YEAR}
                 status={electionStatus === "final" ? "final" : "live"}
                 closesAt={closesAt}
+                votingOpen={votingOpen}
                 voted={cast}
                 onVote={() => {
                   if (electionStatus === "final" || cast || votingOpen === false)

@@ -61,12 +61,33 @@ function getCountdownParts(closesAt: Date, now: Date): CountdownParts {
 
 const VOTE_RED = "#FF3B30";
 
+const CLOSED_PARTS: CountdownParts = {
+  hours: "00",
+  minutes: "00",
+  seconds: "00",
+  closed: true,
+};
+
+function parseCloseDate(closesAt?: string | null): Date | null {
+  if (!closesAt) return null;
+  const parsed = new Date(closesAt);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** Onboarding-only: invent a short live timer so the LED isn't frozen at zeros. */
+function demoCloseDate() {
+  const minutes = Math.floor(Math.random() * 60);
+  const seconds = Math.floor(Math.random() * 60);
+  return new Date(Date.now() + (6 * 3600 + minutes * 60 + seconds) * 1000);
+}
+
 export function LiveElectionCard({
   union,
   year,
   closesAt,
   onVote,
   status = "live",
+  votingOpen,
   voted = false,
   /** Onboarding / demo: freeze LED + lighter chrome so the slide stays smooth. */
   preview = false,
@@ -77,38 +98,46 @@ export function LiveElectionCard({
   onVote?: () => void;
   /** Archived years show final results — no countdown / vote. */
   status?: "live" | "final";
+  /** When false, treat as closed even if status is still "live". */
+  votingOpen?: boolean;
   /** Ballot already cast on this device — grey out Vote. */
   voted?: boolean;
   preview?: boolean;
 }) {
   const isFinal = status === "final";
-
-  // Demo close: 6 hours + random minutes/seconds from mount.
+  // Election is binary: open (ticking) or closed (zeros). Never invent a
+  // live countdown on the real home card when closesAt is missing.
   const closeDate = useMemo(() => {
-    if (closesAt) {
-      const parsed = new Date(closesAt);
-      if (!Number.isNaN(parsed.getTime())) return parsed;
-    }
-    const minutes = Math.floor(Math.random() * 60);
-    const seconds = Math.floor(Math.random() * 60);
-    return new Date(
-      Date.now() + (6 * 3600 + minutes * 60 + seconds) * 1000,
-    );
-  }, [closesAt]);
-  const [parts, setParts] = useState(() =>
-    getCountdownParts(closeDate, new Date()),
-  );
+    const parsed = parseCloseDate(closesAt);
+    if (parsed) return parsed;
+    if (preview) return demoCloseDate();
+    return null;
+  }, [closesAt, preview]);
+
+  const forcedClosed =
+    isFinal || votingOpen === false || (!preview && closeDate == null);
+
+  const [parts, setParts] = useState<CountdownParts>(() => {
+    if (forcedClosed) return CLOSED_PARTS;
+    return getCountdownParts(closeDate!, new Date());
+  });
   const [panelW, setPanelW] = useState(0);
   const [displayUnion, setDisplayUnion] = useState(union);
   const titleOpacity = useSharedValue(1);
 
+  // Keep LED in sync with props immediately (no one-frame "live → closed" flash).
   useEffect(() => {
-    if (isFinal || preview) return;
+    // Onboarding freezes the demo LED; don't overwrite with zeros.
+    if (preview) return;
+    if (forcedClosed || !closeDate) {
+      setParts(CLOSED_PARTS);
+      return;
+    }
     const tick = () => setParts(getCountdownParts(closeDate, new Date()));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [closeDate, isFinal, preview]);
+  }, [closeDate, forcedClosed, preview]);
 
   // Crossfade union label when it cycles (onboarding) so the swap isn't abrupt.
   useEffect(() => {
@@ -135,11 +164,12 @@ export function LiveElectionCard({
     transform: [{ translateY: (1 - titleOpacity.value) * (preview ? 2 : 4) }],
   }));
 
-  const led = isFinal
+  const showClosed = forcedClosed || parts.closed;
+  const led = showClosed
     ? "00:00:00"
     : `${parts.hours}:${parts.minutes}:${parts.seconds}`;
   const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
-  const voteClosed = isFinal || parts.closed || voted;
+  const voteClosed = showClosed || voted;
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -205,7 +235,7 @@ export function LiveElectionCard({
           >
             {isFinal
               ? "Final results"
-              : parts.closed
+              : showClosed
                 ? "Voting ended"
                 : "Close in"}
           </AppText>

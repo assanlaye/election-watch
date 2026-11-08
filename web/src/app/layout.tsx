@@ -43,7 +43,9 @@ export default function RootLayout({
       // Extensions (e.g. CRX emulator) may inject attrs onto <html> before hydrate.
       suppressHydrationWarning
     >
-      <body className="font-sans antialiased">{children}</body>
+      <body className="overflow-x-hidden font-sans antialiased">
+        {children}
+      </body>
     </html>
   );
 }

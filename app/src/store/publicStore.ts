@@ -97,11 +97,10 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   hasResolvedDefaultYear: false,
 
   setSelectedYear: (year) => {
-    const union = get().selectedUnion;
+    // Keep last API/snapshot data while loading so the vote card doesn't flash
+    // a fake live countdown from the dummy seed, then jump to closed zeros.
     set({
       selectedYear: year,
-      data: snapshotFor(union, year),
-      source: "dummy",
       isLoading: true,
       error: null,
       hasResolvedDefaultYear: true,
@@ -110,11 +109,8 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   },
 
   setSelectedUnion: (union) => {
-    const year = get().selectedYear;
     set({
       selectedUnion: union,
-      data: snapshotFor(union, year),
-      source: "dummy",
       isLoading: true,
       error: null,
       hasResolvedDefaultYear: true,

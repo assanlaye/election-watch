@@ -1,7 +1,7 @@
 import { ALL_FACULTIES } from "@/constants/faculties";
 import { candidatePhotoFor, images } from "@/constants/images";
 import type { Candidate, PartyCamp, UserAppData } from "./types";
-import { POSITIONS } from "./types";
+import { ELECTION_CLOSES_AT, POSITIONS } from "./types";
 
 const photoFor = (name: string) =>
   candidatePhotoFor(name) ?? images.unknownAvatar;
@@ -410,7 +410,9 @@ const approvedStationVoteTotalsByName = Object.fromEntries(
 export const dummyUserAppData: UserAppData = {
   electionYear: "2026",
   electionType: "UTGSU",
-  status: "live",
+  status: "final",
+  closesAt: ELECTION_CLOSES_AT,
+  votingOpen: false,
   candidates: dummyCandidates,
   positions: [...positionsWithCandidates],
   announcements: [
