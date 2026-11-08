@@ -87,7 +87,7 @@ export function BeforeYouVote() {
               className="pointer-events-none absolute -inset-8 rounded-full bg-navy/5 blur-2xl"
             />
             <Image
-              src="/screenshots/candidates.png"
+              src="/screenshots/candidate-list.webp"
               alt="Candidate profiles in Election Watch"
               width={640}
               height={1280}

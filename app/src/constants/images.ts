@@ -122,8 +122,12 @@ function absolutePhotoUri(path: string): string {
   ) {
     return path;
   }
-  // Backend serves portraits from /candidates_profiles/... — need absolute URL on device.
-  if (path.startsWith("/")) {
+  // Only rewrite backend-served portrait paths. Do NOT rewrite Metro asset
+  // URIs like `/assets/...` — those must stay on the Expo packager host.
+  const isBackendPortrait =
+    path.startsWith("/candidates_profiles/") ||
+    path.startsWith("/unknown-avatar");
+  if (isBackendPortrait) {
     const base =
       process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
       "http://localhost:4000";

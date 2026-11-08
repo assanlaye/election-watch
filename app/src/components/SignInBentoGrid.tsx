@@ -1,60 +1,59 @@
 import { useMemo } from "react";
-import {
-  Image,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ImageSourcePropType,
-} from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { resolveCandidatePhoto } from "@/constants/images";
-
 /**
- * Green “New Arrivals” bento — professional read of the reference:
+ * Sign-in bento — matches `assets/images/hero-section.png`:
  *
- * 1. Six rounded tiles, 3 columns, tight white gutters
- * 2. Side columns NARROWER; center WIDER
- * 3. Collage bleeds off TOP + LEFT/RIGHT — tiles are intentionally cut
- *    by the screen edge (status bar sits ON TOP of the photos)
- * 4. Sides: short over tall, tops clipped
- * 5. Center: tall hero also clipped at the top (same crop as sides), short below
- * 6. Side bottoms hang slightly past the center floor
+ *   [ short ] [  TALL HERO  ] [ short ]
+ *   [  tall ] [    short    ] [  tall ]
  *
- * Photos use RN Image + static requires (expo-image often blank on Expo Go).
+ * Side columns narrower; center wider. Mild top/side bleed so tiles
+ * clip under the status bar without destroying faces.
  */
-const GAP = 8;
-const RADIUS = 20;
-const SIDE_BLEED = 16; // cut off left/right outer edges
+const GAP = 7;
+const RADIUS = 16;
+const SIDE_BLEED = 14;
 
-/** Static requires so Metro always packs these for Expo Go. */
-const BENTO_PHOTOS = {
-  "fatou k. sanyang": require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
-  "musa badjie": require("../../assets/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg"),
-  "assiatou jallow": require("../../assets/candidates_profiles/coalition/profile_assiatou_jallow_coalition.jpeg"),
-  "ismaila fadera": require("../../assets/candidates_profiles/alliance/profile_ismaila_fadera_alliance.jpeg"),
-  "vivian mendy": require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
-  "ousman a. baldeh": require("../../assets/candidates_profiles/coalition/profile_ousman_A_baldeh_coalition.jpg"),
+/** Shared with sign-in form so logo/fields sit in the frost band. */
+export function signInBentoVisibleHeight(winH: number) {
+  return Math.round(Math.min(Math.max(winH * 0.42, 240), 320));
+}
+
+/** Order matches the hero-section collage. */
+const PHOTOS = {
+  /** Top-left — woman, red studio */
+  topLeft: require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
+  /** Center hero — Fatou Darboe, tallest tile */
+  hero: require("../../assets/candidates_profiles/alliance/profile_fatou_darboe_alliance.jpeg"),
+  /** Top-right — Vivian */
+  topRight: require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
+  /** Bottom-left */
+  bottomLeft: require("../../assets/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg"),
+  /** Bottom-center (sits under logo) */
+  bottomCenter: require("../../assets/candidates_profiles/coalition/profile_ousman_A_baldeh_coalition.jpg"),
+  /** Bottom-right — Ismaila (red tie) */
+  bottomRight: require("../../assets/candidates_profiles/alliance/profile_ismaila_fadera_alliance.jpeg"),
 } as const;
 
-const TILES = Object.keys(BENTO_PHOTOS) as (keyof typeof BENTO_PHOTOS)[];
-
 function Tile({
-  name,
-  height,
+  source,
+  style,
 }: {
-  name: keyof typeof BENTO_PHOTOS;
-  height: number;
+  source: (typeof PHOTOS)[keyof typeof PHOTOS];
+  style: { width?: number | string; height: number; flex?: number };
 }) {
-  if (height <= 0) return null;
-  const source = resolveCandidatePhoto(BENTO_PHOTOS[name]) as ImageSourcePropType;
   return (
-    <View style={[styles.tile, { height }]}>
+    <View style={[styles.tile, style]}>
       <Image
         source={source}
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
+        style={StyleSheet.absoluteFillObject}
+        contentFit="cover"
+        contentPosition="top"
+        transition={0}
+        cachePolicy="memory-disk"
       />
     </View>
   );
@@ -65,41 +64,37 @@ export function SignInBentoGrid() {
   const insets = useSafeAreaInsets();
 
   const L = useMemo(() => {
-    const width = winW + SIDE_BLEED * 2;
-    // Base band — center bottom tile is taller, so the band grows and
-    // pushes the sign-in copy further down.
-    const baseH = Math.round(Math.min(Math.max(winH * 0.52, 300), 390));
-    // Clip less of the top so faces in the upper tiles stay readable
-    const topCrop = Math.max(insets.top, 20) + 10;
+    // How much of the tall tiles hide under the status bar
+    const topCrop = Math.round(Math.min(Math.max(insets.top * 0.55, 10), 22));
+    // Visible collage band (logo/form sit over the frost below)
+    const visibleH = signInBentoVisibleHeight(winH);
 
-    // Sides: short / tall — top tile starts in the cropped region
-    const sideTop = Math.round(topCrop + baseH * 0.34);
-    const sideBottom = Math.round(baseH * 0.56);
-
-    // Center: hero cut at top; second tile taller to shove content down
-    const centerTop = Math.round(topCrop + baseH * 0.5);
-    const centerBottom = Math.round(baseH * 0.58);
-
-    // Viewport = tallest column floor (center wins with the larger bottom tile)
-    const sideFloor = sideTop + GAP + sideBottom - topCrop;
-    const centerFloor = centerTop + GAP + centerBottom - topCrop;
-    const visibleH = Math.max(sideFloor, centerFloor);
-    const totalH = visibleH + topCrop;
+    /*
+      Reference proportions (column stacks, before crop):
+      - Sides: short ~38% / tall ~62% of column
+      - Center: hero ~58% / short ~42% of column
+      Column height = visibleH + topCrop so after translateY(-topCrop)
+      the short tops still show a useful face band.
+    */
+    const colH = visibleH + topCrop;
+    const sideTop = Math.round(colH * 0.36);
+    const sideBottom = colH - GAP - sideTop;
+    const centerTop = Math.round(colH * 0.56); // tall hero
+    const centerBottom = colH - GAP - centerTop;
 
     return {
-      width,
-      totalH,
-      visibleH,
       topCrop,
+      visibleH,
+      colH,
       sideTop,
       sideBottom,
       centerTop,
       centerBottom,
+      gridW: winW + SIDE_BLEED * 2,
     };
   }, [winW, winH, insets.top]);
 
-  // Frost rises higher so the form sits on a softer wash over the collage
-  const frostH = Math.round(L.visibleH * 0.68);
+  const frostH = Math.round(L.visibleH * 0.5);
 
   return (
     <View style={[styles.viewport, { width: winW, height: L.visibleH }]}>
@@ -107,8 +102,8 @@ export function SignInBentoGrid() {
         style={[
           styles.grid,
           {
-            width: L.width,
-            height: L.totalH,
+            width: L.gridW,
+            height: L.colH,
             transform: [
               { translateX: -SIDE_BLEED },
               { translateY: -L.topCrop },
@@ -117,36 +112,40 @@ export function SignInBentoGrid() {
         ]}
         pointerEvents="none"
       >
-        {/* Left — narrow, cropped at top + left edge */}
+        {/* Left — short over tall */}
         <View style={[styles.col, { flex: 1 }]}>
-          <Tile name={TILES[0]} height={L.sideTop} />
-          <Tile name={TILES[1]} height={L.sideBottom} />
+          <Tile source={PHOTOS.topLeft} style={{ height: L.sideTop }} />
+          <Tile source={PHOTOS.bottomLeft} style={{ height: L.sideBottom }} />
         </View>
 
-        {/* Center — wider, hero also cut at the top */}
-        <View style={[styles.col, { flex: 1.4 }]}>
-          <Tile name={TILES[2]} height={L.centerTop} />
-          <Tile name={TILES[3]} height={L.centerBottom} />
+        {/* Center — tall hero over short */}
+        <View style={[styles.col, { flex: 1.35 }]}>
+          <Tile source={PHOTOS.hero} style={{ height: L.centerTop }} />
+          <Tile
+            source={PHOTOS.bottomCenter}
+            style={{ height: L.centerBottom }}
+          />
         </View>
 
-        {/* Right — narrow, cropped at top + right edge */}
+        {/* Right — short over tall */}
         <View style={[styles.col, { flex: 1 }]}>
-          <Tile name={TILES[4]} height={L.sideTop} />
-          <Tile name={TILES[5]} height={L.sideBottom} />
+          <Tile source={PHOTOS.topRight} style={{ height: L.sideTop }} />
+          <Tile
+            source={PHOTOS.bottomRight}
+            style={{ height: L.sideBottom }}
+          />
         </View>
       </View>
 
-      {/* White frost — soft blend so form copy stays readable without hiding tiles */}
       <LinearGradient
         pointerEvents="none"
         colors={[
           "rgba(255,255,255,0)",
-          "rgba(255,255,255,0.18)",
-          "rgba(255,255,255,0.55)",
-          "rgba(255,255,255,0.88)",
+          "rgba(255,255,255,0.25)",
+          "rgba(255,255,255,0.75)",
           "#ffffff",
         ]}
-        locations={[0, 0.22, 0.48, 0.74, 1]}
+        locations={[0, 0.28, 0.68, 1]}
         style={[styles.frost, { height: frostH }]}
       />
     </View>
@@ -169,7 +168,7 @@ const styles = StyleSheet.create({
     width: "100%",
     borderRadius: RADIUS,
     overflow: "hidden",
-    backgroundColor: "#dde3ec",
+    backgroundColor: "#c5cdd8",
   },
   frost: {
     position: "absolute",

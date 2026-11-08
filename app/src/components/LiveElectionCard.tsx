@@ -150,9 +150,14 @@ export function LiveElectionCard({
     <View
       style={{
         width: "100%",
+        alignSelf: "stretch",
         backgroundColor: "#FFFFFF",
-        // Match home stats cards (`rounded-xl` = 12).
-        borderRadius: 12,
+        // Preview (onboarding) docks under the sheet — square bottom, soft top only.
+        // Home card stays fully rounded.
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+        borderBottomLeftRadius: preview ? 0 : 12,
+        borderBottomRightRadius: preview ? 0 : 12,
         overflow: "hidden",
         shadowColor: "#000",
         shadowOpacity: preview ? 0.08 : 0.12,
@@ -168,9 +173,11 @@ export function LiveElectionCard({
           alignItems: "flex-start",
           justifyContent: "space-between",
           gap: 12,
-          paddingTop: 16,
+          paddingTop: preview ? 20 : 16,
           paddingHorizontal: 18,
-          paddingBottom: 24,
+          // Taller white header in preview so it meets the onboarding sheet cleanly.
+          paddingBottom: preview ? 56 : 24,
+          minHeight: preview ? 120 : undefined,
         }}
       >
         <View style={{ flex: 1, gap: 4, minWidth: 0, paddingTop: 2 }}>

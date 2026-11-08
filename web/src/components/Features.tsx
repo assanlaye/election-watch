@@ -2,11 +2,19 @@ import Image from "next/image";
 
 import { Reveal } from "@/components/Reveal";
 
-const features = [
+const features: {
+  title: string;
+  body: string;
+  image: string;
+  alt: string;
+  bullets: string[];
+  bulletColor: string;
+  imageMaxClass?: string;
+}[] = [
   {
     title: "Browse the slate",
     body: "Filter by position, party, and faculty, then open the profiles that matter to you.",
-    image: "/screenshots/candidates.png",
+    image: "/screenshots/candidate-list.webp",
     alt: "Candidates list screen",
     bullets: [
       "Position filters",
@@ -18,7 +26,7 @@ const features = [
   {
     title: "Explore political parties",
     body: "Logos, short names, and flag bearers for every camp on the ballot.",
-    image: "/screenshots/parties.png",
+    image: "/screenshots/parities-screenshot.webp",
     alt: "Political parties screen",
     bullets: [
       "Search political parties",
@@ -30,7 +38,7 @@ const features = [
   {
     title: "Follow the results",
     body: "Live tallies and final standings with clear bars, percentages, and filters by position.",
-    image: "/screenshots/results.png",
+    image: "/screenshots/results-screenshot.webp",
     alt: "Election results screen",
     bullets: [
       "Filter by position and faculty",
@@ -38,6 +46,7 @@ const features = [
       "Campus wide race overview",
     ],
     bulletColor: "bg-navy-deep",
+    imageMaxClass: "max-w-[260px] sm:max-w-[320px] lg:max-w-[380px]",
   },
 ];
 
@@ -87,7 +96,10 @@ export function Features() {
                 <Reveal
                   variant={reverse ? "left" : "right"}
                   delay={160}
-                  className={`relative mx-auto w-full max-w-[200px] sm:max-w-[240px] lg:max-w-[280px] ${
+                  className={`relative mx-auto w-full ${
+                    feature.imageMaxClass ??
+                    "max-w-[200px] sm:max-w-[240px] lg:max-w-[280px]"
+                  } ${
                     reverse
                       ? "lg:order-1 lg:mx-0 lg:justify-self-start"
                       : "lg:mx-0 lg:justify-self-start"

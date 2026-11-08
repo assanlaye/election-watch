@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -18,7 +19,10 @@ import { AppText } from "@/components/AppText";
 import { FloatingLabelInput } from "@/components/FloatingLabelInput";
 import { OtpDigitInput } from "@/components/OtpDigitInput";
 import { PillArrowButton } from "@/components/PillArrowButton";
-import { SignInBentoGrid } from "@/components/SignInBentoGrid";
+import {
+  signInBentoVisibleHeight,
+  SignInBentoGrid,
+} from "@/components/SignInBentoGrid";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import {
@@ -43,6 +47,7 @@ const OTP_LENGTH = 6;
 export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const { isSignedIn, isLoaded } = useAuth();
   const { user: clerkUser } = useClerk();
   const { signIn, errors: signInErrors, fetchStatus: signInStatus } = useSignIn();
@@ -313,9 +318,10 @@ export default function SignInScreen() {
           style={{ flex: 1, zIndex: 1, backgroundColor: "transparent" }}
           contentContainerStyle={{
             flexGrow: 1,
-            justifyContent: "center",
+            justifyContent: "flex-start",
             paddingHorizontal: 24,
-            paddingTop: insets.top + 12,
+            // Sit logo in the frost band under the collage (not mid-screen).
+            paddingTop: Math.round(signInBentoVisibleHeight(winH) * 0.62),
             paddingBottom: Math.max(insets.bottom, 16) + 24,
           }}
           keyboardShouldPersistTaps="handled"

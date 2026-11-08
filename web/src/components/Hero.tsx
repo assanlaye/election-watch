@@ -110,11 +110,11 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute right-6 top-2 z-[5] hidden w-[min(78vw,420px)] justify-end sm:right-8 sm:w-[min(58vw,480px)] lg:flex lg:right-10 lg:w-[42vw] lg:max-w-[560px] xl:w-[40vw] xl:max-w-[600px]">
+      <div className="pointer-events-none absolute right-6 top-14 z-[5] hidden w-[min(78vw,420px)] justify-end sm:right-8 sm:w-[min(58vw,480px)] lg:flex lg:right-10 lg:top-16 lg:w-[42vw] lg:max-w-[560px] xl:w-[40vw] xl:max-w-[600px]">
         <div className="reveal reveal-delay-2 relative w-full -translate-x-[12%] sm:-translate-x-[16%] lg:-translate-x-[20%] xl:-translate-x-[24%]">
           <div className="motion-phone-float">
             <Image
-              src="/brand/hero-section.png"
+              src="/brand/hero-iphone-screenshot.webp"
               alt="Election Watch app: sign in and home screens"
               width={1200}
               height={960}

@@ -12,11 +12,13 @@ import { getPartyColor } from "@/lib/partyColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
+type PartyLogo = number | { uri: string };
+
 type PartyItem = {
   id: string;
   name: string;
   shortName: string;
-  logo?: number;
+  logo?: PartyLogo;
   placeholderBg?: string;
   placeholderText?: string;
 };
@@ -32,6 +34,7 @@ const FIXED_UTGSU_PARTIES: PartyItem[] = [
     id: "coalition",
     name: "Coalition",
     shortName: "COALITION",
+    logo: images.teamSalvationLogo,
     placeholderBg: BrandColors.coalition,
     placeholderText: "Coalition",
   },
@@ -47,6 +50,21 @@ const toShortName = (name: string) => {
     .join("")
     .toUpperCase();
 };
+
+/** Local bundled logos — API camps often ship without logoDataUrl. */
+function localPartyLogo(
+  name: string,
+  shortName?: string,
+  id?: string,
+): number | undefined {
+  const hay = `${name} ${shortName ?? ""} ${id ?? ""}`.toLowerCase();
+  if (hay.includes("alliance")) return images.allianceLogo;
+  if (hay.includes("coalition")) return images.teamSalvationLogo;
+  const key = name.trim().toLowerCase();
+  return FIXED_UTGSU_PARTIES.find((p) => p.name.toLowerCase() === key)?.logo as
+    | number
+    | undefined;
+}
 
 function chunk<T>(items: T[], size: number): T[][] {
   const rows: T[][] = [];
@@ -73,10 +91,14 @@ export default function PartiesScreen() {
     // Prefer camps from the active election (ITCA Team Dynamic / IET, etc.).
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
       const key = camp.name.toLowerCase();
+      const logo: PartyLogo | undefined = camp.logoDataUrl
+        ? { uri: camp.logoDataUrl }
+        : localPartyLogo(camp.name, camp.shortName, camp.id);
       map.set(key, {
         id: camp.id,
         name: camp.name,
         shortName: camp.shortName || toShortName(camp.name),
+        logo,
         placeholderBg: camp.color || getPartyColor(camp.name) || undefined,
         placeholderText: camp.shortName || camp.name,
       });
@@ -99,6 +121,7 @@ export default function PartiesScreen() {
         id: key.replace(/[^a-z0-9]+/g, "-"),
         name: partyName,
         shortName: toShortName(partyName),
+        logo: localPartyLogo(partyName),
         placeholderBg: color,
         placeholderText: toShortName(partyName),
       });

@@ -184,7 +184,12 @@ export default function PartyDetailScreen() {
       return idMatch || nameSlug === partyId || shortSlug === partyId;
     });
     if (camp) {
-      const fromCatalog = PARTY_DETAILS[camp.id.toLowerCase()];
+      const campKey = `${camp.id} ${camp.name} ${camp.shortName}`.toLowerCase();
+      const fromCatalog =
+        PARTY_DETAILS[camp.id.toLowerCase()] ??
+        Object.values(PARTY_DETAILS).find((entry) =>
+          entry.matchNames.some((n) => campKey.includes(n)),
+        );
       return {
         id: camp.id,
         name: fromCatalog?.name ?? camp.name,

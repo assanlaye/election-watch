@@ -422,7 +422,7 @@ function OnboardingNotifCard({
 }
 
 /** How much of the LiveElectionCard tucks under the white sheet (LED panel hidden). */
-export const VOTE_CARD_BURY = 104;
+export const VOTE_CARD_BURY = 128;
 
 const NOTIF_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const NOTIF_MS = 420;
@@ -534,7 +534,7 @@ export function VoteFromHomeVisual({
       style={{
         width,
         height,
-        alignSelf: "center",
+        alignSelf: "stretch",
       }}
     >
       {front || back ? (
@@ -594,13 +594,14 @@ export function VoteFromHomeVisual({
         </View>
       ) : null}
 
-      {/* Full-width card — docks under the sheet; no extra wrapper shadow */}
+      {/* Full-bleed card — docks under the sheet; no side gutters */}
       <Animated.View
         style={[
           {
             position: "absolute",
             left: 0,
             right: 0,
+            width,
             bottom: -VOTE_CARD_BURY,
             zIndex: 3,
           },

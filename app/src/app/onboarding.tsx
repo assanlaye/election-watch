@@ -549,11 +549,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -6 },
   },
   copyStack: {
-    minHeight: 112,
+    // Fixed height so every slide matches the first page sheet size
+    // (title + up to 3 description lines).
+    height: 118,
     position: "relative",
   },
   copyLayer: {
     width: "100%",
+    height: "100%",
   },
   copyOutgoing: {
     position: "absolute",
