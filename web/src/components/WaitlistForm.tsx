@@ -17,7 +17,6 @@ export function WaitlistForm() {
     const data = new FormData(form);
     const payload = {
       fullName: String(data.get("fullName") || "").trim(),
-      email: String(data.get("email") || "").trim(),
       major: String(data.get("major") || "").trim(),
       whatsapp: String(data.get("whatsapp") || "").trim(),
       interest: String(data.get("interest") || "").trim(),
@@ -54,8 +53,8 @@ export function WaitlistForm() {
           We will reach out when the pilot opens.
         </h2>
         <p className="mt-4 max-w-md text-base leading-relaxed text-mute">
-          Thanks for signing up. Watch your email for an invite to test Election
-          Watch during the campus pilot run.
+          Thanks for signing up. We will reach you on WhatsApp when the campus
+          pilot opens.
         </p>
         <a
           href="/"
@@ -87,21 +86,6 @@ export function WaitlistForm() {
             required
             autoComplete="name"
             placeholder="Awa Jallow"
-            className={field}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="email" className={label}>
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            required
-            autoComplete="email"
-            placeholder="you@utg.edu.gm"
             className={field}
           />
         </div>

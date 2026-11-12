@@ -5,10 +5,6 @@ import {
   type WaitlistEntry,
 } from "@/lib/waitlistStore";
 
-function isEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
 export async function POST(request: Request) {
   let body: Partial<WaitlistEntry>;
   try {
@@ -19,23 +15,15 @@ export async function POST(request: Request) {
 
   const entry: WaitlistEntry = {
     fullName: String(body.fullName || "").trim(),
-    email: String(body.email || "").trim().toLowerCase(),
     major: String(body.major || "").trim(),
     whatsapp: String(body.whatsapp || "").trim(),
     interest: String(body.interest || "").trim(),
     createdAt: new Date().toISOString(),
   };
 
-  if (!entry.fullName || !entry.email || !entry.major || !entry.whatsapp) {
+  if (!entry.fullName || !entry.major || !entry.whatsapp) {
     return NextResponse.json(
       { error: "Please complete the required fields." },
-      { status: 400 },
-    );
-  }
-
-  if (!isEmail(entry.email)) {
-    return NextResponse.json(
-      { error: "Please enter a valid email address." },
       { status: 400 },
     );
   }

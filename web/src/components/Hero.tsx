@@ -37,10 +37,7 @@ export function Hero() {
       {/* Mobile stack */}
       <div className="relative z-10 mx-auto flex max-w-lg flex-col px-5 pb-8 pt-24 sm:px-8 lg:hidden">
         <div className="flex flex-col items-center pt-2 text-center">
-          <p className="reveal text-[11px] font-bold uppercase tracking-[0.22em] text-white/55">
-            Built for UTGSU
-          </p>
-          <p className="reveal reveal-delay-1 mt-3 font-display text-[1.85rem] font-semibold leading-[1.05] tracking-tight text-gold">
+          <p className="reveal font-display text-[1.85rem] font-semibold leading-[1.05] tracking-tight text-gold">
             Election Watch
           </p>
           <h1 className="reveal reveal-delay-1 mt-3 max-w-[18rem] text-[1.35rem] font-extrabold leading-snug tracking-tight text-white">

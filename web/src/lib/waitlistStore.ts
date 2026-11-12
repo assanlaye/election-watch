@@ -2,7 +2,6 @@ import { neon } from "@neondatabase/serverless";
 
 export type WaitlistEntry = {
   fullName: string;
-  email: string;
   major: string;
   whatsapp: string;
   interest: string;
@@ -23,12 +22,17 @@ function formatEmailBody(entry: WaitlistEntry) {
     "New Election Watch waitlist signup",
     "",
     `Full name: ${entry.fullName}`,
-    `Email: ${entry.email}`,
     `Major: ${entry.major}`,
     `WhatsApp: ${entry.whatsapp}`,
     `Interest: ${entry.interest || "—"}`,
     `Submitted: ${entry.createdAt}`,
   ].join("\n");
+}
+
+/** Synthetic unique key for the legacy email column (no user email collected). */
+function emailPlaceholder(whatsapp: string) {
+  const digits = whatsapp.replace(/\D/g, "") || "unknown";
+  return `wa-${digits}@waitlist.local`;
 }
 
 async function persistPostgres(entry: WaitlistEntry): Promise<{
@@ -58,7 +62,9 @@ async function persistPostgres(entry: WaitlistEntry): Promise<{
   `;
 
   const existing = await sql`
-    SELECT email FROM waitlist_signups WHERE email = ${entry.email} LIMIT 1
+    SELECT whatsapp FROM waitlist_signups
+    WHERE whatsapp = ${entry.whatsapp}
+    LIMIT 1
   `;
   if (existing.length > 0) {
     return { alreadyJoined: true };
@@ -69,7 +75,7 @@ async function persistPostgres(entry: WaitlistEntry): Promise<{
       full_name, email, major, whatsapp, interest, created_at
     ) VALUES (
       ${entry.fullName},
-      ${entry.email},
+      ${emailPlaceholder(entry.whatsapp)},
       ${entry.major},
       ${entry.whatsapp},
       ${entry.interest},
@@ -90,6 +96,7 @@ async function sendWithResend(entry: WaitlistEntry): Promise<void> {
     process.env.WAITLIST_FROM_EMAIL?.trim() ||
     "Election Watch <onboarding@resend.dev>";
 
+  // Resend still emails YOU (WAITLIST_NOTIFY_EMAIL). No signup email / reply_to needed.
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -99,7 +106,6 @@ async function sendWithResend(entry: WaitlistEntry): Promise<void> {
     body: JSON.stringify({
       from,
       to: [NOTIFY_EMAIL],
-      reply_to: entry.email,
       subject: `Waitlist: ${entry.fullName}`,
       text: formatEmailBody(entry),
     }),
