@@ -20,7 +20,6 @@ export async function POST(request: Request) {
   const entry: WaitlistEntry = {
     fullName: String(body.fullName || "").trim(),
     email: String(body.email || "").trim().toLowerCase(),
-    matNumber: String(body.matNumber || "").trim(),
     major: String(body.major || "").trim(),
     whatsapp: String(body.whatsapp || "").trim(),
     interest: String(body.interest || "").trim(),
@@ -47,12 +46,14 @@ export async function POST(request: Request) {
       ok: true,
       alreadyJoined: result.alreadyJoined,
       backend: result.backend,
+      emailed: result.emailed,
     });
   } catch (err) {
     console.error("waitlist persist failed", err);
-    return NextResponse.json(
-      { error: "Could not save your signup. Please try again." },
-      { status: 500 },
-    );
+    const message =
+      err instanceof Error && err.message.includes("DATABASE_URL")
+        ? "Waitlist storage is not configured. Set DATABASE_URL."
+        : "Could not save your signup. Please try again.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

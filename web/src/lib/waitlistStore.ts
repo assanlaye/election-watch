@@ -1,7 +1,8 @@
+import { neon } from "@neondatabase/serverless";
+
 export type WaitlistEntry = {
   fullName: string;
   email: string;
-  matNumber: string;
   major: string;
   whatsapp: string;
   interest: string;
@@ -10,7 +11,8 @@ export type WaitlistEntry = {
 
 export type PersistResult = {
   alreadyJoined: boolean;
-  backend: "email";
+  backend: "postgres";
+  emailed: boolean;
 };
 
 const NOTIFY_EMAIL =
@@ -22,12 +24,60 @@ function formatEmailBody(entry: WaitlistEntry) {
     "",
     `Full name: ${entry.fullName}`,
     `Email: ${entry.email}`,
-    `Mat number: ${entry.matNumber || "—"}`,
     `Major: ${entry.major}`,
     `WhatsApp: ${entry.whatsapp}`,
     `Interest: ${entry.interest || "—"}`,
     `Submitted: ${entry.createdAt}`,
   ].join("\n");
+}
+
+async function persistPostgres(entry: WaitlistEntry): Promise<{
+  alreadyJoined: boolean;
+}> {
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const sql = neon(databaseUrl);
+  await sql`
+    CREATE TABLE IF NOT EXISTS waitlist_signups (
+      id BIGSERIAL PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      mat_number TEXT NOT NULL DEFAULT '',
+      major TEXT NOT NULL,
+      whatsapp TEXT NOT NULL DEFAULT '',
+      interest TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    ALTER TABLE waitlist_signups
+    ADD COLUMN IF NOT EXISTS whatsapp TEXT NOT NULL DEFAULT ''
+  `;
+
+  const existing = await sql`
+    SELECT email FROM waitlist_signups WHERE email = ${entry.email} LIMIT 1
+  `;
+  if (existing.length > 0) {
+    return { alreadyJoined: true };
+  }
+
+  await sql`
+    INSERT INTO waitlist_signups (
+      full_name, email, major, whatsapp, interest, created_at
+    ) VALUES (
+      ${entry.fullName},
+      ${entry.email},
+      ${entry.major},
+      ${entry.whatsapp},
+      ${entry.interest},
+      ${entry.createdAt}
+    )
+  `;
+
+  return { alreadyJoined: false };
 }
 
 async function sendWithResend(entry: WaitlistEntry): Promise<void> {
@@ -37,7 +87,8 @@ async function sendWithResend(entry: WaitlistEntry): Promise<void> {
   }
 
   const from =
-    process.env.WAITLIST_FROM_EMAIL?.trim() || "Election Watch <onboarding@resend.dev>";
+    process.env.WAITLIST_FROM_EMAIL?.trim() ||
+    "Election Watch <onboarding@resend.dev>";
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -61,52 +112,28 @@ async function sendWithResend(entry: WaitlistEntry): Promise<void> {
 }
 
 /**
- * FormSubmit delivers to Gmail with no API key.
- * The first submission triggers a one-time confirmation email to NOTIFY_EMAIL.
- */
-async function sendWithFormSubmit(entry: WaitlistEntry): Promise<void> {
-  const res = await fetch(
-    `https://formsubmit.co/ajax/${encodeURIComponent(NOTIFY_EMAIL)}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        _subject: `Election Watch waitlist: ${entry.fullName}`,
-        _template: "table",
-        _captcha: "false",
-        name: entry.fullName,
-        email: entry.email,
-        matNumber: entry.matNumber || "—",
-        major: entry.major,
-        whatsapp: entry.whatsapp,
-        interest: entry.interest || "—",
-        submittedAt: entry.createdAt,
-        message: formatEmailBody(entry),
-      }),
-    },
-  );
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Email delivery failed (${res.status}): ${detail}`);
-  }
-}
-
-/**
- * Email each signup to WAITLIST_NOTIFY_EMAIL (default: sainealassan80@gmail.com).
- * Uses Resend when RESEND_API_KEY is set; otherwise FormSubmit.
+ * Professional waitlist flow:
+ * 1) Persist to Postgres (Neon via DATABASE_URL) — source of truth
+ * 2) Notify via Resend (RESEND_API_KEY) — best-effort after save
  */
 export async function persistWaitlistEntry(
   entry: WaitlistEntry,
 ): Promise<PersistResult> {
-  if (process.env.RESEND_API_KEY?.trim()) {
-    await sendWithResend(entry);
-  } else {
-    await sendWithFormSubmit(entry);
+  const { alreadyJoined } = await persistPostgres(entry);
+
+  let emailed = false;
+  if (!alreadyJoined && process.env.RESEND_API_KEY?.trim()) {
+    try {
+      await sendWithResend(entry);
+      emailed = true;
+    } catch (err) {
+      console.error("waitlist email failed after successful save", err);
+    }
+  } else if (!alreadyJoined) {
+    console.warn(
+      "RESEND_API_KEY missing — signup saved to Postgres but no email sent",
+    );
   }
 
-  return { alreadyJoined: false, backend: "email" };
+  return { alreadyJoined, backend: "postgres", emailed };
 }

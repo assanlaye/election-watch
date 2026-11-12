@@ -18,7 +18,6 @@ export function WaitlistForm() {
     const payload = {
       fullName: String(data.get("fullName") || "").trim(),
       email: String(data.get("email") || "").trim(),
-      matNumber: String(data.get("matNumber") || "").trim(),
       major: String(data.get("major") || "").trim(),
       whatsapp: String(data.get("whatsapp") || "").trim(),
       interest: String(data.get("interest") || "").trim(),
@@ -30,10 +29,11 @@ export function WaitlistForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      const body = (await res.json().catch(() => null)) as {
+        error?: string;
+        alreadyJoined?: boolean;
+      } | null;
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
         throw new Error(body?.error || "Something went wrong. Try again.");
       }
       setStatus("done");
@@ -102,19 +102,6 @@ export function WaitlistForm() {
             required
             autoComplete="email"
             placeholder="you@utg.edu.gm"
-            className={field}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="matNumber" className={label}>
-            Mat number
-          </label>
-          <input
-            id="matNumber"
-            name="matNumber"
-            autoComplete="off"
-            placeholder="Optional"
             className={field}
           />
         </div>

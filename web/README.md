@@ -20,7 +20,10 @@ Host `web/` separately from the API/admin (`backend/` on port 4000).
 2. In Vercel: **Add New Project** → import the repo.
 3. Set **Root Directory** to `web`.
 4. Framework: Next.js. Build: `npm run build`.
-5. Waitlist signups email `sainealassan80@gmail.com` by default (optional: set `WAITLIST_NOTIFY_EMAIL` / `RESEND_API_KEY`).
+5. In Vercel project **Environment Variables**, set:
+   - `DATABASE_URL` — Neon pooled connection string (required)
+   - `RESEND_API_KEY` — from [resend.com](https://resend.com) (recommended)
+   - `WAITLIST_NOTIFY_EMAIL` — defaults to `sainealassan80@gmail.com`
 6. Deploy.
 
 CLI (from `web/`, so Root Directory is this app):
@@ -31,16 +34,11 @@ npx vercel --yes
 npx vercel --prod --yes
 ```
 
-Temporary anonymous deploy (no login) is also supported via `vercel deploy --temporary --yes` from `web/`. Claim the deployment in the browser to keep the project.
+### Waitlist (professional flow)
 
-**Live (temporary):** https://fleet-prairie-jynxa8e.tmp.now  
-**Claim:** https://vercel.com/claim-deployment?code=60f8f664-2003-4012-afc4-a3e4881e05f3
+`POST /api/waitlist`:
 
-### Waitlist delivery
+1. **Save** to Neon Postgres table `waitlist_signups` (`DATABASE_URL`) — source of truth.
+2. **Email** you via Resend (`RESEND_API_KEY`) — best-effort after a successful save.
 
-Signups hit `POST /api/waitlist` and are emailed to `WAITLIST_NOTIFY_EMAIL` (default `sainealassan80@gmail.com`):
-
-1. **Resend** when `RESEND_API_KEY` is set (recommended for production).
-2. Otherwise **FormSubmit** — on the first signup, confirm the activation email FormSubmit sends to that inbox.
-
-Copy [`.env.example`](.env.example) for local overrides.
+Copy [`.env.example`](.env.example) into `.env.local` for local overrides. Never commit secrets.
