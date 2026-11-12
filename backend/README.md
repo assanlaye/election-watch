@@ -7,7 +7,7 @@ How this backend connects to the Expo app (what / why / how): see the [repo root
 ## Stack
 
 - Next.js 15 + TypeScript + Tailwind + shadcn/ui (Marble Admin)
-- Prisma + **SQLite locally** (`file:./dev.db`) — switch `provider` to `postgresql` for production
+- Prisma + **PostgreSQL** (`DATABASE_URL` = `postgresql://…` — Render, Neon, or local Postgres)
 - JWT auth for IEC chairman / officers (`/api/auth/login`)
 - Public unauthenticated `GET /api/public/app-data` with publish-gated tallies
 

@@ -2,9 +2,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Local default: SQLite. Production: set provider to "postgresql".
+// PostgreSQL (Render / Neon / local Postgres). DATABASE_URL must be a postgres:// or postgresql:// URL.
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
