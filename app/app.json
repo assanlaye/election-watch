@@ -21,8 +21,16 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/logo.png"
+      "favicon": "./assets/images/logo.png",
+      "name": "Election Watch",
+      "shortName": "ElectionWatch",
+      "description": "Transparent campus elections for UTG — candidates, ballots, and live results.",
+      "themeColor": "#162B5A",
+      "backgroundColor": "#ffffff",
+      "display": "standalone",
+      "lang": "en"
     },
+    "primaryColor": "#162B5A",
     "plugins": [
       "expo-router",
       [
