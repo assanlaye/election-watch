@@ -8,6 +8,7 @@ import { resolveCandidatePhoto } from "@/constants/images";
 import type { Candidate } from "@/data/types";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
+import { formatYearLevel } from "@/lib/yearLevel";
 
 type Props = {
   candidate: Candidate;
@@ -89,7 +90,7 @@ function CandidateCardComponent({
                 flexShrink: 0,
               }}
             >
-              {candidate.year}
+              {formatYearLevel(candidate.year)}
             </AppText>
           </View>
           <View
@@ -191,7 +192,7 @@ function CandidateCardComponent({
               color: colors.mutedForeground,
             }}
           >
-            {candidate.year}
+            {formatYearLevel(candidate.year)}
           </AppText>
         </View>
         <View className="mt-3.5 flex-row items-center gap-2">

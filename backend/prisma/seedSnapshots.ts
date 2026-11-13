@@ -41,7 +41,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Arts and Sciences",
     department: "Development Studies",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2225,
   },
   {
@@ -50,7 +50,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Arts and Sciences",
     department: "Political Science",
-    yearLevel: "Level 300",
+    yearLevel: "3rd year",
     votes: 2022,
   },
   {
@@ -59,7 +59,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Arts and Sciences",
     department: "Economics",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2238,
   },
   {
@@ -68,7 +68,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Business & Public Administration",
     department: "Public Administration",
-    yearLevel: "Level 200",
+    yearLevel: "2nd year",
     votes: 1951,
   },
   {
@@ -77,7 +77,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "Faculty of Law",
     department: "Law",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2100,
   },
   {
@@ -86,7 +86,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Business & Public Administration",
     department: "Accountancy",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 1945,
   },
   {
@@ -95,7 +95,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Business & Public Administration",
     department: "Accounting & Finance",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2229,
   },
   {
@@ -104,7 +104,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Journalism & Digital Media",
     department: "Journalism",
-    yearLevel: "Level 300",
+    yearLevel: "3rd year",
     votes: 2650,
   },
   {
@@ -113,7 +113,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Information, Technology & Communications",
     department: "Information Systems",
-    yearLevel: "Level 200",
+    yearLevel: "2nd year",
     votes: 1472,
   },
   {
@@ -122,7 +122,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Arts and Sciences",
     department: "Economics",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2287,
   },
   {
@@ -131,7 +131,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Arts and Sciences",
     department: "Biology",
-    yearLevel: "Level 300",
+    yearLevel: "3rd year",
     votes: 1897,
   },
   {
@@ -140,7 +140,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Arts and Sciences",
     department: "Development Studies",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 1857,
   },
   {
@@ -149,7 +149,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Arts and Sciences",
     department: "Sociology",
-    yearLevel: "Level 300",
+    yearLevel: "3rd year",
     votes: 2314,
   },
   {
@@ -158,7 +158,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Arts and Sciences",
     department: "Economics",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 1212,
   },
   {
@@ -167,7 +167,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Engineering & Architecture",
     department: "Engineering",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 3001,
   },
   {
@@ -176,7 +176,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Agriculture & Environment Sciences",
     department: "General Agriculture",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 1731,
   },
   {
@@ -185,7 +185,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Agriculture & Environment Sciences",
     department: "Agriculture",
-    yearLevel: "Level 300",
+    yearLevel: "3rd year",
     votes: 2418,
   },
   {
@@ -194,7 +194,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Medicine & Allied Health Sciences",
     department: "Nursing (SMAHS)",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2498,
   },
   {
@@ -203,7 +203,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Medicine & Allied Health Sciences",
     department: "Public Health",
-    yearLevel: "Level 200",
+    yearLevel: "2nd year",
     votes: 1550,
   },
   {
@@ -212,7 +212,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Business & Public Administration",
     department: "Accountancy (SBPA)",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2287,
   },
   {
@@ -221,7 +221,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Business & Public Administration",
     department: "Accounting & Finance",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 1910,
   },
   {
@@ -230,7 +230,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Alliance",
     faculty: "School of Arts and Sciences",
     department: "Development Studies",
-    yearLevel: "Level 400",
+    yearLevel: "4th year",
     votes: 2029,
   },
   {
@@ -239,7 +239,7 @@ export const CANDIDATES_2026: SeedCandidate[] = [
     party: "Coalition",
     faculty: "School of Education",
     department: "Sports Science",
-    yearLevel: "Level 300",
+    yearLevel: "3rd year",
     votes: 2161,
   },
 ];

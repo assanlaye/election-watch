@@ -19,6 +19,7 @@ import { BrandColors } from "@/constants/themeColors";
 import { ELECTION_YEAR } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { formatYearLevel } from "@/lib/yearLevel";
 
 const DEFAULT_CANDIDATE_BANNER =
   "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1400&q=80";
@@ -273,7 +274,7 @@ export default function CandidateDetailScreen() {
                 [
                   ["Fullname:", candidate.name],
                   ["Major:", candidate.department],
-                  ["Year:", candidate.year],
+                  ["Year:", formatYearLevel(candidate.year)],
                   ["Faculty:", getFacultyDisplayName(candidate.faculty)],
                 ] as const
               ).map(([label, value], index, arr) => (

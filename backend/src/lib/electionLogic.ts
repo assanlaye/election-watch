@@ -11,8 +11,8 @@ import type {
 } from "@prisma/client";
 
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
-
 import { prisma } from "@/lib/prisma";
+import { formatYearLevel } from "@/lib/yearLevel";
 
 export type UserAppData = {
   candidates: PublicCandidate[];
@@ -370,7 +370,7 @@ export function projectUserAppData(
       shortManifesto: c.shortManifesto,
       achievements,
       votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
-      year: c.yearLevel,
+      year: formatYearLevel(c.yearLevel),
     };
   });
 

@@ -13,6 +13,7 @@ import {
   scopedElectionWhere,
 } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
+import { formatYearLevel } from "@/lib/yearLevel";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest) {
       shortManifesto: parsed.data.shortManifesto ?? "",
       manifestoPdfDataUrl: parsed.data.manifestoPdfDataUrl ?? null,
       manifestoPdfName: parsed.data.manifestoPdfName ?? null,
-      yearLevel: parsed.data.yearLevel ?? "",
+      yearLevel: formatYearLevel(parsed.data.yearLevel ?? ""),
       achievementsJson: parsed.data.achievementsJson ?? "[]",
     },
   });

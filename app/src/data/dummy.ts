@@ -24,7 +24,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will fight for fair representation, clearer campus services, and a union that listens across all schools.",
     votes: 2225,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "pres-coalition",
@@ -38,7 +38,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "My focus is visible leadership, stronger advocacy for academic resources, and accountable student government.",
     votes: 2022,
-    year: "Level 300",
+    year: "3rd year",
   },
 
   // Vice President
@@ -54,7 +54,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "As Vice President I will back practical reforms, closer faculty outreach, and accountable union leadership.",
     votes: 2238,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "vp-coalition",
@@ -68,7 +68,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will strengthen the link between union leadership and the student body with clear, consistent outreach.",
     votes: 1951,
-    year: "Level 200",
+    year: "2nd year",
   },
 
   // Secretary General
@@ -84,7 +84,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "As Secretary General I will keep union decisions transparent, improve meeting follow-up, and ensure students stay informed.",
     votes: 2100,
-    year: "Level 400",
+    year: "4th year",
   },
 
   // Finance Minister
@@ -100,7 +100,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will push for transparent budgeting and student-centred spending priorities.",
     votes: 1945,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "fin-coalition",
@@ -114,7 +114,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "My focus is responsible spending, published budgets, and fair allocation of union funds across faculties.",
     votes: 2229,
-    year: "Level 400",
+    year: "4th year",
   },
 
   // Information & Communications
@@ -130,7 +130,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will modernize how the union shares news so every student gets timely, clear information.",
     votes: 2650,
-    year: "Level 300",
+    year: "3rd year",
   },
   {
     id: "info-coalition",
@@ -144,7 +144,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I want student communication to be engaging, consistent, and easy to find across campus channels.",
     votes: 1472,
-    year: "Level 200",
+    year: "2nd year",
   },
 
   // Education & Research
@@ -160,7 +160,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will push for stronger academic resources, peer support programs, and research opportunities for students.",
     votes: 2287,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "edu-coalition",
@@ -174,7 +174,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "My plan focuses on tutoring access, research mentorship, and fair academic advocacy.",
     votes: 1897,
-    year: "Level 300",
+    year: "3rd year",
   },
 
   // Welfare & Culture
@@ -190,7 +190,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will prioritize student welfare services and inclusive cultural activities on campus.",
     votes: 1857,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "welfare-coalition",
@@ -204,7 +204,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will expand welfare support and cultural programs that bring students together across schools.",
     votes: 2314,
-    year: "Level 300",
+    year: "3rd year",
   },
 
   // Technical & Logistics
@@ -220,7 +220,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "My focus is dependable logistics planning and technical support for student activities.",
     votes: 1212,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "tech-coalition",
@@ -234,7 +234,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will improve event logistics, digital tools, and the practical systems students rely on every day.",
     votes: 3001,
-    year: "Level 400",
+    year: "4th year",
   },
 
   // Agriculture & Environment
@@ -250,7 +250,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will champion greener policies and practical support for agriculture and environment students.",
     votes: 1731,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "agri-coalition",
@@ -264,7 +264,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will promote campus sustainability, environmental awareness, and support for agriculture students.",
     votes: 2418,
-    year: "Level 300",
+    year: "3rd year",
   },
 
   // Gender & Health
@@ -280,7 +280,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will champion student health services, gender equity, and safer, more supportive campus spaces.",
     votes: 2498,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "health-coalition",
@@ -294,7 +294,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "My priority is expanding health outreach and gender-inclusive student support services.",
     votes: 1550,
-    year: "Level 200",
+    year: "2nd year",
   },
 
   // Auditor General
@@ -310,7 +310,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "My focus is rigorous oversight and accessible reporting of how student funds are used.",
     votes: 2287,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "audit-coalition",
@@ -324,7 +324,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will ensure transparent review of union finances and publish clear audit findings.",
     votes: 1910,
-    year: "Level 400",
+    year: "4th year",
   },
 
   // Sports
@@ -340,7 +340,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will expand inter-faculty sports, training support, and inclusive athletic opportunities.",
     votes: 2029,
-    year: "Level 400",
+    year: "4th year",
   },
   {
     id: "sports-coalition",
@@ -354,7 +354,7 @@ const dummyCandidates: Candidate[] = [
     manifesto:
       "I will build competitive teams, better facilities access, and year-round sports engagement.",
     votes: 2161,
-    year: "Level 300",
+    year: "3rd year",
   },
 ];
 

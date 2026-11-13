@@ -9,6 +9,7 @@ import {
 } from "@/lib/electionRules";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
+import { formatYearLevel } from "@/lib/yearLevel";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -130,6 +131,9 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     data: {
       ...parsed.data,
       faculty: facultyResolved.faculty,
+      ...(parsed.data.yearLevel !== undefined
+        ? { yearLevel: formatYearLevel(parsed.data.yearLevel) }
+        : {}),
       ...(parsed.data.party ? { independentColor: null } : {}),
     },
   });
