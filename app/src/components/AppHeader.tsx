@@ -9,7 +9,8 @@ import { UserProfileButton } from "@/components/UserProfileButton";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
-const HEADER_ROW_HEIGHT = 56;
+/** Standard mobile toolbar row (Material / iOS nav bar content). */
+const HEADER_ROW_HEIGHT = 48;
 
 export function AppHeader() {
   const router = useRouter();
@@ -19,76 +20,110 @@ export function AppHeader() {
     data: { announcements },
   } = usePublicAppData();
   const count = announcements.length;
-  // Extra gap below the notch / status bar so the title clears the device frame.
-  const topPad = Math.max(insets.top, 12) + 10;
+
+  // Exact device safe-area only (no +10 / min-12 extras).
+  const topPad = insets.top;
 
   return (
     <View
-      className="flex-row items-center justify-between border-b px-3"
       style={{
         paddingTop: topPad,
-        height: HEADER_ROW_HEIGHT + topPad,
         backgroundColor: colors.card,
+        borderBottomWidth: 1,
         borderBottomColor: colors.border,
       }}
     >
-      <View className="z-10 w-10 items-start justify-center">
-        <UserProfileButton />
-      </View>
-
       <View
-        pointerEvents="none"
         style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: topPad,
           height: HEADER_ROW_HEIGHT,
+          paddingHorizontal: 12,
+          flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
+          justifyContent: "space-between",
         }}
       >
-        <AppText
-          numberOfLines={1}
+        <View style={{ zIndex: 10, width: 40, alignItems: "flex-start" }}>
+          <UserProfileButton />
+        </View>
+
+        <View
+          pointerEvents="none"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
-            fontSize: 15,
-            letterSpacing: 0.6,
-            color: colors.foreground,
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          ELECTION WATCH
-        </AppText>
-      </View>
+          <AppText
+            numberOfLines={1}
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              fontSize: 15,
+              letterSpacing: 0.6,
+              color: colors.foreground,
+            }}
+          >
+            ELECTION WATCH
+          </AppText>
+        </View>
 
-      <View className="z-10 flex-row items-center gap-1">
-        <Pressable
-          accessibilityLabel="Announcements"
-          onPress={() => router.push("/announcements")}
-          className="h-10 w-10 items-center justify-center rounded-full"
-          hitSlop={8}
+        <View
+          style={{
+            zIndex: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+          }}
         >
-          <View>
-            <BellRing size={22} color={colors.foreground} />
-            {count > 0 ? (
-              <View
-                className="absolute -right-1 -top-1 h-[12px] min-w-[12px] items-center justify-center rounded-full px-0.5"
-                style={{ backgroundColor: "#ef4444" }}
-              >
-                <AppText
-                  className="text-[9px] leading-none"
+          <Pressable
+            accessibilityLabel="Announcements"
+            onPress={() => router.push("/announcements")}
+            style={{
+              height: 40,
+              width: 40,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 20,
+            }}
+            hitSlop={8}
+          >
+            <View>
+              <BellRing size={22} color={colors.foreground} />
+              {count > 0 ? (
+                <View
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    color: "#ffffff",
+                    position: "absolute",
+                    right: -4,
+                    top: -4,
+                    minWidth: 12,
+                    height: 12,
+                    borderRadius: 6,
+                    paddingHorizontal: 2,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: "#ef4444",
                   }}
                 >
-                  {count > 99 ? "99+" : String(count)}
-                </AppText>
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
-        <AppMenu />
+                  <AppText
+                    style={{
+                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontSize: 9,
+                      lineHeight: 10,
+                      color: "#ffffff",
+                    }}
+                  >
+                    {count > 99 ? "99+" : String(count)}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+          </Pressable>
+          <AppMenu />
+        </View>
       </View>
     </View>
   );
