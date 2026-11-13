@@ -93,22 +93,28 @@ const electionInclude = {
   partyCamps: { orderBy: { name: "asc" as const } },
 };
 
+/** Match one union only — type, title, or org code (case-insensitive). */
+function unionMatchClause(code: string) {
+  const c = code.trim();
+  return {
+    OR: [
+      { type: { equals: c, mode: "insensitive" as const } },
+      { title: { equals: c, mode: "insensitive" as const } },
+      {
+        organizationUnit: {
+          code: { equals: c, mode: "insensitive" as const },
+        },
+      },
+    ],
+  };
+}
+
 export async function findElectionForPublic(params?: {
   electionId?: string | null;
   year?: string | null;
   /** Organization / union code (UTGSU, ITCA, …). */
   type?: string | null;
 }) {
-  const typeFilter = params?.type?.trim()
-    ? {
-        OR: [
-          { type: params.type.trim() },
-          { title: params.type.trim() },
-          { organizationUnit: { code: params.type.trim() } },
-        ],
-      }
-    : null;
-
   if (params?.electionId) {
     return prisma.election.findUnique({
       where: { id: params.electionId },
@@ -116,53 +122,57 @@ export async function findElectionForPublic(params?: {
     });
   }
 
-  if (params?.year || typeFilter) {
-    // Year-only (no type): prefer UTGSU for backward compatibility.
-    const where = {
-      ...(params?.year ? { year: params.year } : {}),
-      ...(typeFilter
-        ? typeFilter
-        : params?.year
-          ? { OR: [{ type: "UTGSU" }, { title: "UTGSU" }] }
-          : {}),
-    };
-    const match = await prisma.election.findFirst({
-      where,
+  const year = params?.year?.trim() || null;
+  const type = params?.type?.trim() || null;
+
+  // Typed lookup: never return another union's election for the same year.
+  if (type) {
+    return prisma.election.findFirst({
+      where: {
+        ...(year ? { year } : {}),
+        ...unionMatchClause(type),
+      },
+      orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
+      include: electionInclude,
+    });
+  }
+
+  // Year-only: UTGSU only — do not fall back to ITCA/other unions.
+  if (year) {
+    return prisma.election.findFirst({
+      where: { year, ...unionMatchClause("UTGSU") },
       orderBy: [{ updatedAt: "desc" }],
       include: electionInclude,
     });
-    if (match) return match;
-    // Fallback if no UTGSU row for that year.
-    if (params?.year && !typeFilter) {
-      return prisma.election.findFirst({
-        where: { year: params.year },
-        orderBy: [{ updatedAt: "desc" }],
-        include: electionInclude,
-      });
-    }
-    return match;
   }
 
-  // Prefer an election students can vote in right now (UTGSU first).
+  // Default (no params): UTGSU first — never hand the home screen ITCA by accident.
   const now = new Date();
-  const votingOpen = await prisma.election.findFirst({
+  const utgsuVotingOpen = await prisma.election.findFirst({
     where: {
       status: "open",
       resultsPublishedAt: null,
       closesAt: { gt: now },
-      OR: [{ type: "UTGSU" }, { title: "UTGSU" }],
+      ...unionMatchClause("UTGSU"),
     },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
     include: electionInclude,
   });
-  if (votingOpen) return votingOpen;
+  if (utgsuVotingOpen) return utgsuVotingOpen;
 
-  const open = await prisma.election.findFirst({
-    where: { status: "open" },
-    orderBy: { updatedAt: "desc" },
+  const utgsuOpen = await prisma.election.findFirst({
+    where: { status: "open", ...unionMatchClause("UTGSU") },
+    orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
     include: electionInclude,
   });
-  if (open) return open;
+  if (utgsuOpen) return utgsuOpen;
+
+  const utgsuAny = await prisma.election.findFirst({
+    where: unionMatchClause("UTGSU"),
+    orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
+    include: electionInclude,
+  });
+  if (utgsuAny) return utgsuAny;
 
   return prisma.election.findFirst({
     orderBy: [{ year: "desc" }, { updatedAt: "desc" }],

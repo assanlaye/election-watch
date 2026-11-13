@@ -10,7 +10,7 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 /** Standard mobile toolbar row (Material / iOS nav bar content). */
-const HEADER_ROW_HEIGHT = 48;
+const HEADER_ROW_HEIGHT = 64;
 
 export function AppHeader() {
   const router = useRouter();

@@ -7,7 +7,7 @@ import { ELECTION_TITLE, ELECTION_YEAR, type UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import { fetchPublicAppData } from "@/lib/api";
 
-/** Snapshot key: `${type}:${year}` with legacy year-only aliases for UTGSU. */
+/** Snapshot key: `${type}:${year}` — unions stay isolated. */
 export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
   "UTGSU:2026": dummyUserAppData,
   "UTGSU:2025": utgsu2025Data,
@@ -65,6 +65,10 @@ function snapshotFor(union: string, year: string): UserAppData {
   );
 }
 
+function sameUnion(a: string, b: string) {
+  return a.trim().toUpperCase() === b.trim().toUpperCase();
+}
+
 function mergeApiData(
   union: string,
   year: string,
@@ -74,18 +78,32 @@ function mergeApiData(
   const seedByName = new Map(seed.candidates.map((c) => [c.name, c]));
   return {
     ...apiData,
-    electionYear: apiData.electionYear ?? year,
-    electionType: apiData.electionType ?? union,
+    // Always pin to the user's selection — never let another union leak in.
+    electionYear: year,
+    electionType: union,
     candidates: apiData.candidates.map((c) => {
       const seedMatch = seedByName.get(c.name);
-      // Prefer bundled portraits — API returns relative /candidates_profiles paths
-      // that do not load on device without an absolute host.
       const local = candidatePhotoFor(c.name);
       const photo = local ?? seedMatch?.photo ?? c.photo;
       return { ...c, photo };
     }),
   };
 }
+
+function matchesRequest(
+  apiData: UserAppData,
+  union: string,
+  year: string,
+): boolean {
+  const apiYear = apiData.electionYear != null ? String(apiData.electionYear) : "";
+  const apiType = apiData.electionType != null ? String(apiData.electionType) : "";
+  if (apiYear && apiYear !== year) return false;
+  if (apiType && !sameUnion(apiType, union)) return false;
+  return true;
+}
+
+let refreshGeneration = 0;
+let refreshAbort: AbortController | null = null;
 
 export const usePublicStore = create<PublicStore>((set, get) => ({
   selectedYear: ELECTION_YEAR,
@@ -97,10 +115,12 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   hasResolvedDefaultYear: false,
 
   setSelectedYear: (year) => {
-    // Keep last API/snapshot data while loading so the vote card doesn't flash
-    // a fake live countdown from the dummy seed, then jump to closed zeros.
+    const union = get().selectedUnion;
     set({
       selectedYear: year,
+      // Swap slate immediately so ITCA/UTGSU never flash across each other.
+      data: snapshotFor(union, year),
+      source: "cache",
       isLoading: true,
       error: null,
       hasResolvedDefaultYear: true,
@@ -109,8 +129,11 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   },
 
   setSelectedUnion: (union) => {
+    const year = get().selectedYear;
     set({
       selectedUnion: union,
+      data: snapshotFor(union, year),
+      source: "cache",
       isLoading: true,
       error: null,
       hasResolvedDefaultYear: true,
@@ -119,35 +142,56 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   },
 
   refresh: async () => {
+    const generation = ++refreshGeneration;
+    refreshAbort?.abort();
+    refreshAbort = new AbortController();
+    const { signal } = refreshAbort;
+
     const state = get();
-    const resolveDefault = !state.hasResolvedDefaultYear;
+    const requestYear = state.selectedYear;
+    const requestUnion = state.selectedUnion;
+
     set({ isLoading: true, error: null });
     try {
-      const res = await fetchPublicAppData(
-        resolveDefault
-          ? {}
-          : { year: state.selectedYear, type: state.selectedUnion },
-      );
-      const year =
-        resolveDefault && res.data.electionYear
-          ? String(res.data.electionYear)
-          : state.selectedYear;
-      const union =
-        resolveDefault && res.data.electionType
-          ? String(res.data.electionType)
-          : state.selectedUnion;
+      // Always scope by both union and year so same-year races stay separate.
+      const res = await fetchPublicAppData({
+        year: requestYear,
+        type: requestUnion,
+        signal,
+      });
+
+      if (generation !== refreshGeneration) return;
+      if (
+        get().selectedYear !== requestYear ||
+        get().selectedUnion !== requestUnion
+      ) {
+        return;
+      }
+
+      if (!matchesRequest(res.data, requestUnion, requestYear)) {
+        set({
+          data: snapshotFor(requestUnion, requestYear),
+          source: "dummy",
+          isLoading: false,
+          error: "Loaded election did not match your union/year selection",
+          hasResolvedDefaultYear: true,
+        });
+        return;
+      }
+
       set({
-        selectedYear: year,
-        selectedUnion: union,
-        data: mergeApiData(union, year, res.data),
+        selectedYear: requestYear,
+        selectedUnion: requestUnion,
+        data: mergeApiData(requestUnion, requestYear, res.data),
         source: "api",
         isLoading: false,
         error: null,
         hasResolvedDefaultYear: true,
       });
     } catch (err) {
+      if (signal.aborted || generation !== refreshGeneration) return;
       set({
-        data: snapshotFor(state.selectedUnion, state.selectedYear),
+        data: snapshotFor(requestUnion, requestYear),
         source: "dummy",
         isLoading: false,
         error: err instanceof Error ? err.message : "Failed to load app data",
