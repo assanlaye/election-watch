@@ -121,6 +121,7 @@ export default function HomeScreen() {
 
   const cast = useBallotStore((s) => s.cast);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
+  const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
 
   const [activeTab, setActiveTab] = useState<"overview" | "results">("overview");
   const [facultySearch, setFacultySearch] = useState("");
@@ -435,6 +436,8 @@ export default function HomeScreen() {
                 onVote={() => {
                   if (electionStatus === "final" || cast || votingOpen === false)
                     return;
+                  // Lock the ballot to the election shown on Home — skip chooser.
+                  setTargetElectionType(selectedUnion || ELECTION_TITLE);
                   router.push("/vote");
                 }}
               />

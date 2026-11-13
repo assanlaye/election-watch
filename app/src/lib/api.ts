@@ -70,24 +70,73 @@ export type CastBallotPayload = {
   stationName?: string;
   homeUnit?: string;
   voterKey: string;
+  matNumber?: string;
   selections: Record<string, string>;
+  /** Clerk session token — required for roster-gated elections. */
+  accessToken?: string | null;
 };
 
-export async function castBallot(payload: CastBallotPayload) {
-  const res = await fetch(`${apiBaseUrl()}/api/voter/ballots`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+export type VoterEligibility = {
+  electionId: string;
+  required: boolean;
+  registered: boolean;
+  error?: string;
+  message?: string;
+};
+
+export async function fetchVoterEligibility(params: {
+  electionId: string;
+  accessToken: string;
+  matNumber?: string;
+}): Promise<VoterEligibility> {
+  const url = new URL(`${apiBaseUrl()}/api/public/voter-eligibility`);
+  url.searchParams.set("electionId", params.electionId);
+  if (params.matNumber) url.searchParams.set("matNumber", params.matNumber);
+
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (params.accessToken) {
+    headers.Authorization = `Bearer ${params.accessToken}`;
+  }
+  const res = await fetch(url.toString(), {
+    method: "GET",
+    headers,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const message =
-      typeof data?.error === "string"
-        ? data.error
-        : `Ballot submit failed (${res.status})`;
+      typeof data?.message === "string"
+        ? data.message
+        : typeof data?.error === "string"
+          ? data.error
+          : `Eligibility check failed (${res.status})`;
+    throw new Error(message);
+  }
+  return data as VoterEligibility;
+}
+
+export async function castBallot(payload: CastBallotPayload) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+  if (payload.accessToken) {
+    headers.Authorization = `Bearer ${payload.accessToken}`;
+  }
+
+  const { accessToken: _token, ...body } = payload;
+  const res = await fetch(`${apiBaseUrl()}/api/voter/ballots`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      typeof data?.message === "string"
+        ? data.message
+        : typeof data?.error === "string"
+          ? data.error
+          : `Ballot submit failed (${res.status})`;
     throw new Error(message);
   }
   return data as {

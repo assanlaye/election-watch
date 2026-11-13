@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { NextRequest } from "next/server";
 
-import { prisma } from "@/lib/prisma";
+import { withDb } from "@/lib/prisma";
 import type { AdminRole } from "@prisma/client";
 
 const JWT_SECRET = new TextEncoder().encode(
@@ -71,7 +71,9 @@ export async function requireAuth(
   if (roles && !roles.includes(session.role)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
-  const user = await prisma.adminUser.findUnique({ where: { id: session.sub } });
+  const user = await withDb((db) =>
+    db.adminUser.findUnique({ where: { id: session.sub } }),
+  );
   if (!user || !user.isActive) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }

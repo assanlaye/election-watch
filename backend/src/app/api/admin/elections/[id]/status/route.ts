@@ -27,7 +27,9 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
 
   const before = await prisma.election.findUnique({
     where: { id },
-    include: { _count: { select: { candidates: true } } },
+    include: {
+      _count: { select: { candidates: true, eligibleVoters: true } },
+    },
   });
   if (!before) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
@@ -66,6 +68,21 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         req,
         Response.json(
           { error: "Voting end time is already past — update closesAt first" },
+          { status: 400 },
+        ),
+      );
+    }
+    if (
+      before.requiresEligibleVoters &&
+      before._count.eligibleVoters < 1
+    ) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error:
+              "Upload the IEC eligible-voter list (mat numbers) before opening voting",
+          },
           { status: 400 },
         ),
       );

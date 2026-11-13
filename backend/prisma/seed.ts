@@ -150,6 +150,8 @@ async function seedElection2026(
       organizationUnitId,
       status: "open",
       registeredVoters: 5200,
+      // Past / seeded races stay ungated (IEC roster gate is for new elections only).
+      requiresEligibleVoters: false,
       closesAt,
     },
   });
@@ -255,6 +257,7 @@ async function seedElection2025(
       organizationUnitId,
       status: "closed",
       registeredVoters: 4500,
+      requiresEligibleVoters: false,
       closesAt: new Date("2025-05-01T18:00:00.000Z"),
     },
   });
@@ -406,6 +409,8 @@ async function seedElectionITCA2026(
       organizationUnitId,
       status: "open",
       registeredVoters: 800,
+      // Seeded demo race — leave ungated like past UTGSU elections.
+      requiresEligibleVoters: false,
       closesAt,
     },
   });

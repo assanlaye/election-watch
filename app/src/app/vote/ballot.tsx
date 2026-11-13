@@ -21,7 +21,11 @@ import { VoteCandidateCard } from "@/components/VoteCandidateCard";
 import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
 import { POSITIONS, type Candidate, type UserAppData } from "@/data/types";
-import { fetchPublicAppData } from "@/lib/api";
+import {
+  fetchPublicAppData,
+  fetchVoterEligibility,
+  type VoterEligibility,
+} from "@/lib/api";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
@@ -29,12 +33,13 @@ export default function VoteBallotScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useThemeColors();
-  const { userId } = useAuth();
+  const { userId, getToken } = useAuth();
   const { user } = useUser();
 
   const pollingStation = useBallotStore((s) => s.pollingStation);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const electionId = useBallotStore((s) => s.electionId);
+  const targetElectionType = useBallotStore((s) => s.targetElectionType);
   const eligibleElections = useBallotStore((s) => s.eligibleElections);
   const setElectionId = useBallotStore((s) => s.setElectionId);
   const loadEligibleElections = useBallotStore((s) => s.loadEligibleElections);
@@ -51,13 +56,20 @@ export default function VoteBallotScreen() {
   const submit = useBallotStore((s) => s.submit);
 
   const [ballotData, setBallotData] = useState<UserAppData | null>(null);
+  const [eligibility, setEligibility] = useState<VoterEligibility | null>(
+    null,
+  );
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
   const candidates: Candidate[] = ballotData?.candidates ?? [];
+
+  const matNumber =
+    typeof user?.unsafeMetadata?.matNumber === "string"
+      ? String(user.unsafeMetadata.matNumber).replace(/\D/g, "")
+      : "";
 
   const voterKey =
     userId ||
-    (typeof user?.unsafeMetadata?.matNumber === "string"
-      ? `mat:${user.unsafeMetadata.matNumber}`
-      : "") ||
+    (matNumber ? `mat:${matNumber}` : "") ||
     user?.primaryEmailAddress?.emailAddress ||
     "";
 
@@ -82,6 +94,49 @@ export default function VoteBallotScreen() {
       cancelled = true;
     };
   }, [electionId]);
+
+  useEffect(() => {
+    if (!electionId || cast) {
+      setEligibility(null);
+      return;
+    }
+    let cancelled = false;
+    setEligibilityLoading(true);
+    void (async () => {
+      try {
+        const token = (await getToken()) || "";
+        const res = await fetchVoterEligibility({
+          electionId,
+          accessToken: token,
+          matNumber: matNumber || undefined,
+        });
+        if (!cancelled) setEligibility(res);
+      } catch (err) {
+        // Don't hard-block ungated races on a transient network error.
+        if (!cancelled) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : "Could not verify voter registration";
+          if (/sign in|401|unauthorized|session/i.test(message)) {
+            setEligibility({
+              electionId,
+              required: true,
+              registered: false,
+              message: "Sign in is required to vote in this election.",
+            });
+          } else {
+            setEligibility(null);
+          }
+        }
+      } finally {
+        if (!cancelled) setEligibilityLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [electionId, cast, getToken, matNumber]);
 
   const ballotPositions = useMemo(
     () =>
@@ -162,6 +217,65 @@ export default function VoteBallotScreen() {
     if (router.canGoBack()) router.back();
     else router.replace("/home");
   };
+
+  const blockedAsUnregistered =
+    Boolean(electionId) &&
+    !cast &&
+    !eligibilityLoading &&
+    eligibility?.required === true &&
+    eligibility.registered === false;
+
+  if (blockedAsUnregistered) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.background,
+          padding: 24,
+          gap: 12,
+        }}
+      >
+        <ShieldAlert size={40} color={BrandColors.electionNavy} />
+        <AppText
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            fontSize: 18,
+            color: colors.foreground,
+            textAlign: "center",
+          }}
+        >
+          Not a registered voter
+        </AppText>
+        <AppText
+          style={{
+            fontFamily: "PlusJakartaSans_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: colors.mutedForeground,
+            textAlign: "center",
+          }}
+        >
+          {eligibility?.message ||
+            "You are signed in with a UTG email, but you are not on the IEC eligible voter list for this election."}
+        </AppText>
+        <Pressable
+          onPress={() => router.replace("/home")}
+          style={{ marginTop: 8 }}
+        >
+          <AppText
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              color: BrandColors.electionNavy,
+            }}
+          >
+            Back to home
+          </AppText>
+        </Pressable>
+      </View>
+    );
+  }
 
   // Already cast or no home association (except done) — keep done reachable
   if (!cast && !homeUnitCode && phase !== "done") {
@@ -539,19 +653,27 @@ export default function VoteBallotScreen() {
               label={submitting ? "Submitting…" : "Submit ballot"}
               backgroundColor={BrandColors.electionNavy}
               labelColor="#ffffff"
-              disabled={submitting}
+              disabled={submitting || eligibilityLoading}
               onPress={() => {
                 const station =
                   ballotData?.pollingStations?.[0]?.name ||
                   pollingStation ||
                   homeUnitCode ||
                   undefined;
-                void submit(voterKey, station ?? undefined).catch((err) => {
-                  Alert.alert(
-                    "Ballot not submitted",
-                    err instanceof Error ? err.message : "Try again",
-                  );
-                });
+                void (async () => {
+                  try {
+                    const token = await getToken();
+                    await submit(voterKey, station ?? undefined, {
+                      accessToken: token,
+                      matNumber: matNumber || undefined,
+                    });
+                  } catch (err) {
+                    Alert.alert(
+                      "Ballot not submitted",
+                      err instanceof Error ? err.message : "Try again",
+                    );
+                  }
+                })();
               }}
               centerLabel
             />
@@ -561,8 +683,13 @@ export default function VoteBallotScreen() {
     );
   }
 
-  // Ballot position step
+  // Ballot position step — election already chosen on Home when targetElectionType is set.
   if (!currentPosition) {
+    const needsChooser =
+      !targetElectionType &&
+      !electionId &&
+      eligibleElections.length > 1;
+
     return (
       <View
         style={{
@@ -574,7 +701,7 @@ export default function VoteBallotScreen() {
           gap: 16,
         }}
       >
-        {eligibleElections.length > 0 ? (
+        {needsChooser ? (
           <>
             <AppText
               style={{
@@ -648,7 +775,7 @@ export default function VoteBallotScreen() {
         totalSteps={totalSteps}
         percentComplete={percentComplete}
       />
-      {eligibleElections.length > 1 ? (
+      {!targetElectionType && eligibleElections.length > 1 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

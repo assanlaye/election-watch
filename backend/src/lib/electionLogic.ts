@@ -1,17 +1,18 @@
 import { createHash } from "crypto";
 
-import type {
-  Announcement,
-  Ballot,
-  Candidate,
-  Election,
-  PartyCamp,
-  PollingStation,
-  ResultsRelease,
+import {
+  Prisma,
+  type Announcement,
+  type Ballot,
+  type Candidate,
+  type Election,
+  type PartyCamp,
+  type PollingStation,
+  type ResultsRelease,
 } from "@prisma/client";
 
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDb } from "@/lib/prisma";
 import { formatYearLevel } from "@/lib/yearLevel";
 
 export type UserAppData = {
@@ -279,6 +280,69 @@ export async function loadBallots(electionId: string) {
     where: { electionId },
     include: { station: true },
     orderBy: { castAt: "asc" },
+  });
+}
+
+/**
+ * Fast live tallies via SQL (no shipping every ballot row over the wire).
+ * Prefer this for admin dashboard / live results when caps/release replay
+ * are not required.
+ */
+export async function aggregateLiveTallies(
+  electionId: string,
+  options?: { stationId?: string | null },
+): Promise<Tallies> {
+  const stationId = options?.stationId?.trim() || null;
+
+  // Sequential on purpose: Render free Postgres + Prisma pool choke when every
+  // admin request fans out 4 parallel queries over a flaky remote socket.
+  return withDb(async (db) => {
+    const ballotCount = await db.ballot.count({
+      where: {
+        electionId,
+        ...(stationId ? { stationId } : {}),
+      },
+    });
+    const stationGroups = await db.ballot.groupBy({
+      by: ["stationId"],
+      where: { electionId },
+      _count: { _all: true },
+    });
+    const voteRows = await db.$queryRaw<{ candidateId: string; votes: number }[]>`
+      SELECT sel.value AS "candidateId", COUNT(*)::int AS votes
+      FROM "Ballot" b,
+      LATERAL jsonb_each_text(b."selectionsJson"::jsonb) AS sel
+      WHERE b."electionId" = ${electionId}
+      ${stationId ? Prisma.sql`AND b."stationId" = ${stationId}` : Prisma.empty}
+      GROUP BY sel.value
+    `;
+    const stations = await db.pollingStation.findMany({
+      where: { electionId },
+      select: { id: true, name: true },
+    });
+
+    const nameById = Object.fromEntries(stations.map((s) => [s.id, s.name]));
+    const totalsByStationId: Record<string, number> = {};
+    const totalsByStationName: Record<string, number> = {};
+    for (const g of stationGroups) {
+      totalsByStationId[g.stationId] = g._count._all;
+      const name = nameById[g.stationId] ?? g.stationId;
+      totalsByStationName[name] = g._count._all;
+    }
+
+    const votesByCandidate: Record<string, number> = {};
+    for (const row of voteRows) {
+      if (!row.candidateId) continue;
+      votesByCandidate[row.candidateId] = row.votes;
+    }
+
+    return {
+      votesByCandidate,
+      totalsByStationId,
+      totalsByStationName,
+      ballotCount,
+      includedBallotIds: [],
+    };
   });
 }
 

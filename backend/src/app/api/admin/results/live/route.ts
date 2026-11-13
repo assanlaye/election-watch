@@ -3,12 +3,10 @@ import { NextRequest } from "next/server";
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
 import { preflight, withCors } from "@/lib/cors";
 import {
+  aggregateLiveTallies,
   findElectionForPublic,
   latestRelease,
-  loadBallots,
   projectUserAppData,
-  tallyBallots,
-  talliesFromRelease,
 } from "@/lib/electionLogic";
 import {
   electionInScope,
@@ -58,14 +56,15 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const ballots = await loadBallots(election.id);
-  const allLive = tallyBallots(ballots);
-  const live = stationId
-    ? tallyBallots(ballots, { stationIds: [stationId] })
-    : allLive;
-  const isPublished = Boolean(election.resultsPublishedAt);
-  const release = isPublished ? await latestRelease(election.id) : null;
-  const publishedTallies = talliesFromRelease(ballots, release);
+  const [allLive, release] = await Promise.all([
+    aggregateLiveTallies(election.id),
+    latestRelease(election.id),
+  ]);
+  const live =
+    stationId != null
+      ? await aggregateLiveTallies(election.id, { stationId })
+      : allLive;
+
   let publishedStationIds: string[] = [];
   try {
     publishedStationIds = release
@@ -75,6 +74,7 @@ export async function GET(req: NextRequest) {
     publishedStationIds = [];
   }
   const publishedSet = new Set(publishedStationIds);
+
   const liveProjection = projectUserAppData(election, live, {
     published: true,
   });
@@ -84,7 +84,10 @@ export async function GET(req: NextRequest) {
     name: s.name,
     location: s.location,
     liveBallots: allLive.totalsByStationId[s.id] ?? 0,
-    publishedBallots: publishedTallies.totalsByStationId[s.id] ?? 0,
+    // Approximate published station ballots as full station live count once released.
+    publishedBallots: publishedSet.has(s.id)
+      ? (allLive.totalsByStationId[s.id] ?? 0)
+      : 0,
     isPublished: publishedSet.has(s.id),
   }));
 
@@ -126,7 +129,7 @@ export async function GET(req: NextRequest) {
         ? {
             releaseId: release.id,
             createdAt: release.createdAt,
-            ballotCount: publishedTallies.ballotCount,
+            ballotCount: release.ballotCount,
             stationIds: publishedStationIds,
             snapshotHash: release.snapshotHash,
           }

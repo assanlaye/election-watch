@@ -87,6 +87,9 @@ model Election {
   resultsSnapshotJson String?
   resultsSnapshotHash String?
   registeredVoters    Int            @default(0)
+  /// When true, IEC must upload EligibleVoter mats and cast requires Clerk+roster.
+  /// Existing/past elections (UTGSU 2025/2026) stay false; new creates set true in API.
+  requiresEligibleVoters Boolean     @default(false)
   closesAt            DateTime?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
@@ -98,10 +101,23 @@ model Election {
   partyCamps       PartyCamp[]
   ballots          Ballot[]
   releases         ResultsRelease[]
+  eligibleVoters   EligibleVoter[]
 
   @@unique([title, year])
   @@index([type, year])
   @@index([organizationUnitId])
+}
+
+/// IEC-uploaded roster for gated elections. Match key = 8-digit mat number.
+model EligibleVoter {
+  id         String   @id @default(cuid())
+  electionId String
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  matNumber  String
+  createdAt  DateTime @default(now())
+
+  @@unique([electionId, matNumber])
+  @@index([electionId])
 }
 
 model PartyCamp {
@@ -229,10 +245,13 @@ model AuditLog {
   beforeJson    String?
   afterJson     String?
   ip            String?
+  /// Organization / union this event belongs to (UTGSU, ITCA, …).
+  unitCode      String?
   createdAt     DateTime   @default(now())
 
   @@index([createdAt])
   @@index([entityType, entityId])
+  @@index([unitCode, createdAt])
 }
 
 /// Expo push tokens for student devices (announcement fan-out).

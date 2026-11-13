@@ -46,11 +46,25 @@ export default function PublishResultsPage() {
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message));
-    const id = window.setInterval(() => {
-      load().catch(() => undefined);
-    }, 5000);
-    return () => window.clearInterval(id);
+    let cancelled = false;
+    let inFlight = false;
+    const tick = () => {
+      if (inFlight) return;
+      inFlight = true;
+      load()
+        .catch((e) => {
+          if (!cancelled) setError(e.message);
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
   }, []);
 
   const publishedStationCount = useMemo(

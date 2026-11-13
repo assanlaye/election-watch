@@ -203,13 +203,28 @@ export default function DashboardPage() {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const load = () =>
+    let cancelled = false;
+    let inFlight = false;
+    const load = () => {
+      if (inFlight) return;
+      inFlight = true;
       api<Dashboard>("/api/admin/dashboard")
-        .then(setData)
-        .catch((e) => setError(e.message));
+        .then((d) => {
+          if (!cancelled) setData(d);
+        })
+        .catch((e) => {
+          if (!cancelled) setError(e.message);
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
     load();
-    const id = window.setInterval(load, 8000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
   }, []);
 
   useEffect(() => {

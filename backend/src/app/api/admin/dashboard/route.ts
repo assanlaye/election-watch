@@ -1,14 +1,13 @@
 import { NextRequest } from "next/server";
 
+import { scopedAuditLogWhere } from "@/lib/audit";
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
 import { preflight, withCors } from "@/lib/cors";
 import {
+  aggregateLiveTallies,
   findElectionForPublic,
   latestRelease,
-  loadBallots,
   projectUserAppData,
-  tallyBallots,
-  talliesFromRelease,
 } from "@/lib/electionLogic";
 import {
   electionInScope,
@@ -45,19 +44,20 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const ballots = await loadBallots(full.id);
-  const live = tallyBallots(ballots);
+  // Keep DB work mostly serial — remote Render connections reset under fan-out.
+  const live = await aggregateLiveTallies(full.id);
   const release = await latestRelease(full.id);
-  const published = talliesFromRelease(ballots, release);
-  const projection = projectUserAppData(full, live, { published: true });
-
   const pendingAnnouncements = await prisma.announcement.count({
     where: { electionId: full.id, approvalStatus: "pending" },
   });
+  const auditWhere = await scopedAuditLogWhere(ctx);
   const recentAudit = await prisma.auditLog.findMany({
+    where: auditWhere,
     orderBy: { createdAt: "desc" },
     take: 10,
   });
+
+  const projection = projectUserAppData(full, live, { published: true });
 
   return withCors(
     req,
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
       },
       metrics: {
         recordedTotalVotes: live.ballotCount,
-        publishedVotes: published.ballotCount,
+        publishedVotes: release?.ballotCount ?? 0,
         recordedInvalidVotes: 0,
         registeredVoters: full.registeredVoters,
         pendingSubmissions: 0,

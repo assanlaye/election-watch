@@ -190,9 +190,12 @@ Use this checklist after both processes are running.
 |----------|--------|---------|
 | `EXPO_PUBLIC_API_BASE_URL` | Expo app | Backend origin (no trailing slash required) |
 | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Expo app | Student auth UI |
+| `CLERK_SECRET_KEY` | Backend | Verify student session for roster-gated ballots |
 | `DATABASE_URL` | Backend | Prisma connection (`file:./dev.db` locally) |
 | Auth / JWT secrets | Backend | Admin login sessions |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed browser origins |
+
+New elections require an IEC **eligible-voter CSV** (8-digit mats) before opening. Past races (UTGSU 2025/2026) stay ungated.
 
 ---
 

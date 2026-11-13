@@ -13,10 +13,32 @@ import { usePublicStore } from "@/store/publicStore";
 
 export type BallotPhase = "ballot" | "review" | "done";
 
+function sameElectionType(a: string, b: string) {
+  return a.trim().toUpperCase() === b.trim().toUpperCase();
+}
+
+/** Prefer the election the user tapped Vote on (home), else keep current, else first open. */
+function resolveElectionId(
+  open: EligibleElection[],
+  currentId: string | null,
+  targetType: string | null,
+): string | null {
+  if (currentId && open.some((e) => e.id === currentId)) return currentId;
+  if (targetType) {
+    const match = open.find((e) =>
+      sameElectionType(e.type || e.title, targetType),
+    );
+    if (match) return match.id;
+  }
+  return open[0]?.id ?? null;
+}
+
 type BallotStore = {
   pollingStation: string | null;
   homeUnitCode: string | null;
   electionId: string | null;
+  /** Union the user started Vote from on Home (e.g. ITCA) — skips the chooser. */
+  targetElectionType: string | null;
   eligibleElections: EligibleElection[];
   /** position → candidateId */
   selections: Record<string, string>;
@@ -28,6 +50,7 @@ type BallotStore = {
   submitError: string | null;
   hydrate: () => Promise<void>;
   reset: () => void;
+  setTargetElectionType: (type: string | null) => void;
   setStation: (station: string, homeUnit: string) => void;
   setElectionId: (electionId: string) => void;
   loadEligibleElections: () => Promise<void>;
@@ -35,7 +58,11 @@ type BallotStore = {
   setPositionIndex: (index: number) => void;
   goReview: () => void;
   backToBallot: () => void;
-  submit: (voterKey: string, stationNameOverride?: string) => Promise<void>;
+  submit: (
+    voterKey: string,
+    stationNameOverride?: string,
+    opts?: { accessToken?: string | null; matNumber?: string },
+  ) => Promise<void>;
   showDone: () => void;
   clearCastForTesting: () => Promise<void>;
 };
@@ -44,6 +71,7 @@ const initial = {
   pollingStation: null as string | null,
   homeUnitCode: null as string | null,
   electionId: null as string | null,
+  targetElectionType: null as string | null,
   eligibleElections: [] as EligibleElection[],
   selections: {} as Record<string, string>,
   positionIndex: 0,
@@ -70,7 +98,19 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     });
   },
 
-  reset: () => set({ ...initial, phase: "ballot", submitError: null }),
+  reset: () =>
+    set({
+      ...initial,
+      // Keep the election the user started from Home across association confirm.
+      targetElectionType: get().targetElectionType,
+      phase: "ballot",
+      submitError: null,
+    }),
+
+  setTargetElectionType: (type) =>
+    set({
+      targetElectionType: type?.trim() ? type.trim() : null,
+    }),
 
   setStation: (station, homeUnit) => {
     void persistHomeUnit(homeUnit);
@@ -102,19 +142,26 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       set({ eligibleElections: [], electionId: null });
       return;
     }
+    const pub = usePublicStore.getState();
+    const targetType =
+      get().targetElectionType || pub.selectedUnion || null;
     try {
       const res = await fetchEligibleElections(home);
       const open = res.elections.filter((e) => e.votingOpen);
       set({
         eligibleElections: open,
-        electionId: get().electionId ?? open[0]?.id ?? null,
+        electionId: resolveElectionId(open, get().electionId, targetType),
       });
     } catch {
       // Offline fallback: UTGSU + home from local store keys.
-      const pub = usePublicStore.getState();
+      const pubType = pub.data.electionType || pub.selectedUnion;
+      const pubId = pub.data.electionId || "";
       const fallback: EligibleElection[] = [
         {
-          id: pub.data.electionId || "local-utgsu",
+          id:
+            sameElectionType(pubType, "UTGSU") && pubId
+              ? pubId
+              : "local-utgsu",
           title: "UTGSU",
           year: pub.selectedYear,
           type: "UTGSU",
@@ -125,7 +172,10 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       ];
       if (home.toUpperCase() !== "UTGSU") {
         fallback.push({
-          id: `local-${home.toLowerCase()}`,
+          id:
+            sameElectionType(pubType, home) && pubId
+              ? pubId
+              : `local-${home.toLowerCase()}`,
           title: home,
           year: pub.selectedYear,
           type: home,
@@ -136,7 +186,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       }
       set({
         eligibleElections: fallback,
-        electionId: get().electionId ?? fallback[0]?.id ?? null,
+        electionId: resolveElectionId(fallback, get().electionId, targetType),
       });
     }
   },
@@ -152,7 +202,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   backToBallot: () => set({ phase: "ballot" }),
 
-  submit: async (voterKey, stationNameOverride?: string) => {
+  submit: async (voterKey, stationNameOverride?: string, opts) => {
     const homeUnit = get().homeUnitCode;
     const stationName =
       stationNameOverride || get().pollingStation || homeUnit;
@@ -175,6 +225,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         stationName: stationName || undefined,
         homeUnit,
         voterKey,
+        matNumber: opts?.matNumber,
+        accessToken: opts?.accessToken,
         selections: get().selections,
       });
       await setBallotCast(stationName || homeUnit);

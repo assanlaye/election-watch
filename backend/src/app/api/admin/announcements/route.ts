@@ -89,6 +89,7 @@ export async function POST(req: NextRequest) {
     entityId: announcement.id,
     summary: `Created announcement “${announcement.title}” (${announcement.approvalStatus})`,
     after: announcement,
+    unitCode: election.type || election.title,
     ip: clientIp(req.headers),
   });
 

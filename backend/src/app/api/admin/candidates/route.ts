@@ -167,6 +167,7 @@ export async function POST(req: NextRequest) {
     entityId: candidate.id,
     summary: `Created candidate ${candidate.name} (${candidate.position})`,
     after: candidate,
+    unitCode: election.type || election.title,
     ip: clientIp(req.headers),
   });
   return withCors(req, Response.json({ candidate }, { status: 201 }));

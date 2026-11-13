@@ -10,6 +10,7 @@ import {
   CircleMinus,
   CircleStop,
   PlayCircle,
+  Upload,
   UsersRound,
 } from "lucide-react";
 
@@ -21,7 +22,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { api } from "@/lib/adminClient";
+import { api, getToken } from "@/lib/adminClient";
 import { ELECTION_TYPES } from "@/lib/electionTypes";
 
 type Election = {
@@ -34,14 +35,13 @@ type Election = {
   resultsPublishedAt: string | null;
   resultsSnapshotHash: string | null;
   registeredVoters: number;
+  requiresEligibleVoters?: boolean;
 };
 
 const DEFAULT_TYPES = [...ELECTION_TYPES];
 
 function defaultClosesLocal() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(18, 0, 0, 0);
+  const d = new Date(Date.now() + 12 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -148,6 +148,32 @@ export default function ElectionsPage() {
     }
   }
 
+  async function uploadVoters(id: string, file: File) {
+    setError(null);
+    setActionBusy(`${id}:voters`);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const token = getToken();
+      const res = await fetch(`/api/admin/elections/${id}/voters`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: form,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          typeof data?.error === "string" ? data.error : "Upload failed",
+        );
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voter list upload failed");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <form
@@ -160,8 +186,9 @@ export default function ElectionsPage() {
               Create election
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Set union, year, and voting end time. Next you&apos;ll add
-              candidates, then publish so students can vote until countdown ends.
+              Set union, year, and voting end time. New elections require an IEC
+              eligible-voter CSV (mat numbers) before you can open voting. Past
+              races stay ungated.
             </p>
           </div>
 
@@ -231,6 +258,7 @@ export default function ElectionsPage() {
                   <th className="px-5 py-3 md:px-6">Election</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="px-3 py-3">Voting ends</th>
+                  <th className="px-3 py-3">Voters</th>
                   <th className="px-5 py-3 text-right md:px-6">Actions</th>
                 </tr>
               </thead>
@@ -252,9 +280,48 @@ export default function ElectionsPage() {
                     <td className="px-3 py-3.5 text-muted-foreground">
                       {formatClosesAt(el.closesAt)}
                     </td>
+                    <td className="px-3 py-3.5 text-muted-foreground">
+                      {el.requiresEligibleVoters ? (
+                        <span className="text-xs font-semibold text-foreground">
+                          {el.registeredVoters.toLocaleString()} mats
+                        </span>
+                      ) : (
+                        <span className="text-xs">Past / ungated</span>
+                      )}
+                    </td>
                     <td className="px-5 py-3.5 md:px-6">
                       <TooltipProvider delayDuration={200}>
                         <div className="flex items-center justify-end gap-1.5">
+                          {el.requiresEligibleVoters ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <label
+                                  aria-label="Upload eligible voters CSV"
+                                  className={`grid h-9 w-9 cursor-pointer place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0] ${
+                                    actionBusy === `${el.id}:voters`
+                                      ? "pointer-events-none opacity-50"
+                                      : ""
+                                  }`}
+                                >
+                                  <Upload size={17} strokeWidth={2.1} />
+                                  <input
+                                    type="file"
+                                    accept=".csv,text/csv,text/plain"
+                                    className="sr-only"
+                                    disabled={actionBusy === `${el.id}:voters`}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      e.target.value = "";
+                                      if (file) void uploadVoters(el.id, file);
+                                    }}
+                                  />
+                                </label>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" sideOffset={8}>
+                                Upload eligible voters (CSV of mat numbers)
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : null}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Link

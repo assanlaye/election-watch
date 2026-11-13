@@ -2,6 +2,10 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
+import {
+  requireClerkVoter,
+  resolveMatNumber,
+} from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
 import { hashVoterKey } from "@/lib/electionLogic";
 import { canCastForElectionType } from "@/lib/orgAccess";
@@ -15,8 +19,10 @@ const bodySchema = z.object({
   stationName: z.string().min(1).optional(),
   /** Confirmed home association from /vote picker (e.g. ITCA). */
   homeUnit: z.string().min(1).optional(),
-  /** Opaque voter identity from the client (Clerk user id preferred). */
-  voterKey: z.string().min(8),
+  /** Opaque voter identity from the client (used for ungated / legacy races). */
+  voterKey: z.string().min(8).optional(),
+  /** Mat number from Clerk metadata — used when JWT omits custom claims. */
+  matNumber: z.string().optional(),
   /** position → candidateId */
   selections: z.record(z.string(), z.string().min(1)),
 });
@@ -99,6 +105,60 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let voterKeyHash: string;
+
+  if (election.requiresEligibleVoters) {
+    const identity = await requireClerkVoter(req);
+    if (identity instanceof Response) return withCors(req, identity);
+
+    const mat = resolveMatNumber(identity, parsed.data.matNumber);
+    if (!mat) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: "not_registered",
+            message: "Could not resolve your mat number from your sign-in",
+          },
+          { status: 403 },
+        ),
+      );
+    }
+
+    const onList = await prisma.eligibleVoter.findUnique({
+      where: {
+        electionId_matNumber: { electionId: election.id, matNumber: mat },
+      },
+    });
+    if (!onList) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: "not_registered",
+            message:
+              "You are signed in but not on the IEC registered voter list for this election",
+          },
+          { status: 403 },
+        ),
+      );
+    }
+
+    voterKeyHash = hashVoterKey(`mat:${mat}`);
+  } else {
+    const voterKey = parsed.data.voterKey;
+    if (!voterKey || voterKey.length < 8) {
+      return withCors(
+        req,
+        Response.json(
+          { error: "voterKey is required for this election" },
+          { status: 400 },
+        ),
+      );
+    }
+    voterKeyHash = hashVoterKey(voterKey);
+  }
+
   const station = parsed.data.stationId
     ? await prisma.pollingStation.findFirst({
         where: { id: parsed.data.stationId, electionId: election.id },
@@ -121,7 +181,9 @@ export async function POST(req: NextRequest) {
     where: { electionId: election.id },
     select: { id: true, position: true },
   });
-  const byPosition = new Map(candidates.map((c) => [c.position, new Set<string>()]));
+  const byPosition = new Map(
+    candidates.map((c) => [c.position, new Set<string>()]),
+  );
   for (const c of candidates) {
     byPosition.get(c.position)?.add(c.id);
   }
@@ -140,8 +202,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const voterKeyHash = hashVoterKey(parsed.data.voterKey);
-
   try {
     const ballot = await prisma.ballot.create({
       data: {
@@ -158,6 +218,7 @@ export async function POST(req: NextRequest) {
       entityId: ballot.id,
       summary: `Online ballot cast at ${station.name}`,
       after: { stationId: station.id, electionId: election.id },
+      unitCode: election.type || election.title,
       ip,
     });
 

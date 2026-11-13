@@ -73,18 +73,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    const tick = () => {
-      api<{
-        election: { title: string; year: string };
-      }>("/api/admin/results/live")
-        .then((d) => {
-          setElectionLabel(`${d.election.title} ${d.election.year}`);
-        })
-        .catch(() => undefined);
+    let cancelled = false;
+    // Light label only — never poll the heavy live-tallies endpoint from the shell.
+    api<{
+      elections: { title: string; year: string; status: string }[];
+    }>("/api/admin/elections")
+      .then((d) => {
+        if (cancelled) return;
+        const open =
+          d.elections.find((e) => e.status === "open") ?? d.elections[0];
+        if (open) setElectionLabel(`${open.title} ${open.year}`);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
     };
-    tick();
-    const id = window.setInterval(tick, 8000);
-    return () => window.clearInterval(id);
   }, [user]);
 
   useEffect(() => {

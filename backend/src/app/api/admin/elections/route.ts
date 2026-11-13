@@ -130,6 +130,8 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
+        // New elections require IEC voter roster; past races stay ungated.
+        requiresEligibleVoters: true,
         closesAt,
       },
     });
@@ -142,6 +144,7 @@ export async function POST(req: NextRequest) {
       entityId: election.id,
       summary: `Created election ${election.title} ${election.year}`,
       after: election,
+      unitCode: election.type || election.title,
       ip: clientIp(req.headers),
     });
 

@@ -77,6 +77,8 @@ export async function POST(req: NextRequest) {
     role: user.role,
   });
 
+  const activeUnitCode = assignments[0]!.unitCode;
+
   await writeAudit({
     actorId: user.id,
     actorUsername: user.username,
@@ -84,10 +86,9 @@ export async function POST(req: NextRequest) {
     entityType: "AdminUser",
     entityId: user.id,
     summary: `IEC ${user.role} signed in`,
+    unitCode: activeUnitCode,
     ip,
   });
-
-  const activeUnitCode = assignments[0]!.unitCode;
 
   return withCors(
     req,
