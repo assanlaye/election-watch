@@ -137,8 +137,8 @@ export default function CandidateDetailScreen() {
             }}
           />
           <Pressable
-            onPress={() => router.back()}
-            accessibilityLabel="Go back"
+            onPress={() => router.replace("/candidates")}
+            accessibilityLabel="Back to candidates"
             hitSlop={8}
             style={{
               position: "absolute",

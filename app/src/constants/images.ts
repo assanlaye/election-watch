@@ -3,7 +3,6 @@ export const images = {
   allianceLogo: require("../../assets/images/alliance-logo.jpeg"),
   teamSalvationLogo: require("../../assets/images/team_salvation_logo.png"),
   solutionistLogo: require("../../assets/images/the_solutionist_logo.png"),
-  voterIcon: require("../../assets/icons/voter-729479.png"),
   invalidVotesIcon: require("../../assets/icons/invalid-votes.png"),
   idCardIcon: require("../../assets/icons/id-card.png"),
   emailIcon: require("../../assets/icons/email.png"),

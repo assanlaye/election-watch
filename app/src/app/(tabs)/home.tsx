@@ -17,7 +17,7 @@ import {
   Search,
   X,
 } from "lucide-react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
@@ -25,7 +25,7 @@ import { ContentShell } from "@/components/ContentShell";
 import { LiveElectionCard } from "@/components/LiveElectionCard";
 import { SelectField } from "@/components/SelectField";
 import { ALL_FACULTIES, normalizeFacultyName } from "@/constants/faculties";
-import { images, resolveCandidatePhoto } from "@/constants/images";
+import { resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { ELECTION_TITLE, ELECTION_YEAR } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
@@ -34,25 +34,32 @@ import { getCandidateBarColor } from "@/lib/partyColors";
 import { getPositionRank } from "@/lib/positions";
 import { useBallotStore } from "@/store/ballotStore";
 
+/** From assets/icons/registered-voters.svg — fill follows theme like Total Votes. */
 function RegisteredVotersIcon({
   size = 22,
-  color = "#000000",
+  color = BrandColors.electionNavy,
 }: {
   size?: number;
   color?: string;
 }) {
   return (
-    <Image
-      source={images.voterIcon}
-      style={{ width: size, height: size, tintColor: color }}
-      contentFit="contain"
-    />
+    <Svg width={size} height={size} viewBox="0 0 16 16">
+      <Circle cx="8" cy="4.9" r="2.51" fill={color} />
+      <Path
+        fill={color}
+        d="m12.57,10.53v2.01h-2.38c.02-.05.04-.13.06-.22.11-.51.02-.93-.02-1.08-.04-.16-.16-.55-.47-.91-.64-.74-1.59-.78-1.77-.79-.18,0-1.13.05-1.77.79-.31.36-.43.76-.47.91-.04.15-.13.58-.02,1.08.02.09.04.17.06.22h-2.38v-2.01c0-.24.02-.73.33-1.21.65-1,1.95-.97,2.03-.97h4.62c.12,0,1.24.05,1.83.97.32.49.34.98.33,1.21Z"
+      />
+      <Path
+        fill={color}
+        d="m8,9.99c-1,0-1.81.81-1.81,1.81s.81,1.81,1.81,1.81,1.81-.81,1.81-1.81-.81-1.81-1.81-1.81Zm-.29,2.55l-.74-.74.31-.31.44.44.93-.93.31.31-1.23,1.23Z"
+      />
+    </Svg>
   );
 }
 
 function TotalVotesIcon({
   size = 22,
-  color = "#000000",
+  color = BrandColors.electionNavy,
 }: {
   size?: number;
   color?: string;

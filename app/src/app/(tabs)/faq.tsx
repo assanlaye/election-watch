@@ -24,27 +24,32 @@ const FAQ_ITEMS = [
   {
     question: "What is Election Watch?",
     answer:
-      "Election Watch is an election results viewing platform for the University of The Gambia. It provides real-time election results, candidate information, and electoral announcements across various student unions and elections.",
+      "Election Watch is the campus elections app for the University of The Gambia. You can browse candidates and parties, cast your ballot when voting is open, follow live and final results, and read electoral announcements — across student unions.",
+  },
+  {
+    question: "How do I vote?",
+    answer:
+      "Sign in with your student account when voting is open. Open the Vote flow from Home (or the floating nav), review each position, select your preferred candidates, and submit your ballot. You can only vote once per election you are eligible for.",
   },
   {
     question: "How do I view election results?",
     answer:
-      'To view election results, navigate to the "Results" tab in the bottom menu. You can select the specific election union and year to see detailed results including vote counts, percentages, and winner information.',
+      'Open the "Results" tab in the bottom menu. Choose the union and year to see vote counts, percentages, and winners once results are released or while live tallies are available.',
   },
   {
     question: "What information can I find about candidates?",
     answer:
-      "You can view candidate profiles including their name, position they are running for, party affiliation, and their manifesto. Access candidate information through the Candidates tab to see detailed profiles and campaign promises.",
+      "Candidate profiles include name, position, party, and manifesto. Use the Candidates tab (or home shortcuts) to explore the full slate before you vote.",
   },
   {
     question: "How often are results updated?",
     answer:
-      "Results are updated periodically throughout the election period to ensure accuracy. Check back regularly for the latest updates on the Results page. The exact update frequency may vary based on election procedures.",
+      "During live counting, tallies refresh as the Electoral Commission publishes updates. Final results stay available after the election closes. Check Results for the latest standings.",
   },
   {
-    question: "Can I view results for multiple unions?",
+    question: "Can I use Election Watch for multiple unions?",
     answer:
-      "Yes, Election Watch supports results for multiple student unions including UTGSU and others. You can select different unions from the dropdown menu on the home page to view their respective results and candidate listings.",
+      "Yes. Switch unions from the selector on Home to browse candidates, vote (when eligible), and view results for each supported student union.",
   },
   {
     question: "How are results published?",
@@ -54,22 +59,22 @@ const FAQ_ITEMS = [
   {
     question: "How do I access announcements?",
     answer:
-      'Tap the bell icon in the top header, or use the "Latest Announcements" card on Home, to stay updated on important election-related news, notices, and updates from election organizers.',
+      'Tap the bell icon in the top header, or use the "Latest Announcements" card on Home, for notices and updates from election organizers.',
   },
   {
-    question: "Is my data secure on this platform?",
+    question: "Is my ballot private?",
     answer:
-      "Election Watch is designed with security and privacy in mind. The app works both online and offline (with cached data) to ensure you can access results even without an active internet connection. Your viewing activity is not tracked or stored.",
+      "Sign-in confirms you are eligible to vote. Your individual ballot choices are not shown on a public profile. The app shows candidates and aggregate results — not who voted for whom.",
   },
   {
-    question: "Why can't I see results for some unions yet?",
+    question: "Why can't I see some unions or vote yet?",
     answer:
-      "Some unions may not be available because their elections are coming soon or are not yet scheduled. Check back later or select UTGSU which is currently the active election with available results.",
+      "A union may be upcoming, closed, or not yet scheduled. Voting only appears when an election is open and you are eligible. Check back or select the active union (for example UTGSU) from Home.",
   },
   {
     question: "How do I install the app on my device?",
     answer:
-      "Use the Expo / APK build shared for Election Watch to install it on your phone. Once installed, you can open election results directly from your home screen.",
+      "Open Election Watch in your mobile browser and use Add to Home Screen / Install when prompted (PWA), or use the shared install link for your device. Once installed, you can open the full elections experience from your home screen.",
   },
 ];
 

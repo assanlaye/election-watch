@@ -10,12 +10,12 @@ import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 const FEATURES = [
-  "Real-time election results and vote tallies",
-  "Detailed candidate profiles and manifestos",
+  "Secure sign-in and eligible student voting",
+  "Browse candidates, parties, and manifestos",
+  "Cast your ballot when voting is open",
+  "Live and final results with clear tallies",
   "Electoral announcements and updates",
   "Multi-union election support",
-  "Offline-friendly access with cached data",
-  "Dark mode support for accessibility",
 ];
 
 export default function AboutScreen() {
@@ -93,7 +93,7 @@ export default function AboutScreen() {
                 className="mt-1 text-xs"
                 style={{ color: colors.mutedForeground }}
               >
-                Election Results Viewing Platform
+                Campus Elections Platform
               </AppText>
             </View>
           </View>
@@ -101,10 +101,10 @@ export default function AboutScreen() {
             className="text-sm leading-5"
             style={{ color: colors.mutedForeground }}
           >
-            Election Watch is a transparent, real-time election results viewing
-            platform designed for the University of The Gambia. Our mission is
-            to provide students with reliable access to electoral information
-            across multiple student unions and elections.
+            Election Watch is the end-to-end campus elections app for the
+            University of The Gambia. Browse the slate, cast your ballot when
+            voting opens, and follow live and final results across student
+            unions — all in one place.
           </AppText>
         </View>
 
@@ -128,11 +128,11 @@ export default function AboutScreen() {
             className="text-sm leading-5"
             style={{ color: colors.mutedForeground }}
           >
-            We believe in transparent democratic processes. Election Watch
-            enables students to view election results, candidate information,
-            and electoral announcements with clarity and ease. Our platform
-            works online and offline, ensuring access to critical election
-            information at all times.
+            We believe campus democracy should be clear from start to finish.
+            Election Watch helps students discover candidates and parties, vote
+            securely when eligible, stay on top of announcements, and see
+            results as they are published — with the same transparency whether
+            you are casting a ballot or just following along.
           </AppText>
         </View>
 
@@ -229,9 +229,9 @@ export default function AboutScreen() {
               className="pt-1 text-xs leading-5"
               style={{ color: colors.mutedForeground }}
             >
-              Election Watch is an independent project dedicated to fostering
-              transparency and civic engagement within the University of The
-              Gambia community.
+              Election Watch is an independent project dedicated to making
+              campus voting and results clearer for the University of The Gambia
+              community.
             </AppText>
           </View>
         </View>
