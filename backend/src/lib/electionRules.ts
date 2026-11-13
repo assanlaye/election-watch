@@ -23,8 +23,10 @@ export function isItcaElection(election: {
 export function partiesForElection(election: {
   type?: string | null;
   title?: string | null;
-}) {
-  return isItcaElection(election) ? [...ITCA_PARTIES] : [...UTGSU_PARTIES];
+}): string[] {
+  return isItcaElection(election)
+    ? [...ITCA_PARTIES]
+    : [...UTGSU_PARTIES];
 }
 
 export function facultiesForElection(election: {

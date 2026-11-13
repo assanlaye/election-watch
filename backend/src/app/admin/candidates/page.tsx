@@ -703,7 +703,7 @@ export default function CandidatesPage() {
                 <button
                   type="button"
                   className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2.5 text-sm font-bold text-election-navy"
-                  onClick={resetForm}
+                  onClick={() => resetForm()}
                 >
                   Cancel Edit
                 </button>
