@@ -14,9 +14,9 @@ import { useThemeColors } from "@/hooks/useThemeColors";
  * - Status bar stays visible (time/battery sit on the header background).
  * - Header background extends edge-to-edge under the status bar.
  * - Exactly one top inset: system safe-area (no floors, no double pad).
- * - Toolbar content row is 44pt (iOS nav bar).
+ * - Toolbar taller than the 36px avatar so it breathes top and bottom.
  */
-const TOOLBAR_HEIGHT = 44;
+const TOOLBAR_HEIGHT = 56;
 
 export function AppHeader() {
   const router = useRouter();

@@ -5,6 +5,7 @@ const links = [
   { href: "/#features", label: "Features" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#faq", label: "FAQ" },
+  { href: "/developer", label: "Developer" },
 ];
 
 export function SiteHeader() {
@@ -26,23 +27,33 @@ export function SiteHeader() {
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-white/80 transition hover:text-white"
-            >
-              {link.label}
-            </a>
-          ))}
+          {links.map((link) =>
+            link.href.startsWith("/#") ? (
+              <a
+                key={link.href}
+                href={link.href}
+                className="text-sm font-medium text-white/80 transition hover:text-white"
+              >
+                {link.label}
+              </a>
+            ) : (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="text-sm font-medium text-white/80 transition hover:text-white"
+              >
+                {link.label}
+              </Link>
+            ),
+          )}
         </nav>
 
-        <a
-          href="/#how-it-works"
+        <Link
+          href="/developer"
           className="rounded-md bg-gold px-3.5 py-2 text-sm font-bold text-navy-ink transition hover:brightness-105 md:hidden"
         >
-          How it works
-        </a>
+          Developer
+        </Link>
       </div>
     </header>
   );

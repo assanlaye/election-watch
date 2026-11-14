@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 import { Reveal } from "@/components/Reveal";
 import { WHATSAPP_CHANNEL_URL } from "@/lib/social";
@@ -50,6 +51,11 @@ export function SiteFooter() {
               <a href="#faq" className="hover:text-white">
                 FAQ
               </a>
+            </li>
+            <li>
+              <Link href="/developer" className="hover:text-white">
+                Developer
+              </Link>
             </li>
           </ul>
         </div>
