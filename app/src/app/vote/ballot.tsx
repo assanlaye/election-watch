@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -101,21 +101,28 @@ export default function VoteBallotScreen() {
     };
   }, [electionId]);
 
+  // Clerk's getToken identity changes often — keep it out of effect deps or
+  // eligibilityLoading flickers and the Submit button stays disabled.
+  const checkEligibility = useEffectEvent(async (id: string) => {
+    const token = (await getToken()) || "";
+    return fetchVoterEligibility({
+      electionId: id,
+      accessToken: token,
+      matNumber: matNumber || undefined,
+    });
+  });
+
   useEffect(() => {
     if (!electionId || cast) {
       setEligibility(null);
+      setEligibilityLoading(false);
       return;
     }
     let cancelled = false;
     setEligibilityLoading(true);
     void (async () => {
       try {
-        const token = (await getToken()) || "";
-        const res = await fetchVoterEligibility({
-          electionId,
-          accessToken: token,
-          matNumber: matNumber || undefined,
-        });
+        const res = await checkEligibility(electionId);
         if (!cancelled) setEligibility(res);
       } catch (err) {
         // Don't hard-block ungated races on a transient network error.
@@ -142,7 +149,7 @@ export default function VoteBallotScreen() {
     return () => {
       cancelled = true;
     };
-  }, [electionId, cast, getToken, matNumber]);
+  }, [electionId, cast, matNumber]);
 
   const electionType = ballotData?.electionType ?? "";
   const ballotPositions = useMemo(
@@ -480,21 +487,25 @@ export default function VoteBallotScreen() {
             >
               Review your ballot
             </AppText>
-            {homeUnitCode ? (
+            {ballotData?.electionType || homeUnitCode ? (
               <AppText
-                numberOfLines={2}
+                numberOfLines={1}
                 style={{
-                  marginTop: 8,
-                  fontFamily: "PlusJakartaSans_400Regular",
-                  fontSize: 15,
-                  lineHeight: 20,
-                  color: "rgba(255,255,255,0.78)",
+                  marginTop: 6,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 14,
+                  lineHeight: 18,
+                  color: "rgba(255,255,255,0.72)",
                 }}
               >
-                Home: {homeUnitCode}
-                {ballotData?.electionType
-                  ? ` · Ballot: ${ballotData.electionType}`
-                  : ""}
+                {[
+                  ballotData?.electionType || homeUnitCode,
+                  ballotData?.electionYear
+                    ? String(ballotData.electionYear)
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               </AppText>
             ) : null}
           </View>
@@ -646,20 +657,7 @@ export default function VoteBallotScreen() {
               >
                 {submitError}
               </AppText>
-            ) : (
-              <AppText
-                style={{
-                  marginBottom: 10,
-                  fontFamily: "PlusJakartaSans_400Regular",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: "#64748b",
-                  textAlign: "center",
-                }}
-              >
-                Submits a real ballot to the election server (one per student).
-              </AppText>
-            )}
+            ) : null}
             {!isOnline ? (
               <AppText
                 style={{
@@ -671,8 +669,7 @@ export default function VoteBallotScreen() {
                   textAlign: "center",
                 }}
               >
-                Connect to the internet to submit your ballot. Results can still
-                be viewed offline.
+                Connect to the internet to submit your ballot.
               </AppText>
             ) : null}
             <PillArrowButton
@@ -680,14 +677,14 @@ export default function VoteBallotScreen() {
                 submitting
                   ? "Submitting…"
                   : !isOnline
-                    ? "Offline — can't submit"
+                    ? "You're offline"
                     : "Submit ballot"
               }
               backgroundColor={BrandColors.electionNavy}
               labelColor="#ffffff"
-              disabled={submitting || eligibilityLoading || !isOnline}
+              disabled={submitting || !isOnline}
               onPress={() => {
-                if (!isOnline) return;
+                if (!isOnline || submitting) return;
                 const station =
                   ballotData?.pollingStations?.[0]?.name ||
                   pollingStation ||

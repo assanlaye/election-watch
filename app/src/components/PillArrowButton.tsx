@@ -89,12 +89,9 @@ export function PillArrowButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }) => [
-        styles.hit,
-        style,
-        disabled ? styles.disabled : null,
-        pressed && !disabled ? styles.pressed : null,
-      ]}
+      // Avoid style-as-function: remounts LinearGradient every press frame on web
+      // and made the submit disc look like it was flickering.
+      style={[styles.hit, style, disabled ? styles.disabled : null]}
     >
       <View
         style={[
@@ -146,9 +143,6 @@ export function PillArrowButton({
 const styles = StyleSheet.create({
   hit: {
     borderRadius: 999,
-  },
-  pressed: {
-    opacity: 0.92,
   },
   disabled: {
     opacity: 0.7,

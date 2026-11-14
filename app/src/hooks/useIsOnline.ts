@@ -4,8 +4,9 @@ import NetInfo from "@react-native-community/netinfo";
 function isConnected(
   state: { isConnected: boolean | null; isInternetReachable: boolean | null },
 ): boolean {
+  // Treat unknown reachability as online — on web PWAs, isInternetReachable
+  // often flaps null/false and was disabling the Submit ballot button.
   if (state.isConnected === false) return false;
-  if (state.isInternetReachable === false) return false;
   return true;
 }
 
