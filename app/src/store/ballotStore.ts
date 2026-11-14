@@ -213,8 +213,13 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   submit: async (voterKey, stationNameOverride?: string, opts) => {
     const homeUnit = get().homeUnitCode;
+    const publicData = usePublicStore.getState().data;
+    // Prefer union code (ITCA) so campus ballots land on that station.
     const stationName =
-      stationNameOverride || get().pollingStation || homeUnit;
+      stationNameOverride ||
+      publicData.electionType ||
+      get().pollingStation ||
+      homeUnit;
     if (!homeUnit) {
       set({ submitError: "Confirm your home association first." });
       return;
@@ -233,7 +238,6 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       return;
     }
 
-    const publicData = usePublicStore.getState().data;
     const electionId = get().electionId || publicData.electionId;
     set({ submitting: true, submitError: null });
     try {

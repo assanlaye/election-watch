@@ -137,6 +137,13 @@ export async function POST(req: NextRequest) {
         // Testing branch: roster optional (see eligibleVoterPolicy).
         requiresEligibleVoters: false,
         closesAt,
+        // Default campus station (e.g. ITCA) so online ballots have a home.
+        stations: {
+          create: {
+            name: type,
+            location: type,
+          },
+        },
       },
     });
 

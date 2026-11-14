@@ -696,6 +696,7 @@ export default function VoteBallotScreen() {
               onPress={() => {
                 if (!isOnline || submitting) return;
                 const station =
+                  ballotData?.electionType ||
                   ballotData?.pollingStations?.[0]?.name ||
                   pollingStation ||
                   homeUnitCode ||

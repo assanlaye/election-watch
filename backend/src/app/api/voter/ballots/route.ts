@@ -160,7 +160,12 @@ export async function POST(req: NextRequest) {
     voterKeyHash = hashVoterKey(voterKey);
   }
 
+  // Campus / association elections (e.g. ITCA) use the union code as the
+  // single polling station name — not a free-form client label.
+  const unionStation =
+    (election.type || election.title || "").trim() || null;
   const requestedName =
+    unionStation ||
     parsed.data.stationName?.trim() ||
     parsed.data.homeUnit?.trim() ||
     null;
@@ -180,8 +185,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Association / online ballots: ITCA elections often have no admin-created
-  // stations yet. Create one named after the voter's home unit so cast works.
+  // Ensure the ITCA (or other union) station exists so online cast succeeds.
   if (!station && requestedName) {
     try {
       station = await prisma.pollingStation.create({

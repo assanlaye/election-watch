@@ -88,6 +88,26 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
+
+    // Guarantee a campus station named after the union (ITCA, etc.).
+    const stationName = (before.type || before.title || "").trim();
+    if (stationName) {
+      const existing = await prisma.pollingStation.findFirst({
+        where: {
+          electionId: id,
+          name: { equals: stationName, mode: "insensitive" },
+        },
+      });
+      if (!existing) {
+        await prisma.pollingStation.create({
+          data: {
+            electionId: id,
+            name: stationName,
+            location: stationName,
+          },
+        });
+      }
+    }
   }
 
   const election = await prisma.election.update({
