@@ -440,7 +440,7 @@ export default function HomeScreen() {
                 <LiveElectionCard
                   key={`${selectedUnion}-${selectedYear}`}
                   union={selectedUnion || ELECTION_TITLE}
-                  year={selectedYear || ELECTION_YEAR}
+                  year={selectedYear || "—"}
                   status={electionStatus === "final" ? "final" : "live"}
                   closesAt={closesAt}
                   votingOpen={votingOpen}

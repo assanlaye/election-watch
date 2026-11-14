@@ -230,16 +230,18 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       selectedUnion: union,
       selectedYear: year,
       data:
-        allowed.length > 0
+        year
           ? snapshotFor(union, year)
-          : emptySnapshot(year || "—", union),
+          : emptySnapshot("", union),
       source: "cache",
       cachedAt: null,
-      isLoading: allowed.length > 0,
+      // Always hit the API — catalog may be empty until /elections is deployed,
+      // but type-only app-data can still resolve the open race.
+      isLoading: true,
       error: null,
       hasResolvedDefaultYear: true,
     });
-    if (allowed.length > 0) void get().refresh();
+    void get().refresh();
   },
 
   refresh: async () => {
@@ -276,8 +278,8 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       resolvedDefault = true;
     }
 
-    const allowed = yearsForUnion(requestUnion, yearsByUnion);
-    if (allowed.length > 0 && !allowed.includes(requestYear)) {
+    let allowed = yearsForUnion(requestUnion, yearsByUnion);
+    if (allowed.length > 0 && requestYear && !allowed.includes(requestYear)) {
       requestYear = allowed[0]!;
     }
 
@@ -289,65 +291,90 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       hasResolvedDefaultYear: resolvedDefault,
     });
 
-    // No election for this union/year — empty slate.
-    if (allowed.length === 0 || !allowed.includes(requestYear)) {
-      set({
-        data: emptySnapshot(requestYear, requestUnion),
-        source: "cache",
-        cachedAt: null,
-        isLoading: false,
-        error: null,
-      });
-      return;
-    }
-
     try {
+      // Prefer year+type; if this union has no catalog years yet, ask by type only
+      // so an open ITCA (etc.) still loads before /elections is deployed.
       const res = await fetchPublicAppData({
-        year: requestYear,
+        ...(requestYear ? { year: requestYear } : {}),
         type: requestUnion,
         signal,
       });
 
       if (generation !== refreshGeneration) return;
-      if (
-        get().selectedYear !== requestYear ||
-        get().selectedUnion !== requestUnion
-      ) {
+      if (get().selectedUnion !== requestUnion) return;
+
+      const apiYear =
+        res.data.electionYear != null ? String(res.data.electionYear) : "";
+      const apiType =
+        res.data.electionType != null
+          ? String(res.data.electionType).trim().toUpperCase()
+          : requestUnion;
+
+      if (apiType && !sameUnion(apiType, requestUnion)) {
+        set({
+          data: emptySnapshot(requestYear || "", requestUnion),
+          source: "dummy",
+          cachedAt: null,
+          isLoading: false,
+          error: "Loaded election did not match your union selection",
+        });
         return;
       }
 
-      if (!matchesRequest(res.data, requestUnion, requestYear)) {
+      const resolvedYear = apiYear || requestYear;
+      if (resolvedYear) {
+        const nextYears = {
+          ...yearsByUnion,
+          [requestUnion.trim().toUpperCase()]: mergeYearLists(
+            yearsByUnion[requestUnion.trim().toUpperCase()] ?? [],
+            [resolvedYear],
+          ),
+        };
+        yearsByUnion = nextYears;
+        allowed = yearsForUnion(requestUnion, yearsByUnion);
+        requestYear = resolvedYear;
+      }
+
+      if (requestYear && apiYear && apiYear !== requestYear) {
         set({
           data: snapshotFor(requestUnion, requestYear),
           source: "dummy",
           cachedAt: null,
           isLoading: false,
-          error: "Loaded election did not match your union/year selection",
+          error: "Loaded election did not match your year selection",
+          yearsByUnion,
+          selectedYear: requestYear,
         });
         return;
       }
 
-      const merged = mergeApiData(requestUnion, requestYear, res.data);
+      const merged = mergeApiData(
+        requestUnion,
+        requestYear || apiYear || "",
+        res.data,
+      );
       const cachedAt = new Date().toISOString();
-      void setCachedAppData(requestUnion, requestYear, merged);
+      if (requestYear) {
+        void setCachedAppData(requestUnion, requestYear, merged);
+      }
       set({
         data: merged,
         source: "api",
         cachedAt,
         isLoading: false,
         error: null,
+        yearsByUnion,
+        selectedYear: requestYear || apiYear || get().selectedYear,
+        selectedUnion: requestUnion,
       });
     } catch (err) {
       if (signal.aborted || generation !== refreshGeneration) return;
 
-      const cached = await getCachedAppData(requestUnion, requestYear);
+      const cached = requestYear
+        ? await getCachedAppData(requestUnion, requestYear)
+        : null;
       if (generation !== refreshGeneration) return;
-      if (
-        get().selectedYear !== requestYear ||
-        get().selectedUnion !== requestUnion
-      ) {
-        return;
-      }
+      if (get().selectedUnion !== requestUnion) return;
 
       if (cached) {
         set({
@@ -361,8 +388,10 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       }
 
       set({
-        data: snapshotFor(requestUnion, requestYear),
-        source: "dummy",
+        data: requestYear
+          ? snapshotFor(requestUnion, requestYear)
+          : emptySnapshot("", requestUnion),
+        source: requestYear ? "dummy" : "cache",
         cachedAt: null,
         isLoading: false,
         error: err instanceof Error ? err.message : "Failed to load app data",
