@@ -23,18 +23,65 @@ export type PublicElectionSummary = {
   votingOpen: boolean;
 };
 
-/** Open + closed races for Home union/year filters (draft stays admin-only). */
+/** Unions we probe when `/api/public/elections` is missing on an older deploy. */
+const CATALOG_PROBE_UNIONS = ["UTGSU", "ITCA"] as const;
+
+async function discoverElectionsViaAppData(
+  signal?: AbortSignal,
+): Promise<PublicElectionSummary[]> {
+  const found: PublicElectionSummary[] = [];
+  await Promise.all(
+    CATALOG_PROBE_UNIONS.map(async (type) => {
+      try {
+        const res = await fetchPublicAppData({ type, signal });
+        const d = res.data;
+        const year = d.electionYear != null ? String(d.electionYear) : "";
+        const electionType =
+          d.electionType != null
+            ? String(d.electionType).trim().toUpperCase()
+            : type;
+        if (!year || !d.electionId) return;
+        // Ignore cross-union fallbacks (e.g. UTGSU returned for empty ITCA).
+        if (electionType !== type) return;
+        found.push({
+          id: d.electionId,
+          title: electionType,
+          year,
+          type: electionType,
+          status: d.votingOpen ? "open" : d.status === "live" ? "open" : "closed",
+          closesAt: d.closesAt ?? null,
+          votingOpen: Boolean(d.votingOpen),
+        });
+      } catch {
+        // Union has no public election yet.
+      }
+    }),
+  );
+  return found;
+}
+
+/**
+ * Open + closed races for Home union/year filters (draft stays admin-only).
+ * Falls back to probing app-data per union when the catalog route is 404
+ * (older Render deploys).
+ */
 export async function fetchPublicElections(signal?: AbortSignal) {
   const url = new URL(`${apiBaseUrl()}/api/public/elections`);
-  const res = await fetch(url.toString(), {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    signal,
-  });
-  if (!res.ok) {
-    throw new Error(`Public elections failed (${res.status})`);
+  try {
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal,
+    });
+    if (res.ok) {
+      return (await res.json()) as { elections: PublicElectionSummary[] };
+    }
+  } catch {
+    // fall through to probe
   }
-  return (await res.json()) as { elections: PublicElectionSummary[] };
+
+  const elections = await discoverElectionsViaAppData(signal);
+  return { elections };
 }
 
 export async function fetchPublicAppData(params?: {
