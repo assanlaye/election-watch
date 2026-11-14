@@ -163,22 +163,40 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     if (targetType && !get().targetElectionType) {
       set({ targetElectionType: targetType });
     }
+
+    // Use the election Home already loaded so Vote isn't blocked on eligible-elections.
+    const homeData = pub.data;
+    const homeMatches =
+      Boolean(homeData.electionId) &&
+      Boolean(homeData.votingOpen) &&
+      (!targetType ||
+        sameElectionType(String(homeData.electionType || ""), targetType)) &&
+      (!targetYear || String(homeData.electionYear || "") === String(targetYear));
+    if (homeMatches && homeData.electionId && !get().electionId) {
+      set({ electionId: homeData.electionId });
+    }
+
     try {
       const res = await fetchEligibleElections(home);
       const open = res.elections.filter((e) => e.votingOpen);
       const scoped = electionsForHomeSelection(open, targetType, targetYear);
-      set({
-        eligibleElections: scoped,
-        electionId: resolveElectionId(
+      const resolved =
+        resolveElectionId(
           open,
           get().electionId,
           targetType,
           targetYear,
-        ),
+        ) || (homeMatches ? homeData.electionId : null);
+      set({
+        eligibleElections: scoped,
+        electionId: resolved,
       });
     } catch {
-      // Voting requires the network — do not invent an open election offline.
-      set({ eligibleElections: [], electionId: null });
+      // Fall back to Home's open election instead of spinning forever.
+      set({
+        eligibleElections: [],
+        electionId: homeMatches ? homeData.electionId : null,
+      });
     }
   },
 

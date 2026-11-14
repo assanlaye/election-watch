@@ -30,6 +30,7 @@ import { isPositionAllowedForUnion } from "@/lib/positions";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
+import { usePublicStore } from "@/store/publicStore";
 
 export default function VoteBallotScreen() {
   const router = useRouter();
@@ -88,6 +89,15 @@ export default function VoteBallotScreen() {
       setBallotData(null);
       return;
     }
+
+    // Home already downloaded app-data (~19MB with photos). Reuse it so Vote
+    // doesn't sit on "Loading ballot…" while the same payload downloads again.
+    const cached = usePublicStore.getState().data;
+    if (cached.electionId === electionId) {
+      setBallotData(cached);
+      return;
+    }
+
     let cancelled = false;
     void fetchPublicAppData({ electionId })
       .then((res) => {
