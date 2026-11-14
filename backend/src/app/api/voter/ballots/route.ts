@@ -160,16 +160,53 @@ export async function POST(req: NextRequest) {
     voterKeyHash = hashVoterKey(voterKey);
   }
 
-  const station = parsed.data.stationId
+  const requestedName =
+    parsed.data.stationName?.trim() ||
+    parsed.data.homeUnit?.trim() ||
+    null;
+
+  let station = parsed.data.stationId
     ? await prisma.pollingStation.findFirst({
         where: { id: parsed.data.stationId, electionId: election.id },
       })
-    : await prisma.pollingStation.findFirst({
-        where: {
+    : null;
+
+  if (!station && requestedName) {
+    station = await prisma.pollingStation.findFirst({
+      where: {
+        electionId: election.id,
+        name: { equals: requestedName, mode: "insensitive" },
+      },
+    });
+  }
+
+  // Association / online ballots: ITCA elections often have no admin-created
+  // stations yet. Create one named after the voter's home unit so cast works.
+  if (!station && requestedName) {
+    try {
+      station = await prisma.pollingStation.create({
+        data: {
           electionId: election.id,
-          name: parsed.data.stationName,
+          name: requestedName,
+          location: requestedName,
         },
       });
+    } catch {
+      station = await prisma.pollingStation.findFirst({
+        where: {
+          electionId: election.id,
+          name: { equals: requestedName, mode: "insensitive" },
+        },
+      });
+    }
+  }
+
+  if (!station) {
+    station = await prisma.pollingStation.findFirst({
+      where: { electionId: election.id },
+      orderBy: { name: "asc" },
+    });
+  }
 
   if (!station) {
     return withCors(
