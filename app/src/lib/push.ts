@@ -68,7 +68,7 @@ export async function registerForPushNotifications(opts?: {
     opts?.homeUnit !== undefined ? opts.homeUnit : await getHomeUnit();
 
   try {
-    await fetch(`${apiBaseUrl()}/api/public/push-token`, {
+    await fetch(`${apiBaseUrl().replace(/\/$/, "")}/api/public/push-token`, {
       method: "POST",
       headers: {
         Accept: "application/json",

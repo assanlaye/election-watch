@@ -2,10 +2,31 @@ import type { UserAppData } from "@/data/types";
 
 const DEFAULT_BASE = "http://localhost:4000";
 
+function isStudentPwaHost(hostname: string) {
+  return (
+    hostname === "electionwatchapp.vercel.app" ||
+    (hostname.endsWith(".vercel.app") &&
+      hostname.startsWith("electionwatchapp-"))
+  );
+}
+
+/**
+ * API origin for fetch calls.
+ * On the Vercel student PWA, use same-origin so vercel.json can proxy /api → Render
+ * and avoid CORS blocks when Render's CORS_ORIGINS omits the PWA.
+ */
 export function apiBaseUrl() {
+  if (typeof window !== "undefined" && isStudentPwaHost(window.location.hostname)) {
+    return window.location.origin;
+  }
   return (
     process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || DEFAULT_BASE
   );
+}
+
+function apiUrl(path: string, base = apiBaseUrl()) {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return new URL(normalized, `${base}/`).toString();
 }
 
 export type PublicAppDataResponse = {
@@ -66,9 +87,9 @@ async function discoverElectionsViaAppData(
  * (older Render deploys).
  */
 export async function fetchPublicElections(signal?: AbortSignal) {
-  const url = new URL(`${apiBaseUrl()}/api/public/elections`);
+  const url = apiUrl("/api/public/elections");
   try {
-    const res = await fetch(url.toString(), {
+    const res = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
       signal,
@@ -90,7 +111,7 @@ export async function fetchPublicAppData(params?: {
   electionId?: string;
   signal?: AbortSignal;
 }): Promise<PublicAppDataResponse> {
-  const url = new URL(`${apiBaseUrl()}/api/public/app-data`);
+  const url = new URL(apiUrl("/api/public/app-data"));
   if (params?.year) url.searchParams.set("year", params.year);
   if (params?.type) url.searchParams.set("type", params.type);
   if (params?.electionId) url.searchParams.set("electionId", params.electionId);
@@ -119,7 +140,7 @@ export type EligibleElection = {
 };
 
 export async function fetchEligibleElections(homeUnit: string) {
-  const url = new URL(`${apiBaseUrl()}/api/public/eligible-elections`);
+  const url = new URL(apiUrl("/api/public/eligible-elections"));
   url.searchParams.set("homeUnit", homeUnit);
   const res = await fetch(url.toString(), {
     method: "GET",
@@ -160,7 +181,7 @@ export async function fetchVoterEligibility(params: {
   accessToken: string;
   matNumber?: string;
 }): Promise<VoterEligibility> {
-  const url = new URL(`${apiBaseUrl()}/api/public/voter-eligibility`);
+  const url = new URL(apiUrl("/api/public/voter-eligibility"));
   url.searchParams.set("electionId", params.electionId);
   if (params.matNumber) url.searchParams.set("matNumber", params.matNumber);
 
@@ -195,7 +216,7 @@ export async function castBallot(payload: CastBallotPayload) {
   }
 
   const { accessToken: _token, ...body } = payload;
-  const res = await fetch(`${apiBaseUrl()}/api/voter/ballots`, {
+  const res = await fetch(apiUrl("/api/voter/ballots"), {
     method: "POST",
     headers,
     body: JSON.stringify(body),
