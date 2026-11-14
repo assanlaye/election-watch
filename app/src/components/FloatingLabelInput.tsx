@@ -136,5 +136,11 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     paddingHorizontal: 0,
     margin: 0,
+    // RN Web: suppress native browser focus outline (we style the field wrapper).
+    outlineWidth: 0,
+    outlineStyle: "none",
+    // @ts-expect-error RN Web CSS
+    outline: "none",
+    boxShadow: "none",
   },
 });

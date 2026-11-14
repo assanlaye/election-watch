@@ -125,6 +125,11 @@ export function OtpDigitInput({
               fontSize: 18,
               fontFamily: "PlusJakartaSans_700Bold",
               color: INK,
+              outlineWidth: 0,
+              outlineStyle: "none",
+              // @ts-expect-error RN Web CSS
+              outline: "none",
+              boxShadow: "none",
             }}
           />
         );

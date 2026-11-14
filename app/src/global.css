@@ -1,3 +1,40 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Kill default browser focus rings (Safari/Chrome light-blue outline). */
+input,
+textarea,
+select,
+button,
+[contenteditable="true"],
+[role="dialog"],
+[aria-modal="true"] {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input:focus,
+textarea:focus,
+select:focus,
+button:focus,
+[role="dialog"]:focus,
+[aria-modal="true"]:focus,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible,
+[role="dialog"]:focus-visible,
+[aria-modal="true"]:focus-visible,
+[tabindex]:focus,
+[tabindex]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* RN Web Modal portal often focuses a wrapper; strip its ring too. */
+body > div:focus,
+body > div:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
