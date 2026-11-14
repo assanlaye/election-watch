@@ -10,6 +10,7 @@ export function usePublicAppData() {
   const setSelectedYear = usePublicStore((state) => state.setSelectedYear);
   const setSelectedUnion = usePublicStore((state) => state.setSelectedUnion);
   const source = usePublicStore((state) => state.source);
+  const cachedAt = usePublicStore((state) => state.cachedAt);
   const error = usePublicStore((state) => state.error);
   const refreshStore = usePublicStore((state) => state.refresh);
 
@@ -29,6 +30,7 @@ export function usePublicAppData() {
     setSelectedYear,
     setSelectedUnion,
     source,
+    cachedAt,
     error,
     refresh,
   };

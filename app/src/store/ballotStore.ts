@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { castBallot, fetchEligibleElections, type EligibleElection } from "@/lib/api";
+import { getIsOnline } from "@/lib/network";
 import { syncPushHomeUnit } from "@/lib/push";
 import {
   clearBallotCast,
@@ -176,33 +177,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         ),
       });
     } catch {
-      // Offline: only the election selected on Home — never a UTGSU+ITCA list.
-      const type = targetType || pub.selectedUnion || "UTGSU";
-      const pubId = pub.data.electionId || "";
-      const pubType = pub.data.electionType || pub.selectedUnion;
-      const fallback: EligibleElection[] = [
-        {
-          id:
-            sameElectionType(pubType, type) && pubId
-              ? pubId
-              : `local-${type.toLowerCase()}`,
-          title: type,
-          year: pub.selectedYear,
-          type,
-          status: "open",
-          closesAt: pub.data.closesAt ?? null,
-          votingOpen: true,
-        },
-      ];
-      set({
-        eligibleElections: fallback,
-        electionId: resolveElectionId(
-          fallback,
-          get().electionId,
-          targetType,
-          targetYear,
-        ),
-      });
+      // Voting requires the network — do not invent an open election offline.
+      set({ eligibleElections: [], electionId: null });
     }
   },
 
@@ -227,6 +203,15 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     }
     if (!voterKey) {
       set({ submitError: "Sign in is required to cast a ballot." });
+      return;
+    }
+
+    const online = await getIsOnline();
+    if (!online) {
+      set({
+        submitError:
+          "You are offline. Connect to the internet to cast your ballot.",
+      });
       return;
     }
 

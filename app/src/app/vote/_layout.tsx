@@ -4,6 +4,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { useAuth } from "@clerk/expo";
 
 import { BrandColors } from "@/constants/themeColors";
+import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
@@ -12,6 +13,7 @@ export default function VoteLayout() {
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
   const segments = useSegments();
+  const isOnline = useIsOnline();
   const hydrate = useBallotStore((s) => s.hydrate);
   const hydrated = useBallotStore((s) => s.hydrated);
 
@@ -27,6 +29,13 @@ export default function VoteLayout() {
       router.replace("/sign-in");
     }
   }, [isLoaded, isSignedIn, onBallot, router]);
+
+  // Casting is online-only; association setup can still run offline.
+  useEffect(() => {
+    if (!isOnline && onBallot) {
+      router.replace("/home");
+    }
+  }, [isOnline, onBallot, router]);
 
   if (!isLoaded || !hydrated || (onBallot && !isSignedIn)) {
     return (

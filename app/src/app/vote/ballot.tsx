@@ -27,6 +27,7 @@ import {
   type VoterEligibility,
 } from "@/lib/api";
 import { isPositionAllowedForUnion } from "@/lib/positions";
+import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
@@ -34,6 +35,7 @@ export default function VoteBallotScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useThemeColors();
+  const isOnline = useIsOnline();
   const { userId, getToken } = useAuth();
   const { user } = useUser();
 
@@ -658,12 +660,34 @@ export default function VoteBallotScreen() {
                 Submits a real ballot to the election server (one per student).
               </AppText>
             )}
+            {!isOnline ? (
+              <AppText
+                style={{
+                  marginBottom: 10,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: "#b45309",
+                  textAlign: "center",
+                }}
+              >
+                Connect to the internet to submit your ballot. Results can still
+                be viewed offline.
+              </AppText>
+            ) : null}
             <PillArrowButton
-              label={submitting ? "Submitting…" : "Submit ballot"}
+              label={
+                submitting
+                  ? "Submitting…"
+                  : !isOnline
+                    ? "Offline — can't submit"
+                    : "Submit ballot"
+              }
               backgroundColor={BrandColors.electionNavy}
               labelColor="#ffffff"
-              disabled={submitting || eligibilityLoading}
+              disabled={submitting || eligibilityLoading || !isOnline}
               onPress={() => {
+                if (!isOnline) return;
                 const station =
                   ballotData?.pollingStations?.[0]?.name ||
                   pollingStation ||

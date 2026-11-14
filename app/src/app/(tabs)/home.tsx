@@ -23,11 +23,13 @@ import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
 import { LiveElectionCard } from "@/components/LiveElectionCard";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { SelectField } from "@/components/SelectField";
 import { ALL_FACULTIES, normalizeFacultyName } from "@/constants/faculties";
 import { resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { ELECTION_TITLE, ELECTION_YEAR } from "@/data/types";
+import { useIsOnline } from "@/hooks/useIsOnline";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
@@ -113,7 +115,9 @@ export default function HomeScreen() {
     selectedUnion,
     setSelectedYear,
     setSelectedUnion,
+    source,
   } = usePublicAppData();
+  const isOnline = useIsOnline();
 
   const cast = useBallotStore((s) => s.cast);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
@@ -429,73 +433,83 @@ export default function HomeScreen() {
 
         {activeTab === "overview" ? (
           <>
-            <View className="mt-6 px-4" style={{ gap: 12 }}>
-              <LiveElectionCard
-                key={`${selectedUnion}-${selectedYear}`}
-                union={selectedUnion || ELECTION_TITLE}
-                year={selectedYear || ELECTION_YEAR}
-                status={electionStatus === "final" ? "final" : "live"}
-                closesAt={closesAt}
-                votingOpen={votingOpen}
-                voted={cast}
-                onVote={() => {
-                  if (electionStatus === "final" || cast || votingOpen === false)
-                    return;
-                  // Ballot for the election currently filtered on Home — no chooser.
-                  setTargetElectionType(selectedUnion || ELECTION_TITLE);
-                  if (!homeUnitCode) {
-                    router.push({
-                      pathname: "/vote",
-                      params: { purpose: "vote" },
-                    });
-                    return;
-                  }
-                  router.push("/vote/ballot");
-                }}
-              />
+            <View className="mt-6" style={{ gap: 12 }}>
+              <OfflineBanner showingCachedResults={source === "cache"} />
+              <View className="px-4" style={{ gap: 12 }}>
+                <LiveElectionCard
+                  key={`${selectedUnion}-${selectedYear}`}
+                  union={selectedUnion || ELECTION_TITLE}
+                  year={selectedYear || ELECTION_YEAR}
+                  status={electionStatus === "final" ? "final" : "live"}
+                  closesAt={closesAt}
+                  votingOpen={votingOpen}
+                  voted={cast}
+                  offline={!isOnline}
+                  onVote={() => {
+                    if (
+                      !isOnline ||
+                      electionStatus === "final" ||
+                      cast ||
+                      votingOpen === false
+                    ) {
+                      return;
+                    }
+                    // Ballot for the election currently filtered on Home — no chooser.
+                    setTargetElectionType(selectedUnion || ELECTION_TITLE);
+                    if (!homeUnitCode) {
+                      router.push({
+                        pathname: "/vote",
+                        params: { purpose: "vote" },
+                      });
+                      return;
+                    }
+                    router.push("/vote/ballot");
+                  }}
+                />
 
-              <View className="flex-row" style={{ gap: 12 }}>
-                {stats.map((stat) => {
-                  const Icon = stat.icon;
-                  const iconColor = isDark
-                    ? colors.mutedForeground
-                    : BrandColors.electionNavy;
-                  const iconSize = 36;
-                  return (
-                    <View
-                      key={stat.label}
-                      className="rounded-xl border p-4"
-                      style={{
-                        flex: 1,
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                        gap: 10,
-                      }}
-                    >
-                      <View className="w-full flex-row items-center justify-between">
-                        <Icon size={iconSize} color={iconColor} />
-                        <AppText
-                          className="text-2xl"
-                          style={{
-                            fontFamily: "PlusJakartaSans_800ExtraBold",
-                            color: colors.foreground,
-                          }}
-                        >
-                          {stat.value}
-                        </AppText>
-                      </View>
-                      <AppText
-                        className="w-full text-left text-sm"
+                <View className="flex-row" style={{ gap: 12 }}>
+                  {stats.map((stat) => {
+                    const Icon = stat.icon;
+                    const iconColor = isDark
+                      ? colors.mutedForeground
+                      : BrandColors.electionNavy;
+                    const iconSize = 36;
+                    return (
+                      <View
+                        key={stat.label}
+                        className="rounded-xl border p-4"
                         style={{
-                          fontFamily: "PlusJakartaSans_500Medium",
-                          color: colors.mutedForeground,
+                          flex: 1,
+                          backgroundColor: colors.card,
+                          borderColor: colors.border,
+                          gap: 10,
                         }}
                       >
-                        {stat.label}
-                      </AppText>
-                    </View>
-                  );
-                })}
+                        <View className="w-full flex-row items-center justify-between">
+                          <Icon size={iconSize} color={iconColor} />
+                          <AppText
+                            className="text-2xl"
+                            style={{
+                              fontFamily: "PlusJakartaSans_800ExtraBold",
+                              color: colors.foreground,
+                            }}
+                          >
+                            {stat.value}
+                          </AppText>
+                        </View>
+                        <AppText
+                          className="w-full text-left text-sm"
+                          style={{
+                            fontFamily: "PlusJakartaSans_500Medium",
+                            color: colors.mutedForeground,
+                          }}
+                        >
+                          {stat.label}
+                        </AppText>
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
             </View>
 
@@ -597,7 +611,9 @@ export default function HomeScreen() {
           </>
         ) : (
           <>
-            <View className="mt-6 px-4">
+            <View className="mt-6">
+              <OfflineBanner showingCachedResults={source === "cache"} />
+              <View className="px-4">
               <AppText
                 className="mb-3 text-xl"
                 style={{
@@ -896,6 +912,7 @@ export default function HomeScreen() {
                   </AppText>
                 ) : null}
               </View>
+            </View>
             </View>
           </>
         )}

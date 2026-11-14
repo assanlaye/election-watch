@@ -19,9 +19,8 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" content="#162B5A" />
         <meta name="application-name" content="Election Watch" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        {/* black-translucent: header paints edge-to-edge under the status bar
-            (WhatsApp/FB style). Chrome must pad with safe-area-inset-top —
-            never hide the status bar without that padding. */}
+        {/* Facebook-style: draw under the status bar; time/battery stay visible
+            on the header background. App pads once with safe-area-inset-top. */}
         <meta
           name="apple-mobile-web-app-status-bar-style"
           content="black-translucent"
@@ -31,6 +30,20 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="apple-touch-icon" href="/logo192.png" />
         <script dangerouslySetInnerHTML={{ __html: SW_REGISTER }} />
         <ScrollViewStyleReset />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              html, body, #root {
+                height: 100%;
+                background-color: #ffffff;
+              }
+              /* Single source of top safe-area for RN-web when JS insets are 0 */
+              :root {
+                --safe-top: env(safe-area-inset-top, 0px);
+              }
+            `,
+          }}
+        />
       </head>
       <body>{children}</body>
     </html>
@@ -43,8 +56,20 @@ if ('serviceWorker' in navigator) {
     var host = window.location.hostname;
     // Expo/Metro dev has no /sw.js — only register on the deployed PWA host.
     if (host === 'localhost' || host === '127.0.0.1') return;
+
+    // Reload only when replacing an existing SW (not first install), so a
+    // deploy can't leave the tab on a stale HTML shell → missing JS hash.
+    if (navigator.serviceWorker.controller) {
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+    }
+
     navigator.serviceWorker.register('/sw.js').then(function (registration) {
-      console.log('Service Worker registered:', registration.scope);
+      registration.update();
     }).catch(function (error) {
       console.error('Service Worker registration failed:', error);
     });

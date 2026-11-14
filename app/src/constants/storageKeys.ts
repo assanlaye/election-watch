@@ -9,4 +9,6 @@ export const STORAGE_KEYS = {
   homeUnit: "election_watch_home_unit_v1",
   /** Timestamp when the user dismissed the PWA install prompt. */
   pwaInstallDismissed: "election_watch_pwa_install_dismissed_v1",
+  /** Last successful public app-data payloads for offline results viewing. */
+  appDataCache: "election_watch_app_data_cache_v1",
 } as const;

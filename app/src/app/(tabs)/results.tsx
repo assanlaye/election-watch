@@ -4,6 +4,7 @@ import { ScrollView, View, type DimensionValue } from "react-native";
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { PageHeader } from "@/components/PageHeader";
 import { SelectField } from "@/components/SelectField";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
@@ -28,6 +29,7 @@ export default function ResultsScreen() {
       electionYear,
     },
     selectedYear,
+    source,
   } = usePublicAppData();
   const { colors } = useThemeColors();
   const navClearance = useFloatingNavClearance();
@@ -105,6 +107,8 @@ export default function ResultsScreen() {
               : "Live Results"
           }
         />
+
+        <OfflineBanner showingCachedResults={source === "cache"} />
 
         <View className="gap-5 px-4 py-4">
           <View style={{ gap: 8 }}>

@@ -15,8 +15,13 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   mode: "light",
   hydrated: false,
   hydrate: async () => {
-    const stored = await getStoredTheme();
-    set({ mode: stored ?? "light", hydrated: true });
+    try {
+      const stored = await getStoredTheme();
+      set({ mode: stored ?? "light", hydrated: true });
+    } catch {
+      // Never block boot on storage failures (blank screen on return visits).
+      set({ mode: "light", hydrated: true });
+    }
   },
   setMode: async (mode) => {
     set({ mode });

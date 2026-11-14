@@ -9,6 +9,7 @@ import {
   filterPositionsForUnion,
   isPositionAllowedForUnion,
 } from "@/lib/positions";
+import { getCachedAppData, setCachedAppData } from "@/lib/storage";
 
 /** Snapshot key: `${type}:${year}` — unions stay isolated. */
 export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
@@ -43,6 +44,8 @@ type PublicStore = {
   isLoading: boolean;
   source: "api" | "dummy" | "cache";
   error: string | null;
+  /** ISO timestamp of the last successful API payload stored for offline use. */
+  cachedAt: string | null;
   /** After first API resolve, honor the user's year/union dropdown choice. */
   hasResolvedDefaultYear: boolean;
   setSelectedYear: (year: string) => void;
@@ -139,6 +142,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   isLoading: false,
   source: "dummy",
   error: null,
+  cachedAt: null,
   hasResolvedDefaultYear: false,
 
   setSelectedYear: (year) => {
@@ -150,6 +154,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       // Swap slate immediately so unions never flash across each other.
       data: snapshotFor(union, year),
       source: "cache",
+      cachedAt: null,
       isLoading: allowed.length > 0,
       error: null,
       hasResolvedDefaultYear: true,
@@ -170,6 +175,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
           ? snapshotFor(union, year)
           : emptySnapshot(year || "—", union),
       source: "cache",
+      cachedAt: null,
       isLoading: allowed.length > 0,
       error: null,
       hasResolvedDefaultYear: true,
@@ -193,6 +199,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       set({
         data: emptySnapshot(requestYear, requestUnion),
         source: "cache",
+        cachedAt: null,
         isLoading: false,
         error: null,
         hasResolvedDefaultYear: true,
@@ -221,6 +228,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         set({
           data: snapshotFor(requestUnion, requestYear),
           source: "dummy",
+          cachedAt: null,
           isLoading: false,
           error: "Loaded election did not match your union/year selection",
           hasResolvedDefaultYear: true,
@@ -228,20 +236,47 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         return;
       }
 
+      const merged = mergeApiData(requestUnion, requestYear, res.data);
+      const cachedAt = new Date().toISOString();
+      void setCachedAppData(requestUnion, requestYear, merged);
       set({
         selectedYear: requestYear,
         selectedUnion: requestUnion,
-        data: mergeApiData(requestUnion, requestYear, res.data),
+        data: merged,
         source: "api",
+        cachedAt,
         isLoading: false,
         error: null,
         hasResolvedDefaultYear: true,
       });
     } catch (err) {
       if (signal.aborted || generation !== refreshGeneration) return;
+
+      const cached = await getCachedAppData(requestUnion, requestYear);
+      if (generation !== refreshGeneration) return;
+      if (
+        get().selectedYear !== requestYear ||
+        get().selectedUnion !== requestUnion
+      ) {
+        return;
+      }
+
+      if (cached) {
+        set({
+          data: mergeApiData(requestUnion, requestYear, cached.data),
+          source: "cache",
+          cachedAt: cached.cachedAt,
+          isLoading: false,
+          error: null,
+          hasResolvedDefaultYear: true,
+        });
+        return;
+      }
+
       set({
         data: snapshotFor(requestUnion, requestYear),
         source: "dummy",
+        cachedAt: null,
         isLoading: false,
         error: err instanceof Error ? err.message : "Failed to load app data",
         hasResolvedDefaultYear: true,

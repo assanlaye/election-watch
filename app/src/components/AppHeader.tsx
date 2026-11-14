@@ -1,43 +1,50 @@
 import { Platform, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BellRing } from "lucide-react-native";
 
 import { AppMenu } from "@/components/AppMenu";
 import { AppText } from "@/components/AppText";
 import { UserProfileButton } from "@/components/UserProfileButton";
-import { useChromeSafeTop } from "@/hooks/useChromeSafeTop";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
-/** Standard mobile toolbar row (Material / iOS nav bar content). */
-const HEADER_ROW_HEIGHT = 64;
+/**
+ * Facebook-style top chrome:
+ * - Status bar stays visible (time/battery sit on the header background).
+ * - Header background extends edge-to-edge under the status bar.
+ * - Exactly one top inset: system safe-area (no floors, no double pad).
+ * - Toolbar content row is 44pt (iOS nav bar).
+ */
+const TOOLBAR_HEIGHT = 44;
 
 export function AppHeader() {
   const router = useRouter();
-  const topPad = useChromeSafeTop();
+  const insets = useSafeAreaInsets();
   const { colors } = useThemeColors();
   const {
     data: { announcements },
   } = usePublicAppData();
   const count = announcements.length;
 
-  const headerStyle = {
-    backgroundColor: colors.card,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    // Native: JS inset. Web: max(measured, CSS env) so a hidden / translucent
-    // status bar cannot collapse padding under the notch.
-    paddingTop:
-      Platform.OS === "web"
-        ? (`max(${topPad}px, env(safe-area-inset-top, 0px))` as unknown as number)
-        : topPad,
-  };
+  // One inset only. Web falls back to CSS env when the JS inset is still 0.
+  const paddingTop =
+    Platform.OS === "web" && insets.top === 0
+      ? ("env(safe-area-inset-top)" as unknown as number)
+      : insets.top;
 
   return (
-    <View style={headerStyle}>
+    <View
+      style={{
+        paddingTop,
+        backgroundColor: colors.card,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+      }}
+    >
       <View
         style={{
-          height: HEADER_ROW_HEIGHT,
+          height: TOOLBAR_HEIGHT,
           paddingHorizontal: 12,
           flexDirection: "row",
           alignItems: "center",

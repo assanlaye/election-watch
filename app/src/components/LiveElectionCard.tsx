@@ -89,6 +89,8 @@ export function LiveElectionCard({
   status = "live",
   votingOpen,
   voted = false,
+  /** Ballot casting requires a network connection. */
+  offline = false,
   /** Onboarding / demo: freeze LED + lighter chrome so the slide stays smooth. */
   preview = false,
 }: {
@@ -102,6 +104,7 @@ export function LiveElectionCard({
   votingOpen?: boolean;
   /** Ballot already cast on this device — grey out Vote. */
   voted?: boolean;
+  offline?: boolean;
   preview?: boolean;
 }) {
   const isFinal = status === "final";
@@ -169,7 +172,8 @@ export function LiveElectionCard({
     ? "00:00:00"
     : `${parts.hours}:${parts.minutes}:${parts.seconds}`;
   const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
-  const voteClosed = showClosed || voted;
+  const voteClosed = showClosed || voted || offline;
+  const voteLabel = voted ? "Voted" : offline ? "Offline" : "Vote";
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -246,7 +250,7 @@ export function LiveElectionCard({
             onPress={voteClosed ? undefined : onVote}
             disabled={voteClosed}
             accessibilityRole="button"
-            accessibilityLabel={voted ? "Voted" : "Vote"}
+            accessibilityLabel={voteLabel}
             style={{
               backgroundColor: voteClosed ? "#C5CBD6" : VOTE_RED,
               borderRadius: 999,
@@ -274,7 +278,7 @@ export function LiveElectionCard({
                 includeFontPadding: false,
               }}
             >
-              {voted ? "Voted" : "Vote"}
+              {voteLabel}
             </AppText>
           </Pressable>
         ) : null}

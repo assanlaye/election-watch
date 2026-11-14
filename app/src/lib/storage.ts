@@ -2,6 +2,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { STORAGE_KEYS } from "@/constants/storageKeys";
 import type { ThemeMode } from "@/constants/themeColors";
+import type { UserAppData } from "@/data/types";
+
+export type CachedAppDataEntry = {
+  data: UserAppData;
+  cachedAt: string;
+};
+
+type AppDataCacheMap = Record<string, CachedAppDataEntry>;
+
+function appDataCacheKey(union: string, year: string) {
+  return `${union.trim().toUpperCase()}:${year}`;
+}
 
 export async function getOnboardingDone(): Promise<boolean> {
   const value = await AsyncStorage.getItem(STORAGE_KEYS.onboardingDone);
@@ -53,4 +65,40 @@ export async function clearBallotCast(): Promise<void> {
     STORAGE_KEYS.ballotStation,
     STORAGE_KEYS.homeUnit,
   ]);
+}
+
+export async function getCachedAppData(
+  union: string,
+  year: string,
+): Promise<CachedAppDataEntry | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.appDataCache);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as AppDataCacheMap;
+    const entry = map[appDataCacheKey(union, year)];
+    if (!entry?.data || typeof entry.cachedAt !== "string") return null;
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedAppData(
+  union: string,
+  year: string,
+  data: UserAppData,
+): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.appDataCache);
+    const map: AppDataCacheMap = raw
+      ? ((JSON.parse(raw) as AppDataCacheMap) ?? {})
+      : {};
+    map[appDataCacheKey(union, year)] = {
+      data,
+      cachedAt: new Date().toISOString(),
+    };
+    await AsyncStorage.setItem(STORAGE_KEYS.appDataCache, JSON.stringify(map));
+  } catch {
+    // Offline viewing is best-effort; never break the live path.
+  }
 }
