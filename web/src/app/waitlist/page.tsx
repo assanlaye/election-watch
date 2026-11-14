@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { WaitlistForm } from "@/components/WaitlistForm";
+import { WHATSAPP_CHANNEL_URL } from "@/lib/social";
 
 export const metadata: Metadata = {
   title: "Join the waitlist | Election Watch",
@@ -80,6 +81,19 @@ export default function WaitlistPage() {
                 </li>
               ))}
             </ul>
+
+            <p className="mt-8 max-w-md text-sm leading-relaxed text-white/70">
+              Want updates while you wait?{" "}
+              <a
+                href={WHATSAPP_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-gold underline decoration-gold/40 underline-offset-2 transition hover:text-white hover:decoration-white/50"
+              >
+                Follow progress on WhatsApp
+              </a>
+              .
+            </p>
           </div>
 
           <WaitlistForm />

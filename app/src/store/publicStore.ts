@@ -2,7 +2,6 @@ import { create } from "zustand";
 
 import { candidatePhotoFor } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
-import { itca2026Data } from "@/data/itca-2026";
 import { ELECTION_TITLE, ELECTION_YEAR, type UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import { fetchPublicAppData } from "@/lib/api";
@@ -15,12 +14,27 @@ import {
 export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
   "UTGSU:2026": dummyUserAppData,
   "UTGSU:2025": utgsu2025Data,
-  "ITCA:2026": itca2026Data,
   "2026": dummyUserAppData,
   "2025": utgsu2025Data,
 };
 
-export const AVAILABLE_ELECTION_YEARS = ["2026", "2025"];
+/**
+ * Years that actually exist per union (API / seeded).
+ * Do not list placeholder years for unions with no election created.
+ */
+export const ELECTION_YEARS_BY_UNION: Record<string, string[]> = {
+  UTGSU: ["2026", "2025"],
+};
+
+export function yearsForUnion(union: string): string[] {
+  return ELECTION_YEARS_BY_UNION[union.trim().toUpperCase()] ?? [];
+}
+
+/** @deprecated Prefer yearsForUnion(selectedUnion). */
+export const AVAILABLE_ELECTION_YEARS = ELECTION_YEARS_BY_UNION.UTGSU ?? [
+  "2026",
+  "2025",
+];
 
 type PublicStore = {
   selectedYear: string;
@@ -129,29 +143,38 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
 
   setSelectedYear: (year) => {
     const union = get().selectedUnion;
+    const allowed = yearsForUnion(union);
+    if (allowed.length > 0 && !allowed.includes(year)) return;
     set({
       selectedYear: year,
-      // Swap slate immediately so ITCA/UTGSU never flash across each other.
+      // Swap slate immediately so unions never flash across each other.
       data: snapshotFor(union, year),
       source: "cache",
-      isLoading: true,
+      isLoading: allowed.length > 0,
       error: null,
       hasResolvedDefaultYear: true,
     });
-    void get().refresh();
+    if (allowed.length > 0) void get().refresh();
   },
 
   setSelectedUnion: (union) => {
-    const year = get().selectedYear;
+    const allowed = yearsForUnion(union);
+    const currentYear = get().selectedYear;
+    const year =
+      allowed.find((y) => y === currentYear) ?? allowed[0] ?? "";
     set({
       selectedUnion: union,
-      data: snapshotFor(union, year),
+      selectedYear: year,
+      data:
+        allowed.length > 0
+          ? snapshotFor(union, year)
+          : emptySnapshot(year || "—", union),
       source: "cache",
-      isLoading: true,
+      isLoading: allowed.length > 0,
       error: null,
       hasResolvedDefaultYear: true,
     });
-    void get().refresh();
+    if (allowed.length > 0) void get().refresh();
   },
 
   refresh: async () => {
@@ -163,6 +186,19 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     const state = get();
     const requestYear = state.selectedYear;
     const requestUnion = state.selectedUnion;
+    const allowed = yearsForUnion(requestUnion);
+
+    // No election created for this union — keep empty slate, skip API.
+    if (allowed.length === 0 || !allowed.includes(requestYear)) {
+      set({
+        data: emptySnapshot(requestYear, requestUnion),
+        source: "cache",
+        isLoading: false,
+        error: null,
+        hasResolvedDefaultYear: true,
+      });
+      return;
+    }
 
     set({ isLoading: true, error: null });
     try {

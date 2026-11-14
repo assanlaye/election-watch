@@ -2,11 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Reveal } from "@/components/Reveal";
+import { WHATSAPP_CHANNEL_URL } from "@/lib/social";
 
 export function SiteFooter() {
   return (
     <footer className="bg-navy-ink py-16 text-white">
-      <Reveal className="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+      <Reveal className="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2.5">
             <Image
@@ -49,6 +50,24 @@ export function SiteFooter() {
             <li>
               <a href="#faq" className="hover:text-white">
                 FAQ
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">
+            Community
+          </p>
+          <ul className="mt-4 space-y-2 text-sm text-white/75">
+            <li>
+              <a
+                href={WHATSAPP_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white"
+              >
+                Follow progress on WhatsApp
               </a>
             </li>
           </ul>

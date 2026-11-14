@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 
+import { WHATSAPP_CHANNEL_URL } from "@/lib/social";
+
 type Status = "idle" | "submitting" | "done" | "error";
 
 export function WaitlistForm() {
@@ -53,15 +55,25 @@ export function WaitlistForm() {
           We will reach out when the pilot opens.
         </h2>
         <p className="mt-4 max-w-md text-base leading-relaxed text-mute">
-          Thanks for signing up. We will reach you on WhatsApp when the campus
-          pilot opens.
+          Thanks for signing up. Follow the WhatsApp channel for progress
+          updates, and we will also reach you when the campus pilot opens.
         </p>
-        <a
-          href="/"
-          className="mt-8 inline-flex items-center justify-center rounded-full bg-navy px-5 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-navy-deep"
-        >
-          Back to home
-        </a>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <a
+            href={WHATSAPP_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center rounded-full bg-navy px-5 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-navy-deep"
+          >
+            Follow progress on WhatsApp
+          </a>
+          <a
+            href="/"
+            className="inline-flex items-center justify-center rounded-full border border-line px-5 py-3 text-sm font-semibold text-navy transition hover:bg-[#F5F5F7]"
+          >
+            Back to home
+          </a>
+        </div>
       </div>
     );
   }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 
+import { WhatsAppFloat } from "@/components/WhatsAppFloat";
+
 import "./globals.css";
 
 const display = Fraunces({
@@ -45,6 +47,7 @@ export default function RootLayout({
     >
       <body className="overflow-x-hidden font-sans antialiased">
         {children}
+        <WhatsAppFloat />
       </body>
     </html>
   );
