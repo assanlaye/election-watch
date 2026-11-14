@@ -43,8 +43,9 @@ function RegisteredVotersIcon({
   size?: number;
   color?: string;
 }) {
+  // Cropped viewBox so glyph fills the box like TotalVotesIcon (same optical size).
   return (
-    <Svg width={size} height={size} viewBox="0 0 16 16">
+    <Svg width={size} height={size} viewBox="2.2 2.2 11.6 11.6">
       <Circle cx="8" cy="4.9" r="2.51" fill={color} />
       <Path
         fill={color}
@@ -459,8 +460,7 @@ export default function HomeScreen() {
                   const iconColor = isDark
                     ? colors.mutedForeground
                     : BrandColors.electionNavy;
-                  const iconSize = 40;
-                  const rowSlotSize = iconSize + 4;
+                  const iconSize = 36;
                   return (
                     <View
                       key={stat.label}
@@ -472,18 +472,10 @@ export default function HomeScreen() {
                         gap: 10,
                       }}
                     >
-                      <View className="mb-1 w-full flex-row items-center justify-between">
-                        <View
-                          className="items-center justify-center"
-                          style={{
-                            width: rowSlotSize,
-                            height: rowSlotSize,
-                          }}
-                        >
-                          <Icon size={iconSize} color={iconColor} />
-                        </View>
+                      <View className="w-full flex-row items-center justify-between">
+                        <Icon size={iconSize} color={iconColor} />
                         <AppText
-                          className="ml-auto text-2xl"
+                          className="text-2xl"
                           style={{
                             fontFamily: "PlusJakartaSans_800ExtraBold",
                             color: colors.foreground,
@@ -493,7 +485,7 @@ export default function HomeScreen() {
                         </AppText>
                       </View>
                       <AppText
-                        className="mt-1 w-full text-left text-sm"
+                        className="w-full text-left text-sm"
                         style={{
                           fontFamily: "PlusJakartaSans_500Medium",
                           color: colors.mutedForeground,

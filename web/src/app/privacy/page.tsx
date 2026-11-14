@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Election Watch",
@@ -10,7 +11,12 @@ export const metadata: Metadata = {
 
 const updated = "14 November 2026";
 
+/** Flip to true when ready to publish. */
+const PRIVACY_ENABLED = false;
+
 export default function PrivacyPage() {
+  if (!PRIVACY_ENABLED) redirect("/");
+
   return (
     <div className="min-h-svh bg-ground text-ink">
       <header className="border-b border-line bg-white">

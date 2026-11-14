@@ -19,7 +19,13 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" content="#162B5A" />
         <meta name="application-name" content="Election Watch" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        {/* black-translucent: header paints edge-to-edge under the status bar
+            (WhatsApp/FB style). Chrome must pad with safe-area-inset-top —
+            never hide the status bar without that padding. */}
+        <meta
+          name="apple-mobile-web-app-status-bar-style"
+          content="black-translucent"
+        />
         <meta name="apple-mobile-web-app-title" content="Election Watch" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/logo192.png" />

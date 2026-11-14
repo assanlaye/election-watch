@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Terms of Service | Election Watch",
@@ -10,7 +11,12 @@ export const metadata: Metadata = {
 
 const updated = "14 November 2026";
 
+/** Flip to true when ready to publish. */
+const TERMS_ENABLED = false;
+
 export default function TermsPage() {
+  if (!TERMS_ENABLED) redirect("/");
+
   return (
     <div className="min-h-svh bg-ground text-ink">
       <header className="border-b border-line bg-white">

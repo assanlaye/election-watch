@@ -43,7 +43,9 @@ function RootNavigator() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <StatusBar style={isDark ? "light" : "dark"} />
+      {/* Keep status bar visible — hide only for true immersive media.
+          Layout clearance comes from safe-area insets, not this chrome. */}
+      <StatusBar style={isDark ? "light" : "dark"} hidden={false} />
       <PushBootstrap />
       <PwaInstallPrompt />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>

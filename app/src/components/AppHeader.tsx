@@ -1,11 +1,11 @@
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BellRing } from "lucide-react-native";
 
 import { AppMenu } from "@/components/AppMenu";
 import { AppText } from "@/components/AppText";
 import { UserProfileButton } from "@/components/UserProfileButton";
+import { useChromeSafeTop } from "@/hooks/useChromeSafeTop";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
@@ -14,25 +14,27 @@ const HEADER_ROW_HEIGHT = 64;
 
 export function AppHeader() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const topPad = useChromeSafeTop();
   const { colors } = useThemeColors();
   const {
     data: { announcements },
   } = usePublicAppData();
   const count = announcements.length;
 
-  // Exact device safe-area only (no +10 / min-12 extras).
-  const topPad = insets.top;
+  const headerStyle = {
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    // Native: JS inset. Web: max(measured, CSS env) so a hidden / translucent
+    // status bar cannot collapse padding under the notch.
+    paddingTop:
+      Platform.OS === "web"
+        ? (`max(${topPad}px, env(safe-area-inset-top, 0px))` as unknown as number)
+        : topPad,
+  };
 
   return (
-    <View
-      style={{
-        paddingTop: topPad,
-        backgroundColor: colors.card,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-      }}
-    >
+    <View style={headerStyle}>
       <View
         style={{
           height: HEADER_ROW_HEIGHT,
