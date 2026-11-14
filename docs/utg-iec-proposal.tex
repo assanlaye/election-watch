@@ -1,0 +1,276 @@
+\documentclass[11pt,a4paper]{article}
+
+% Packages
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{parskip}
+
+% Colours (UTG navy / gold)
+\definecolor{utgnavy}{HTML}{0B1F3A}
+\definecolor{utggold}{HTML}{C9A227}
+\definecolor{softgray}{HTML}{555555}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=utgnavy,
+  urlcolor=utgnavy
+}
+
+\titleformat{\section}{\large\bfseries\color{utgnavy}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{utgnavy}}{\thesubsection.}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{softgray}Election Watch: Proposal to the UTG IEC}
+\fancyhead[R]{\small\color{softgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\onehalfspacing
+
+\begin{document}
+
+\begin{center}
+  \includegraphics[width=3.2cm]{election-watch-logo.png}\\[1.1em]
+  {\LARGE\bfseries\color{utgnavy} Proposal to the Independent Electoral Commission}\\[0.4em]
+  {\large University of The Gambia}\\[1.2em]
+  {\Huge\bfseries\color{utgnavy} Election Watch}\\[0.35em]
+  {\large A Campus Platform for Election Information, Voting, and Results}\\[1.4em]
+  {\normalsize Prepared for the UTG Independent Electoral Commission (IEC)}\\[0.3em]
+  {\normalsize Prepared by Alassan Saine, Final Year Student}\\[0.25em]
+  {\normalsize\itshape School of Information Technology and Communication (SITC), University of The Gambia}\\[0.35em]
+  {\normalsize\itshape Pilot proposal for UTGSU and faculty association elections}\\[1em]
+  {\small \today}
+\end{center}
+
+\vspace{0.8em}
+\hrule
+\vspace{1.2em}
+
+\section{Executive Summary}
+
+University elections are a core part of student governance. They choose representatives who advocate for peers and contribute to institutional decision making. Too often, though, reliable election information is limited or poorly organised: candidate profiles, manifestos, track records, announcements, and clear results.
+
+Election Watch is a mobile friendly digital platform built for the University of The Gambia. It gives eligible students one place to learn about candidates, cast an online ballot, receive official announcements, and follow results. At the same time, it gives the Independent Electoral Commission a secure admin console to run elections, upload voter lists, monitor turnout, and publish outcomes with a full audit trail.
+
+The voting rule is simple and strict: \textbf{one student, one vote} per election. This proposal asks the Commission to consider Election Watch as a supervised pilot for student union and faculty association elections. The aim is not to replace the Commission's role, but to make participation easier, communication clearer, and results more trustworthy.
+
+\section{The Challenge}
+
+In practice, UTG election information is often spread across notice boards, WhatsApp groups, and informal channels. Results have sometimes been shared by photographing handwritten tallies on paper. That pattern creates real problems for students and for the Commission:
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.35em]
+  \item \textbf{Difficulty accessing candidate information.} Profiles, departments, and manifestos are hard to find in one reliable place before election day.
+  \item \textbf{Limited awareness of announcements.} Official updates compete with rumour and private chat threads, so many students miss what matters.
+  \item \textbf{Delays in communicating results.} When tallies travel by photo and word of mouth, the campus waits longer for a clear, official picture.
+  \item \textbf{Weak institutional memory.} Previous results and election history become hard to retrieve, so interested students cannot easily study how past races unfolded.
+  \item \textbf{Practical barriers to turnout.} Queues, short polling windows, and travel between campuses clash with lectures, so eligible students who meant to vote never reach a booth.
+  \item \textbf{Fragmented races.} UTGSU and faculty associations run separately, with no single home for students to follow them all.
+\end{itemize}
+
+A centralised digital platform, backed by the IEC, can improve accessibility, speed up official communication, preserve a proper record, and remove everyday obstacles that suppress turnout.
+
+\section{What Election Watch Provides}
+
+Election Watch brings together what students need to participate and what the Commission needs to run a credible race. The platform has two sides that work together:
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=0.5em]
+  \item \textbf{The student app (Election Watch).} Available on phones and installable like a native app from the browser. Students sign in with their UTG identity, browse candidate profiles and manifestos, receive announcements, cast one online ballot when eligible, and view results in a clear visual format.
+  \item \textbf{The IEC admin console.} A secure Election Watch workspace used only by authorised Commission accounts (chairman and unit administrators). Here the IEC creates elections, uploads eligible voter lists, posts announcements, watches live turnout, and publishes final results.
+\end{enumerate}
+
+Both sides share one central system of record. Votes are cast online by students in the app. There is no separate unofficial channel for ``official'' results.
+
+\subsection*{What students can do}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.3em]
+  \item View current election information in one place.
+  \item Read candidate profiles (including photo, faculty or department context, and manifesto).
+  \item Follow official announcements and updates as the IEC releases them.
+  \item Cast exactly one ballot per election when eligible, without depending on informal WhatsApp instructions.
+  \item See running tallies while a race is open, and permanent published results once the IEC locks them.
+\end{itemize}
+
+\subsection*{Who it serves}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Audience} & \textbf{What they do} & \textbf{What they see} \\
+\midrule
+Eligible students & Sign in, learn, vote once & Candidates, ballot, announcements, tallies \\
+IEC (chairman / unit admin) & Run and publish the election & Rosters, live counts, publish tools, audit log \\
+Campus community & Follow the race & Public candidate info and results \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The aim is a single platform for \textbf{UTGSU} and faculty associations (for example \textbf{ITCA}, with room for ECOMANSA, JSA, LSA, EDUSA, and others). Today UTGSU and ITCA are ready to run; further associations can open under the same app as the Commission expands the pilot.
+
+\section{System Architecture (Plain Language)}
+
+Think of Election Watch as three connected pieces around one trusted record keeper:
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=0.45em]
+  \item \textbf{Student app.} The public face. Students use it to discover candidates, cast one online ballot, and check results.
+  \item \textbf{IEC admin console.} The Commission's private Election Watch workspace. Chairman and unit administrators configure elections, manage content, and publish results.
+  \item \textbf{Shared election database.} The single source of truth. Every election setting, voter roster entry, ballot, announcement, and published result is stored here.
+\end{enumerate}
+
+\subsection*{How the pieces talk}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.35em]
+  \item When the IEC creates an election or uploads a voter list, that information is saved to the database and becomes available to the student app.
+  \item When a student casts a ballot, the vote is recorded in the database. The IEC live dashboard updates within seconds so administrators can watch turnout as it happens.
+  \item While an election is open, the student app can show running tallies. When the Commission publishes results, a permanent official snapshot is stored and cannot be quietly taken down.
+\end{itemize}
+
+In short: the IEC remains in control of what is opened, who is eligible, and what is published as final. The app is the delivery channel; the Commission is the authority.
+
+\section{How Election Data Is Handled}
+
+\subsection{Before voting opens}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=0.35em]
+  \item The IEC creates the election (positions, dates, and rules) in the admin console.
+  \item Candidates, parties or camps, and polling stations are entered or updated.
+  \item For official gated elections, the Commission uploads a list of eligible matriculation numbers. Only students on that list may cast a ballot. An election cannot open until that roster is in place.
+  \item Announcements are posted from the admin console and shown to students once approved.
+\end{enumerate}
+
+\subsection{When a student votes}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=0.35em]
+  \item The student signs in with their UTG email and verifies with a one time code. Their matriculation number is bound to their account.
+  \item They confirm their home association. A student may vote in UTGSU and in that home association race, not in every association by default.
+  \item They choose a virtual polling station (used to attribute turnout when results are published).
+  \item The ballot is presented position by position, with a review step before final submission.
+  \item The system checks that the election is open, the student is on the eligible list (for gated races), and they have not already voted.
+  \item Exactly one ballot is recorded for that student in that election. A second attempt is refused. That is the \textbf{one student, one vote} rule.
+\end{enumerate}
+
+\subsection{After votes are cast}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.35em]
+  \item All votes in Election Watch are online student ballots. There is no separate officer data entry path for paper station totals inside the platform.
+  \item The IEC can monitor ballots and turnout in near real time from the admin console.
+  \item \textbf{Publication} is a deliberate IEC action. Once results for a station (or all stations) are published, the snapshot is treated as permanent and cannot be quietly unpublished.
+\end{itemize}
+
+\subsection{Privacy of the ballot}
+
+Individual choices are never shown on student profiles or in public feeds. Peers see candidates and aggregate results, not who voted for whom. On the server, each ballot stores the student's selections together with a protected identity fingerprint (not the clear matriculation number on the ballot row). That fingerprint blocks a second vote from the same student while keeping everyday peer privacy intact. Access to the admin console remains limited to authorised IEC roles.
+
+\section{Why the System Is Secure}
+
+Security for campus elections means three things: the right people vote, each person votes only once, and the Commission can prove what happened. Election Watch is built around those principles.
+
+\subsection{Only eligible voters}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.35em]
+  \item Students sign in through a verified UTG email flow with a one time passcode.
+  \item Their matriculation number is bound to their account.
+  \item For official races, the IEC supplies the eligible list. A student who is signed in but not on the roster cannot cast a ballot.
+  \item Voting is scoped: a student may vote in UTGSU and their confirmed home association, not everywhere by default.
+\end{itemize}
+
+\subsection{One student, one vote}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.35em]
+  \item Each student may cast only one ballot per election.
+  \item The system stores a unique protected fingerprint for that voter on that election. A duplicate attempt is blocked.
+  \item Selections are checked against real candidates before acceptance.
+  \item Voting is limited to the official open and close times set by the IEC.
+  \item Rate controls reduce automated abuse of the ballot channel.
+\end{itemize}
+
+\subsection{Controlled release and auditability}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.35em]
+  \item The IEC always has a live view of turnout and counts in the admin console.
+  \item While a race is open, students can follow running tallies. When the IEC publishes, a permanent official snapshot is locked, with a fingerprint that supports later verification that the released record has not been altered.
+  \item Administrative actions (creating elections, managing announcements, publishing results, and related changes) are written to a permanent audit log that the Commission can review and export.
+\end{itemize}
+
+\subsection{Role based access}
+
+The admin console distinguishes chairman and unit administrator accounts. Unit administrators work within their association's scope. Both roles can publish results for elections they are authorised to manage. This keeps operational work moving without giving every account unlimited reach across the university.
+
+Together, these measures mean the IEC retains custody of eligibility, timing, publication, and accountability, while students get a simple online voting experience that does not expose their choices to classmates.
+
+\section{How Election Watch Can Increase Voter Turnout}
+
+Higher turnout follows when voting is easier, clearer, and more trusted. Election Watch targets each of those levers.
+
+\subsection{Vote without the queue}
+
+Students cast an online ballot from campus, home, or anywhere with a connection. The virtual polling station model reduces travel friction between Faraba and other sites, and reduces the clash between lecture timetables and fixed polling hours. For many students, the difference between voting and not voting is simply whether they can reach a booth in time.
+
+\subsection{Informed choice before election day}
+
+Instead of hunting across notice boards and chat groups, students find candidate profiles, parties, and manifesto information in one place. They can read the plan and check the record before they open the ballot. Better information lowers the ``I don't know who to vote for'' barrier that often turns into abstention.
+
+\subsection{Official updates that reach everyone}
+
+Campus announcements and push alerts tell students when voting opens, when it closes, and when results are out. Those updates come through Election Watch from the IEC, not from informal forwards. Timely, centralised communication converts intention into action, especially for first time voters who never check physical notice boards.
+
+\subsection{Clear results, lasting record}
+
+Tallies appear in a clear visual format. The Commission no longer needs to rely on photographed paper sheets as the campus's main source of truth. Over time, that same record supports a proper election history that students can return to, which scattered WhatsApp threads cannot provide.
+
+\subsection{One home for many races}
+
+UTGSU and faculty associations can share a single app shell. Students learn one place to watch campus elections. As more associations open, the habit of checking Election Watch becomes part of student life rather than a rare event.
+
+\subsection{Trust that encourages participation}
+
+Apathy grows when counting feels opaque. Live monitoring for the IEC, a one student one vote rule, a deliberate publish step, permanent result snapshots, and a visible audit trail give the Commission tools to demonstrate fairness. When students believe their vote is counted once and their privacy is respected, they are more likely to take part next time.
+
+\subsection{Designed for how students already live}
+
+The experience is built for phones and installable on a device like a native app, with a clear ballot taken position by position, a review step, and a single submit. Lower effort on election day means fewer abandoned attempts and fewer students who meant to vote but never started.
+
+\section{Proposed Pilot}
+
+We propose a supervised pilot under IEC oversight, structured as follows:
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=0.4em]
+  \item \textbf{Scope.} Begin with one association race (for example ITCA) or a controlled UTGSU window, with a defined eligible roster supplied by the IEC.
+  \item \textbf{Roles.} Train a small group of IEC accounts (chairman and unit administrators) on the admin console: roster upload, announcements, live monitoring, and result publication.
+  \item \textbf{Oversight.} The Commission keeps full control of eligibility lists, open and close times, and final publication, and can review the audit log throughout the pilot.
+  \item \textbf{Evaluation.} After the pilot, review turnout, the one student one vote record, incident reports, student feedback, and audit completeness before any wider rollout.
+\end{enumerate}
+
+The IEC would retain full authority over eligibility lists, open and close times, content, and publication. Election Watch would operate as the Commission's delivery and records platform for the pilot period.
+
+\section{Closing}
+
+Campus democracy is strongest when every eligible student can participate with confidence. Election Watch improves accessibility and communication in university elections. It offers a secure student app, a controlled admin console for the IEC, careful handling of election data, a strict one student one vote rule, and a design that replaces scattered notice boards and photographed paper tallies with one official channel, while removing the everyday obstacles to turnout.
+
+We respectfully request the opportunity to present a live demonstration to the IEC and to agree terms for a supervised pilot.
+
+\vspace{1.8em}
+
+\noindent
+\begin{tabular}{@{}ll@{}}
+\textbf{Platform} & Election Watch \\
+\textbf{IEC console} & Election Watch Admin \\
+\textbf{Prepared by} & Alassan Saine, Final Year Student (SITC) \\
+\textbf{Institution} & University of The Gambia \\
+\textbf{Contact for demonstration} & \textit{[To be completed]} \\
+\end{tabular}
+
+\vspace{2em}
+\begin{center}
+\color{softgray}\small
+This document is a proposal for discussion with the UTG Independent Electoral Commission.\\
+It does not itself authorise any election or bind the Commission.
+\end{center}
+
+\end{document}
