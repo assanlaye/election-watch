@@ -36,7 +36,7 @@ import {
   parseStudentName,
   UTG_EMAIL_DOMAIN,
 } from "@/lib/auth";
-import { getOnboardingDone } from "@/lib/storage";
+import { getHomeUnit, getOnboardingDone } from "@/lib/storage";
 
 type Step = "details" | "code";
 
@@ -78,8 +78,16 @@ export default function SignInScreen() {
     if (!emailEdited) setEmail(autoEmail);
   }, [autoEmail, emailEdited]);
 
-  const navigateHome = useCallback(() => {
-    router.replace("/home");
+  /** After OTP → Home (association was chosen right after onboarding). */
+  const navigateAfterAuth = useCallback(() => {
+    void (async () => {
+      const home = await getHomeUnit();
+      if (!home) {
+        router.replace({ pathname: "/vote", params: { purpose: "setup" } });
+        return;
+      }
+      router.replace("/home");
+    })();
   }, [router]);
 
   const verifyCode = useCallback(async () => {
@@ -119,7 +127,7 @@ export default function SignInScreen() {
           navigate: async ({ session }) => {
             if (session?.currentTask) return;
             await syncProfile();
-            navigateHome();
+            navigateAfterAuth();
           },
         });
       }
@@ -138,7 +146,7 @@ export default function SignInScreen() {
         navigate: async ({ session }) => {
           if (session?.currentTask) return;
           await syncProfile();
-          navigateHome();
+          navigateAfterAuth();
         },
       });
     }
@@ -148,7 +156,7 @@ export default function SignInScreen() {
     fullName,
     matNumber,
     mode,
-    navigateHome,
+    navigateAfterAuth,
     signIn,
     signUp,
   ]);
@@ -170,8 +178,8 @@ export default function SignInScreen() {
   }, [router]);
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) navigateHome();
-  }, [isLoaded, isSignedIn, navigateHome]);
+    if (isLoaded && isSignedIn) navigateAfterAuth();
+  }, [isLoaded, isSignedIn, navigateAfterAuth]);
 
   // Auto-verify once all OTP digits are entered.
   useEffect(() => {

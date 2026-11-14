@@ -26,10 +26,9 @@ export function IosAddToHomeSheet({ visible, onClose }: Props) {
           flex: 1,
           justifyContent: "flex-end",
           backgroundColor: "rgba(15, 23, 41, 0.4)",
-          // @ts-expect-error RN Web
-          outline: "none",
           outlineStyle: "none",
           outlineWidth: 0,
+          outlineColor: "transparent",
           boxShadow: "none",
         }}
       >
@@ -49,10 +48,9 @@ export function IosAddToHomeSheet({ visible, onClose }: Props) {
             paddingBottom: Math.max(insets.bottom, 16) + 6,
             gap: 12,
             overflow: "hidden",
-            // @ts-expect-error RN Web
-            outline: "none",
             outlineStyle: "none",
             outlineWidth: 0,
+            outlineColor: "transparent",
             boxShadow: "none",
           }}
         >

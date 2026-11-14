@@ -111,7 +111,7 @@ export function Hero() {
         <div className="reveal reveal-delay-2 relative w-full -translate-x-[12%] sm:-translate-x-[16%] lg:-translate-x-[20%] xl:-translate-x-[24%]">
           <div className="motion-phone-float">
             <Image
-              src="/brand/hero-iphone-screenshot.webp"
+              src="/screenshots/hero-image.webp"
               alt="Election Watch app: sign in and home screens"
               width={1200}
               height={960}

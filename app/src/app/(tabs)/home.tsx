@@ -94,7 +94,6 @@ const unions = [
 const years = [
   { value: "2026", label: "2026", disabled: false },
   { value: "2025", label: "2025", disabled: false },
-  { value: "2024", label: "2024", disabled: false },
 ];
 
 export default function HomeScreen() {
@@ -120,6 +119,7 @@ export default function HomeScreen() {
   } = usePublicAppData();
 
   const cast = useBallotStore((s) => s.cast);
+  const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
 
@@ -436,9 +436,16 @@ export default function HomeScreen() {
                 onVote={() => {
                   if (electionStatus === "final" || cast || votingOpen === false)
                     return;
-                  // Lock the ballot to the election shown on Home — skip chooser.
+                  // Ballot for the election currently filtered on Home — no chooser.
                   setTargetElectionType(selectedUnion || ELECTION_TITLE);
-                  router.push("/vote");
+                  if (!homeUnitCode) {
+                    router.push({
+                      pathname: "/vote",
+                      params: { purpose: "vote" },
+                    });
+                    return;
+                  }
+                  router.push("/vote/ballot");
                 }}
               />
 

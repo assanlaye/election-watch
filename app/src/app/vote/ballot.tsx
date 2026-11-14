@@ -306,7 +306,9 @@ export default function VoteBallotScreen() {
           Confirm your home association first.
         </AppText>
         <Pressable
-          onPress={() => router.replace("/vote")}
+          onPress={() =>
+            router.replace({ pathname: "/vote", params: { purpose: "vote" } })
+          }
           style={{ marginTop: 16 }}
         >
           <AppText

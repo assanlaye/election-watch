@@ -8,7 +8,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ScrollView,
   TouchableOpacity,
@@ -26,27 +26,22 @@ import Animated, {
 
 import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
+import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
-/** Home associations selectable for casting (UTGSU is always eligible too). */
-const HOME_ASSOCIATIONS = [
-  { code: "ITCA", label: "ITCA", disabled: false },
-  { code: "AESSA", label: "AESSA", disabled: true },
-  { code: "LSA", label: "LSA", disabled: true },
-  { code: "ECOMANSA", label: "ECOMANSA", disabled: true },
-  { code: "EDUSA", label: "EDUSA", disabled: true },
-  { code: "JSA", label: "JSA", disabled: true },
-] as const;
-
+/** One tile color per association (same palette as the original 9 stations). */
 const ASSOC_TILES = [
-  { bg: BrandColors.electionNavy, fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
-  { bg: "#F2D6C4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" },
-  { bg: "#D7E4F2", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" },
-  { bg: "#F07A2A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
-  { bg: "#2E9E3E", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
-  { bg: "#7B5EA7", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" },
+  { bg: BrandColors.electionNavy, fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // LSA
+  { bg: "#F2D6C4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // ITCA
+  { bg: "#D7E4F2", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SoSHSA
+  { bg: "#F07A2A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // AESSA
+  { bg: "#2E9E3E", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // ECOMANSA
+  { bg: "#7B5EA7", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // AESA
+  { bg: "#E8C547", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // EDUSA
+  { bg: "#1F8A8A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // JSA
+  { bg: "#C45C7A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // UNIGAMSA
 ] as const;
 
 const HERO_RADIUS = 44;
@@ -62,8 +57,9 @@ const ALERT_SPRING = {
   mass: 0.85,
 };
 
-function getAssocTile(index: number) {
-  return ASSOC_TILES[index % ASSOC_TILES.length] ?? ASSOC_TILES[0];
+function getAssocTile(code: string) {
+  const index = HOME_ASSOCIATIONS.findIndex((a) => a.code === code);
+  return ASSOC_TILES[index >= 0 ? index : 0] ?? ASSOC_TILES[0];
 }
 
 function acronymFontSize(acronym: string, tileSize: number) {
@@ -77,11 +73,14 @@ function acronymFontSize(acronym: string, tileSize: number) {
  */
 export default function VoteStationScreen() {
   const router = useRouter();
+  const { purpose } = useLocalSearchParams<{ purpose?: string }>();
+  /** setup = right after onboarding (then sign-in); vote = casting without association. */
   const insets = useSafeAreaInsets();
   const cast = useBallotStore((s) => s.cast);
   const reset = useBallotStore((s) => s.reset);
   const setStation = useBallotStore((s) => s.setStation);
   const showDone = useBallotStore((s) => s.showDone);
+  const targetElectionType = useBallotStore((s) => s.targetElectionType);
 
   const [gridWidth, setGridWidth] = useState(0);
   const [query, setQuery] = useState("");
@@ -115,11 +114,12 @@ export default function VoteStationScreen() {
   }, [filtered]);
 
   useEffect(() => {
-    if (cast) {
+    // Already voted — only jump to receipt when entering to cast, not during setup.
+    if (cast && purpose === "vote") {
       showDone();
       router.replace("/vote/ballot");
     }
-  }, [cast, router, showDone]);
+  }, [cast, purpose, router, showDone]);
 
   const onGridLayout = useCallback((e: LayoutChangeEvent) => {
     const w = Math.floor(e.nativeEvent.layout.width);
@@ -127,8 +127,7 @@ export default function VoteStationScreen() {
   }, []);
 
   const openAlert = useCallback(
-    (station: string, disabled?: boolean) => {
-      if (disabled) return;
+    (station: string) => {
       setPendingStation(station);
       setModalMounted(true);
       backdrop.value = 0;
@@ -176,7 +175,12 @@ export default function VoteStationScreen() {
     closeAlert(() => {
       reset();
       setStation(station, station);
-      router.push("/vote/ballot");
+      // From Vote without association → ballot. After onboarding setup → sign-in.
+      if (purpose === "vote" || targetElectionType) {
+        router.replace("/vote/ballot");
+        return;
+      }
+      router.replace("/sign-in");
     });
   };
 
@@ -194,12 +198,7 @@ export default function VoteStationScreen() {
 
   const pendingAcronym = pendingStation ?? "";
 
-  const pendingTile = getAssocTile(
-    Math.max(
-      0,
-      HOME_ASSOCIATIONS.findIndex((a) => a.code === pendingStation),
-    ),
-  );
+  const pendingTile = getAssocTile(pendingStation ?? HOME_ASSOCIATIONS[0].code);
 
   return (
     <View style={styles.screen}>
@@ -233,7 +232,11 @@ export default function VoteStationScreen() {
 
             <View style={styles.heroTitleRow}>
               <MapPin size={17} color="rgba(255,255,255,0.92)" />
-              <AppText style={styles.heroEyebrow}>Practice ballot (demo)</AppText>
+              <AppText style={styles.heroEyebrow}>
+                {purpose === "vote"
+                  ? "Before you vote"
+                  : "Confirm home association"}
+              </AppText>
             </View>
           </View>
 
@@ -315,30 +318,22 @@ export default function VoteStationScreen() {
                   key={row.map((a) => a.code).join("|")}
                   style={styles.gridRow}
                 >
-                  {row.map((assoc, idx) => {
-                    const globalIndex = filtered.findIndex(
-                      (a) => a.code === assoc.code,
-                    );
-                    const tile = getAssocTile(
-                      globalIndex >= 0 ? globalIndex : idx,
-                    );
+                  {row.map((assoc) => {
+                    const tile = getAssocTile(assoc.code);
                     const fontSize = acronymFontSize(assoc.code, tileSize);
-                    const muted = assoc.disabled;
 
                     return (
                       <TouchableOpacity
                         key={assoc.code}
-                        activeOpacity={muted ? 1 : 0.9}
-                        disabled={muted}
-                        onPress={() => openAlert(assoc.code, assoc.disabled)}
+                        activeOpacity={0.9}
+                        onPress={() => openAlert(assoc.code)}
                         accessibilityRole="button"
-                        accessibilityLabel={`${assoc.code}${muted ? ", coming soon" : ""}`}
+                        accessibilityLabel={assoc.code}
                         style={{
                           width: tileSize,
                           height: tileSize,
                           borderRadius: TILE_RADIUS,
                           overflow: "hidden",
-                          opacity: muted ? 0.45 : 1,
                         }}
                       >
                         <View
@@ -353,29 +348,27 @@ export default function VoteStationScreen() {
                           }}
                         />
 
-                        {!muted ? (
-                          <View
-                            pointerEvents="none"
-                            style={{
-                              position: "absolute",
-                              top: 12,
-                              right: 12,
-                              width: CHIP_SIZE,
-                              height: CHIP_SIZE,
-                              borderRadius: CHIP_SIZE / 2,
-                              backgroundColor: tile.chip,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              zIndex: 2,
-                            }}
-                          >
-                            <ArrowUpRight
-                              size={15}
-                              color={tile.chipIcon}
-                              strokeWidth={2.5}
-                            />
-                          </View>
-                        ) : null}
+                        <View
+                          pointerEvents="none"
+                          style={{
+                            position: "absolute",
+                            top: 12,
+                            right: 12,
+                            width: CHIP_SIZE,
+                            height: CHIP_SIZE,
+                            borderRadius: CHIP_SIZE / 2,
+                            backgroundColor: tile.chip,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            zIndex: 2,
+                          }}
+                        >
+                          <ArrowUpRight
+                            size={15}
+                            color={tile.chipIcon}
+                            strokeWidth={2.5}
+                          />
+                        </View>
 
                         <View
                           pointerEvents="none"

@@ -20,7 +20,7 @@ export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
   "2025": utgsu2025Data,
 };
 
-export const AVAILABLE_ELECTION_YEARS = ["2026", "2025", "2024"];
+export const AVAILABLE_ELECTION_YEARS = ["2026", "2025"];
 
 type PublicStore = {
   selectedYear: string;

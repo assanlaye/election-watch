@@ -127,8 +127,7 @@ export function OtpDigitInput({
               color: INK,
               outlineWidth: 0,
               outlineStyle: "none",
-              // @ts-expect-error RN Web CSS
-              outline: "none",
+              outlineColor: "transparent",
               boxShadow: "none",
             }}
           />

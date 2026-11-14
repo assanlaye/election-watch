@@ -394,9 +394,10 @@ async function seedElection2025(
 }
 
 async function seedElectionITCA2026(
-  itcaUsername: string,
+  _itcaUsername: string,
   organizationUnitId: string,
 ) {
+  // Empty ITCA shell — admins add parties, candidates, and roster themselves.
   const closesAt = new Date();
   closesAt.setDate(closesAt.getDate() + 7);
   closesAt.setHours(18, 0, 0, 0);
@@ -407,134 +408,14 @@ async function seedElectionITCA2026(
       year: "2026",
       type: "ITCA",
       organizationUnitId,
-      status: "open",
-      registeredVoters: 800,
-      // Seeded demo race — leave ungated like past UTGSU elections.
-      requiresEligibleVoters: false,
+      status: "draft",
+      registeredVoters: 0,
+      requiresEligibleVoters: true,
       closesAt,
     },
   });
 
-  await prisma.partyCamp.createMany({
-    data: [
-      {
-        electionId: election.id,
-        name: "Team Dynamic",
-        shortName: "DYNAMIC",
-        motto: "Dynamic for students",
-        color: "#d50000",
-        flagBearerName: "Awa Ceesay",
-        isActive: true,
-      },
-      {
-        electionId: election.id,
-        name: "Innovation and Excellence Team",
-        shortName: "IET",
-        motto: "Innovation and excellence",
-        color: "#1565c0",
-        flagBearerName: "Lamin Jallow",
-        isActive: true,
-      },
-    ],
-  });
-
-  const itcaCandidates = [
-    {
-      name: "Awa Ceesay",
-      position: "President",
-      party: "Team Dynamic",
-      votes: 312,
-    },
-    {
-      name: "Lamin Jallow",
-      position: "President",
-      party: "Innovation and Excellence Team",
-      votes: 278,
-    },
-    {
-      name: "Fatou Njie",
-      position: "Vice President",
-      party: "Team Dynamic",
-      votes: 295,
-    },
-    {
-      name: "Omar Bah",
-      position: "Vice President",
-      party: "Innovation and Excellence Team",
-      votes: 260,
-    },
-    {
-      name: "Mariama Touray",
-      position: "Secretary General",
-      party: "Team Dynamic",
-      votes: 301,
-    },
-    {
-      name: "Ebrima Sowe",
-      position: "Secretary General",
-      party: "Innovation and Excellence Team",
-      votes: 244,
-    },
-  ] as const;
-
-  const candidates = [];
-  for (const c of itcaCandidates) {
-    candidates.push(
-      await prisma.candidate.create({
-        data: {
-          electionId: election.id,
-          name: c.name,
-          position: c.position,
-          party: c.party,
-          faculty: "School of Information, Technology & Communications",
-          department: "Computer Science",
-          yearLevel: "Year 3",
-          photoUrl: seedPhotoFor(c.name),
-          shortManifesto: `${c.name} — ITCA student-first leadership.`,
-          manifesto: `${c.name} stands for transparent ITCA leadership and tech student welfare.`,
-        },
-      }),
-    );
-  }
-
-  const station = await prisma.pollingStation.create({
-    data: {
-      electionId: election.id,
-      name: "ITCA Faraba",
-      location: "Faraba",
-    },
-  });
-
-  const voteTargets = candidates.map((c, i) => ({
-    id: c.id,
-    position: c.position,
-    votes: itcaCandidates[i]!.votes,
-  }));
-
-  const ballotRows = buildBallotsFromTotals({
-    electionId: election.id,
-    stations: [station],
-    candidates: voteTargets,
-    prefix: "seed-itca-2026",
-  });
-  await createBallotsInChunks(ballotRows);
-
-  await prisma.announcement.create({
-    data: {
-      electionId: election.id,
-      title: "ITCA online voting is open",
-      body: "ITCA members can cast ballots in the Election Watch app for ITCA and UTGSU.",
-      type: "info",
-      approvalStatus: "approved",
-      createdByRole: "superadmin",
-      createdByUsername: itcaUsername,
-      approvedAt: new Date(),
-      approvedBy: itcaUsername,
-      date: new Date(),
-    },
-  });
-
-  return { election, ballotCount: ballotRows.length };
+  return { election, ballotCount: 0 };
 }
 
 async function main() {
@@ -624,7 +505,7 @@ async function main() {
     `  UTGSU 2025: ${y2025.election.title} (${y2025.ballotCount} ballots, closed/published)`,
   );
   console.log(
-    `  ITCA 2026: ${itca2026.election.title} (${itca2026.ballotCount} ballots, open/live)`,
+    `  ITCA 2026: ${itca2026.election.title} (empty draft — no seeded slate)`,
   );
 }
 

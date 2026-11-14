@@ -6,7 +6,7 @@ import { useAuth } from "@clerk/expo";
 import { AppText } from "@/components/AppText";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
-import { getOnboardingDone } from "@/lib/storage";
+import { getHomeUnit, getOnboardingDone } from "@/lib/storage";
 
 export default function SplashGate() {
   const router = useRouter();
@@ -23,12 +23,18 @@ export default function SplashGate() {
 
     let cancelled = false;
     void (async () => {
-      // Order is fixed: onboarding → sign-in → tabs (never auth before intro).
+      // Funnel: onboarding → association → sign-in → home.
       const onboardingDone = await getOnboardingDone();
       if (cancelled) return;
 
-      if (!isSignedIn && !onboardingDone) {
+      if (!onboardingDone) {
         router.replace("/onboarding");
+        return;
+      }
+      const home = await getHomeUnit();
+      if (cancelled) return;
+      if (!home) {
+        router.replace({ pathname: "/vote", params: { purpose: "setup" } });
         return;
       }
       if (!isSignedIn) {

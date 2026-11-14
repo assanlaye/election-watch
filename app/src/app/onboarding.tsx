@@ -183,7 +183,8 @@ export default function OnboardingScreen() {
 
   const finish = async () => {
     await setOnboardingDone();
-    router.replace("/sign-in");
+    // Association picker comes immediately after the last onboarding slide.
+    router.replace({ pathname: "/vote", params: { purpose: "setup" } });
   };
 
   const outgoingClusterStyle = useAnimatedStyle(() => {

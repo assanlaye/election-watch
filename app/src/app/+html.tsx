@@ -34,6 +34,9 @@ export default function Root({ children }: PropsWithChildren) {
 const SW_REGISTER = `
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
+    var host = window.location.hostname;
+    // Expo/Metro dev has no /sw.js — only register on the deployed PWA host.
+    if (host === 'localhost' || host === '127.0.0.1') return;
     navigator.serviceWorker.register('/sw.js').then(function (registration) {
       console.log('Service Worker registered:', registration.scope);
     }).catch(function (error) {

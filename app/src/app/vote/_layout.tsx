@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import { useAuth } from "@clerk/expo";
 
 import { BrandColors } from "@/constants/themeColors";
@@ -11,20 +11,24 @@ export default function VoteLayout() {
   const { colors } = useThemeColors();
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
+  const segments = useSegments();
   const hydrate = useBallotStore((s) => s.hydrate);
   const hydrated = useBallotStore((s) => s.hydrated);
+
+  /** Association setup after onboarding is public; casting still requires sign-in. */
+  const onBallot = segments.includes("ballot");
 
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
 
   useEffect(() => {
-    if (isLoaded && !isSignedIn) {
+    if (isLoaded && !isSignedIn && onBallot) {
       router.replace("/sign-in");
     }
-  }, [isLoaded, isSignedIn, router]);
+  }, [isLoaded, isSignedIn, onBallot, router]);
 
-  if (!isLoaded || !isSignedIn || !hydrated) {
+  if (!isLoaded || !hydrated || (onBallot && !isSignedIn)) {
     return (
       <View
         style={{

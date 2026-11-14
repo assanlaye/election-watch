@@ -24,16 +24,16 @@ export function signInBentoVisibleHeight(winH: number) {
 
 /** Order matches the hero-section collage. */
 const PHOTOS = {
-  /** Top-left — woman, red studio */
-  topLeft: require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
+  /** Top-left — Ousman A. Baldeh */
+  topLeft: require("../../assets/candidates_profiles/coalition/profile_ousman_A_baldeh_coalition.jpg"),
   /** Center hero — Fatou Darboe, tallest tile */
   hero: require("../../assets/candidates_profiles/alliance/profile_fatou_darboe_alliance.jpeg"),
-  /** Top-right — Vivian */
-  topRight: require("../../assets/candidates_profiles/alliance/profile_vivian_alliance.jpeg"),
-  /** Bottom-left */
-  bottomLeft: require("../../assets/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg"),
-  /** Bottom-center (sits under logo) */
-  bottomCenter: require("../../assets/candidates_profiles/coalition/profile_ousman_A_baldeh_coalition.jpg"),
+  /** Top-right — Cherno M.B. Jallow (far right) */
+  topRight: require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
+  /** Bottom-left — Nyima Sanyang */
+  bottomLeft: require("../../assets/candidates_profiles/alliance/profile_nyima_sanyang_alliance.jpeg"),
+  /** Bottom-center (sits under logo) — Musa Badjie */
+  bottomCenter: require("../../assets/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg"),
   /** Bottom-right — Ismaila (red tie) */
   bottomRight: require("../../assets/candidates_profiles/alliance/profile_ismaila_fadera_alliance.jpeg"),
 } as const;
