@@ -31,7 +31,13 @@ import {
 } from "@/lib/electionRules";
 import { PARTY_PREVIEW_COLORS } from "@/marble-admin/admin/candidateFormUtils";
 
-type Election = { id: string; title: string; year: string; type?: string };
+type Election = {
+  id: string;
+  title: string;
+  year: string;
+  type?: string;
+  status?: string;
+};
 
 type Candidate = {
   id: string;
@@ -286,10 +292,24 @@ export default function CandidatesPage() {
     [positionOptions],
   );
 
+  /** Current seat stays valid while editing that nominee (testing + production). */
+  function positionIsAssignable(positionName: string) {
+    if (!positionName) return false;
+    if (openPositions.includes(positionName)) return true;
+    if (!editingId) return false;
+    const self = candidates.find((c) => c.id === editingId);
+    return (
+      Boolean(self) &&
+      self!.position === positionName &&
+      normParty(self!.party) === normParty(party)
+    );
+  }
+
   useEffect(() => {
-    if (openPositions.includes(position)) return;
+    if (positionIsAssignable(position)) return;
     setPosition(openPositions[0] ?? "");
-  }, [openPositions, position, party]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openPositions, position, party, editingId]);
 
   function seatTakenByParty(
     positionName: string,
@@ -410,9 +430,9 @@ export default function CandidatesPage() {
         setError("Select Male or Female to continue.");
         return;
       }
-      if (!position || !openPositions.includes(position)) {
+      if (!position || !positionIsAssignable(position)) {
         setError(
-          openPositions.length === 0
+          openPositions.length === 0 && !editingId
             ? `${party} already has a nominee for every position.`
             : `Pick a position that ${party} has not already filled (one candidate per party per seat).`,
         );
@@ -452,7 +472,7 @@ export default function CandidatesPage() {
     setError(null);
     setMessage(null);
     try {
-      if (!position || !openPositions.includes(position)) {
+      if (!position || !positionIsAssignable(position)) {
         setError(
           `Pick a free position for ${party}. Each party may nominate only one candidate per seat.`,
         );
@@ -559,6 +579,12 @@ export default function CandidatesPage() {
 
   return (
     <div className="space-y-4">
+      {selectedElection?.status === "open" ? (
+        <p className="rounded-2xl border border-election-navy/15 bg-[#EEF1F6] px-4 py-3 text-sm text-election-navy">
+          Testing build: voting is open, but you can still add or edit
+          candidates on this branch.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card p-3 shadow-card">
         <div className="min-w-[200px] flex-1">
           <SearchableSelect
@@ -570,7 +596,9 @@ export default function CandidatesPage() {
             }}
             options={elections.map((el) => ({
               value: el.id,
-              label: `${el.title} ${el.year}`,
+              label: `${el.title} ${el.year}${
+                el.status ? ` · ${el.status}` : ""
+              }`,
             }))}
             placeholder="Select election"
           />

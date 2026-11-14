@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
   partiesForElection,
   resolveFacultyForElection,
@@ -76,6 +77,19 @@ export async function POST(req: NextRequest) {
   );
   if (access instanceof Response) return withCors(req, access);
   const { ctx, election } = access;
+
+  if (!electionAllowsCandidateMutations(election)) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Candidates can only be changed while the election is in draft",
+        },
+        { status: 403 },
+      ),
+    );
+  }
 
   const allowedParties = partiesForElection(election);
   if (

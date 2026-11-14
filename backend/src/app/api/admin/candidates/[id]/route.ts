@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
   partiesForElection,
   resolveFacultyForElection,
@@ -51,6 +52,19 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
   ]);
   if (access instanceof Response) return withCors(req, access);
   const { ctx, election } = access;
+
+  if (!electionAllowsCandidateMutations(election)) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Candidates can only be changed while the election is in draft",
+        },
+        { status: 403 },
+      ),
+    );
+  }
 
   const json = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(json);
@@ -185,6 +199,19 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
     ]);
     if (access instanceof Response) return withCors(req, access);
     const { ctx, election } = access;
+
+    if (!electionAllowsCandidateMutations(election)) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error:
+              "Candidates can only be changed while the election is in draft",
+          },
+          { status: 403 },
+        ),
+      );
+    }
 
     await prisma.candidate.delete({ where: { id } });
 
