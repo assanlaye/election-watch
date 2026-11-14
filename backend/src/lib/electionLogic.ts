@@ -423,6 +423,19 @@ export function projectUserAppData(
       } catch {
         achievements = [];
       }
+      // Never embed data: URLs in app-data — they balloon the JSON to ~20MB and
+      // make every Home/Vote refresh take 10s+. Serve media via public URLs.
+      const resolvedPhoto = resolveCandidatePhotoUrl(c.name, c.photoUrl);
+      const photo = resolvedPhoto.startsWith("data:")
+        ? `/api/public/candidates/${c.id}/photo`
+        : resolvedPhoto;
+      const bannerRaw = c.bannerImageUrl?.trim() || "";
+      const bannerImage = !bannerRaw
+        ? undefined
+        : bannerRaw.startsWith("data:")
+          ? `/api/public/candidates/${c.id}/banner`
+          : bannerRaw;
+
       return {
         id: c.id,
         name: c.name,
@@ -432,10 +445,13 @@ export function projectUserAppData(
         party: c.party,
         gender: c.gender || undefined,
         independentColor: c.independentColor ?? undefined,
-        photo: resolveCandidatePhotoUrl(c.name, c.photoUrl),
-        bannerImage: c.bannerImageUrl ?? undefined,
+        photo,
+        bannerImage,
         manifesto: c.manifesto,
-        manifestoPdfDataUrl: c.manifestoPdfDataUrl ?? undefined,
+        // PDF bytes stay in DB; clients open via /api/public/candidates/:id/manifesto-pdf
+        manifestoPdfDataUrl: c.manifestoPdfDataUrl
+          ? `/api/public/candidates/${c.id}/manifesto-pdf`
+          : undefined,
         manifestoPdfName: c.manifestoPdfName ?? undefined,
         shortManifesto: c.shortManifesto,
         achievements,
@@ -491,7 +507,10 @@ export function projectUserAppData(
       motto: c.motto,
       color: c.color,
       flagBearerName: c.flagBearerName,
-      logoDataUrl: c.logoDataUrl ?? undefined,
+      logoDataUrl:
+        c.logoDataUrl && c.logoDataUrl.startsWith("data:")
+          ? `/api/public/camps/${c.id}/logo`
+          : c.logoDataUrl ?? undefined,
       isActive: c.isActive,
     })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,

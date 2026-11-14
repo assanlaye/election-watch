@@ -112,7 +112,8 @@ function isUnknownAvatarPath(path: string) {
   );
 }
 
-function absolutePhotoUri(path: string): string {
+/** Turn backend-relative media paths into absolute URLs for Image/fetch. */
+export function absolutePhotoUri(path: string): string {
   if (
     path.startsWith("http://") ||
     path.startsWith("https://") ||
@@ -125,8 +126,18 @@ function absolutePhotoUri(path: string): string {
   // URIs like `/assets/...` — those must stay on the Expo packager host.
   const isBackendPortrait =
     path.startsWith("/candidates_profiles/") ||
-    path.startsWith("/unknown-avatar");
+    path.startsWith("/unknown-avatar") ||
+    path.startsWith("/api/public/candidates/") ||
+    path.startsWith("/api/public/camps/");
   if (isBackendPortrait) {
+    if (
+      typeof window !== "undefined" &&
+      (window.location.hostname === "electionwatchapp.vercel.app" ||
+        (window.location.hostname.endsWith(".vercel.app") &&
+          window.location.hostname.startsWith("electionwatchapp-")))
+    ) {
+      return `${window.location.origin}${path}`;
+    }
     const base =
       process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
       "http://localhost:4000";

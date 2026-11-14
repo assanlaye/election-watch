@@ -36,6 +36,7 @@ import {
   parseStudentName,
   UTG_EMAIL_DOMAIN,
 } from "@/lib/auth";
+import { recordAppSignup } from "@/lib/api";
 import { getHomeUnit, getOnboardingDone } from "@/lib/storage";
 
 type Step = "details" | "code";
@@ -48,7 +49,7 @@ export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
-  const { isSignedIn, isLoaded } = useAuth();
+  const { isSignedIn, isLoaded, getToken } = useAuth();
   const { user: clerkUser } = useClerk();
   const { signIn, errors: signInErrors, fetchStatus: signInStatus } = useSignIn();
   const { signUp, errors: signUpErrors, fetchStatus: signUpStatus } = useSignUp();
@@ -146,6 +147,15 @@ export default function SignInScreen() {
         navigate: async ({ session }) => {
           if (session?.currentTask) return;
           await syncProfile();
+          try {
+            const token = await getToken();
+            const home = await getHomeUnit();
+            if (token && home) {
+              await recordAppSignup({ accessToken: token, homeUnit: home });
+            }
+          } catch {
+            // Don't block entering the app if the count request fails.
+          }
           navigateAfterAuth();
         },
       });
@@ -154,6 +164,7 @@ export default function SignInScreen() {
     clerkUser,
     code,
     fullName,
+    getToken,
     matNumber,
     mode,
     navigateAfterAuth,

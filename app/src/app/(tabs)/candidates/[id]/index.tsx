@@ -14,7 +14,7 @@ import { useFloatingNavClearance } from "@/components/BottomNav";
 import { PageHeader } from "@/components/PageHeader";
 import { PhotoPreviewModal } from "@/components/SelectField";
 import { getFacultyDisplayName } from "@/constants/faculties";
-import { resolveCandidatePhoto } from "@/constants/images";
+import { absolutePhotoUri, resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { ELECTION_YEAR } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
@@ -105,7 +105,9 @@ export default function CandidateDetailScreen() {
     );
   }
 
-  const bannerUri = candidate.bannerImage || DEFAULT_CANDIDATE_BANNER;
+  const bannerUri = absolutePhotoUri(
+    candidate.bannerImage || DEFAULT_CANDIDATE_BANNER,
+  );
   const photoSource = resolveCandidatePhoto(
     candidate.photo,
     "circle",

@@ -24,11 +24,14 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { useAuth } from "@clerk/expo";
+
 import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
 import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
+import { recordAppSignup } from "@/lib/api";
 import { useBallotStore } from "@/store/ballotStore";
 
 /** One tile color per association (same palette as the original 9 stations). */
@@ -79,6 +82,7 @@ export default function VoteStationScreen() {
   const cast = useBallotStore((s) => s.cast);
   const reset = useBallotStore((s) => s.reset);
   const setStation = useBallotStore((s) => s.setStation);
+  const { isSignedIn, getToken } = useAuth();
   const showDone = useBallotStore((s) => s.showDone);
   const targetElectionType = useBallotStore((s) => s.targetElectionType);
 
@@ -175,6 +179,19 @@ export default function VoteStationScreen() {
     closeAlert(() => {
       reset();
       setStation(station, station);
+      // Already signed-in users who confirm association later still count once.
+      if (isSignedIn) {
+        void (async () => {
+          try {
+            const token = await getToken();
+            if (token) {
+              await recordAppSignup({ accessToken: token, homeUnit: station });
+            }
+          } catch {
+            // Non-blocking — association still saved locally.
+          }
+        })();
+      }
       // From Vote without association → ballot. After onboarding setup → sign-in.
       if (purpose === "vote" || targetElectionType) {
         router.replace("/vote/ballot");

@@ -206,6 +206,39 @@ export async function fetchVoterEligibility(params: {
   return data as VoterEligibility;
 }
 
+/** Count a new Clerk signup toward registeredVoters for the home-unit election. */
+export async function recordAppSignup(params: {
+  accessToken: string;
+  homeUnit?: string | null;
+}) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${params.accessToken}`,
+  };
+  const res = await fetch(apiUrl("/api/public/app-signup"), {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      homeUnit: params.homeUnit?.trim() || undefined,
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      typeof data?.error === "string"
+        ? data.error
+        : `App signup failed (${res.status})`;
+    throw new Error(message);
+  }
+  return data as {
+    ok: true;
+    counted: number;
+    homeUnit: string | null;
+    elections: string[];
+  };
+}
+
 export async function castBallot(payload: CastBallotPayload) {
   const headers: Record<string, string> = {
     Accept: "application/json",
