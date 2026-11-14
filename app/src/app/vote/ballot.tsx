@@ -26,6 +26,7 @@ import {
   fetchVoterEligibility,
   type VoterEligibility,
 } from "@/lib/api";
+import { isPositionAllowedForUnion } from "@/lib/positions";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
@@ -39,9 +40,6 @@ export default function VoteBallotScreen() {
   const pollingStation = useBallotStore((s) => s.pollingStation);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const electionId = useBallotStore((s) => s.electionId);
-  const targetElectionType = useBallotStore((s) => s.targetElectionType);
-  const eligibleElections = useBallotStore((s) => s.eligibleElections);
-  const setElectionId = useBallotStore((s) => s.setElectionId);
   const loadEligibleElections = useBallotStore((s) => s.loadEligibleElections);
   const selections = useBallotStore((s) => s.selections);
   const positionIndex = useBallotStore((s) => s.positionIndex);
@@ -60,7 +58,13 @@ export default function VoteBallotScreen() {
     null,
   );
   const [eligibilityLoading, setEligibilityLoading] = useState(false);
-  const candidates: Candidate[] = ballotData?.candidates ?? [];
+  const candidates: Candidate[] = useMemo(
+    () =>
+      (ballotData?.candidates ?? []).filter((c) =>
+        isPositionAllowedForUnion(ballotData?.electionType, c.position),
+      ),
+    [ballotData],
+  );
 
   const matNumber =
     typeof user?.unsafeMetadata?.matNumber === "string"
@@ -138,12 +142,15 @@ export default function VoteBallotScreen() {
     };
   }, [electionId, cast, getToken, matNumber]);
 
+  const electionType = ballotData?.electionType ?? "";
   const ballotPositions = useMemo(
     () =>
-      POSITIONS.filter((position) =>
-        candidates.some((c) => c.position === position),
+      POSITIONS.filter(
+        (position) =>
+          isPositionAllowedForUnion(electionType, position) &&
+          candidates.some((c) => c.position === position),
       ),
-    [candidates],
+    [candidates, electionType],
   );
 
   const currentPosition = ballotPositions[positionIndex];
@@ -683,13 +690,8 @@ export default function VoteBallotScreen() {
     );
   }
 
-  // Ballot position step — election already chosen on Home when targetElectionType is set.
+  // Election comes from Home (union/year). No second chooser screen.
   if (!currentPosition) {
-    const needsChooser =
-      !targetElectionType &&
-      !electionId &&
-      eligibleElections.length > 1;
-
     return (
       <View
         style={{
@@ -701,61 +703,17 @@ export default function VoteBallotScreen() {
           gap: 16,
         }}
       >
-        {needsChooser ? (
-          <>
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_700Bold",
-                fontSize: 18,
-                color: colors.foreground,
-                textAlign: "center",
-              }}
-            >
-              Choose an election to vote
-            </AppText>
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_400Regular",
-                fontSize: 14,
-                color: colors.mutedForeground,
-                textAlign: "center",
-              }}
-            >
-              You may cast ballots for UTGSU and {homeUnitCode} only.
-            </AppText>
-            <View style={{ width: "100%", gap: 10, marginTop: 8 }}>
-              {eligibleElections.map((el) => (
-                <Pressable
-                  key={el.id}
-                  onPress={() => setElectionId(el.id)}
-                  style={{
-                    borderRadius: 14,
-                    paddingVertical: 14,
-                    paddingHorizontal: 16,
-                    backgroundColor:
-                      electionId === el.id
-                        ? BrandColors.electionNavy
-                        : colors.card,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <AppText
-                    style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
-                      color:
-                        electionId === el.id ? "#ffffff" : colors.foreground,
-                    }}
-                  >
-                    {el.type || el.title} {el.year}
-                  </AppText>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        ) : (
-          <ActivityIndicator color={BrandColors.electionNavy} />
-        )}
+        <ActivityIndicator color={BrandColors.electionNavy} />
+        <AppText
+          style={{
+            fontFamily: "PlusJakartaSans_500Medium",
+            fontSize: 14,
+            color: colors.mutedForeground,
+            textAlign: "center",
+          }}
+        >
+          Loading ballot…
+        </AppText>
       </View>
     );
   }
@@ -775,45 +733,6 @@ export default function VoteBallotScreen() {
         totalSteps={totalSteps}
         percentComplete={percentComplete}
       />
-      {!targetElectionType && eligibleElections.length > 1 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingVertical: 10,
-            gap: 8,
-          }}
-        >
-          {eligibleElections.map((el) => {
-            const active = el.id === electionId;
-            return (
-              <Pressable
-                key={el.id}
-                onPress={() => setElectionId(el.id)}
-                style={{
-                  borderRadius: 999,
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  backgroundColor: active
-                    ? BrandColors.electionNavy
-                    : colors.muted,
-                }}
-              >
-                <AppText
-                  style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
-                    fontSize: 13,
-                    color: active ? "#ffffff" : colors.foreground,
-                  }}
-                >
-                  {el.type || el.title}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
       <View style={{ flex: 1 }} onLayout={onListLayout}>
         <ScrollView
           style={{ flex: 1 }}

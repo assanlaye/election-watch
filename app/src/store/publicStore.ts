@@ -6,6 +6,10 @@ import { itca2026Data } from "@/data/itca-2026";
 import { ELECTION_TITLE, ELECTION_YEAR, type UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import { fetchPublicAppData } from "@/lib/api";
+import {
+  filterPositionsForUnion,
+  isPositionAllowedForUnion,
+} from "@/lib/positions";
 
 /** Snapshot key: `${type}:${year}` — unions stay isolated. */
 export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
@@ -76,17 +80,26 @@ function mergeApiData(
 ): UserAppData {
   const seed = snapshotFor(union, year);
   const seedByName = new Map(seed.candidates.map((c) => [c.name, c]));
+  const candidates = apiData.candidates
+    .filter((c) => isPositionAllowedForUnion(union, c.position))
+    .map((c) => {
+      const seedMatch = seedByName.get(c.name);
+      const local = candidatePhotoFor(c.name);
+      const photo = local ?? seedMatch?.photo ?? c.photo;
+      return { ...c, photo };
+    });
   return {
     ...apiData,
     // Always pin to the user's selection — never let another union leak in.
     electionYear: year,
     electionType: union,
-    candidates: apiData.candidates.map((c) => {
-      const seedMatch = seedByName.get(c.name);
-      const local = candidatePhotoFor(c.name);
-      const photo = local ?? seedMatch?.photo ?? c.photo;
-      return { ...c, photo };
-    }),
+    candidates,
+    positions: filterPositionsForUnion(
+      union,
+      apiData.positions?.length
+        ? apiData.positions
+        : [...new Set(candidates.map((c) => c.position))],
+    ),
   };
 }
 

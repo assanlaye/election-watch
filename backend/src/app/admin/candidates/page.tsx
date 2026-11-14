@@ -27,6 +27,7 @@ import {
   UTGSU_PARTIES,
   isItcaElection,
   partiesForElection,
+  positionsForElection,
 } from "@/lib/electionRules";
 import { PARTY_PREVIEW_COLORS } from "@/marble-admin/admin/candidateFormUtils";
 
@@ -262,13 +263,23 @@ export default function CandidatesPage() {
   }
 
   const positionOptions = useMemo(() => {
-    return POSITION_OPTIONS.map((p) => ({
+    const allowed = positionsForElection(
+      selectedElection ?? {},
+      POSITION_OPTIONS,
+    );
+    return allowed.map((p) => ({
       value: p,
       label: p,
       disabled: partyOwnsPosition(p, party),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candidates, editingId, party]);
+  }, [
+    candidates,
+    editingId,
+    party,
+    selectedElection?.type,
+    selectedElection?.title,
+  ]);
 
   const openPositions = useMemo(
     () => positionOptions.filter((o) => !o.disabled).map((o) => o.value),
@@ -533,8 +544,17 @@ export default function CandidatesPage() {
 
   async function onDelete(id: string) {
     if (!isChair) return;
-    await api(`/api/admin/candidates/${id}`, { method: "DELETE" });
-    await loadCandidates(electionId);
+    setError(null);
+    setMessage(null);
+    try {
+      await api(`/api/admin/candidates/${id}`, { method: "DELETE" });
+      setMessage("Candidate deleted.");
+      await loadCandidates(electionId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+      // Candidate may already be gone if audit logging failed after delete.
+      await loadCandidates(electionId).catch(() => undefined);
+    }
   }
 
   return (
@@ -742,8 +762,9 @@ export default function CandidatesPage() {
                   Candidate details
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  One Alliance and one Coalition nominee per position — not two
-                  from the same party.
+                  {allowedParties.length >= 2
+                    ? `One ${allowedParties[0]} and one ${allowedParties[1]} nominee per position — not two from the same party.`
+                    : "One nominee per party per position — not two from the same party."}
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
@@ -1129,8 +1150,9 @@ export default function CandidatesPage() {
                 </thead>
                 <tbody>
                   {filtered.map((c, index) => {
+                    const partyLabel = c.party?.trim() || "—";
                     const color =
-                      c.party === "Coalition" ? "#1565c0" : "#d50000";
+                      PARTY_PREVIEW_COLORS[partyLabel] ?? "#64748b";
                     const portrait = resolveCandidatePhotoUrl(
                       c.name,
                       c.photoUrl,
@@ -1166,9 +1188,7 @@ export default function CandidatesPage() {
                               className="h-2.5 w-2.5 rounded-full"
                               style={{ backgroundColor: color }}
                             />
-                            {c.party === "Coalition"
-                              ? "Coalition"
-                              : "Alliance"}
+                            {partyLabel}
                           </span>
                         </td>
                         <td className="py-3 pr-2 text-muted-foreground">

@@ -95,7 +95,12 @@ export const itca2026Data: UserAppData = {
       year: "Year 3",
     },
   ],
-  positions: ["President", "Vice President", "Secretary General"],
+  positions: [
+    "President",
+    "Vice President",
+    "Secretary General",
+    "Project Director",
+  ],
   announcements: [
     {
       id: "itca-a1",

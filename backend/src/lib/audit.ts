@@ -17,22 +17,90 @@ type AuditInput = {
   unitCode?: string | null;
 };
 
+const HEAVY_AUDIT_KEYS = new Set([
+  "photoUrl",
+  "bannerImageUrl",
+  "bannerImage",
+  "manifestoPdfDataUrl",
+  "logoDataUrl",
+  "photo",
+]);
+
+/** Drop base64 blobs so audit rows stay small and inserts don't 500. */
+export function sanitizeAuditPayload(value: unknown): unknown {
+  if (value == null) return value;
+  if (Array.isArray(value)) return value.map(sanitizeAuditPayload);
+  if (typeof value !== "object") return value;
+
+  const out: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (HEAVY_AUDIT_KEYS.has(key)) {
+      out[key] = raw == null || raw === "" ? raw : "[omitted]";
+      continue;
+    }
+    if (typeof raw === "string" && raw.startsWith("data:") && raw.length > 500) {
+      out[key] = "[omitted-data-url]";
+      continue;
+    }
+    out[key] = sanitizeAuditPayload(raw);
+  }
+  return out;
+}
+
 export async function writeAudit(input: AuditInput) {
   const unitCode = input.unitCode?.trim() || null;
-  return prisma.auditLog.create({
-    data: {
-      actorId: input.actorId ?? null,
-      actorUsername: input.actorUsername ?? null,
-      action: input.action,
-      entityType: input.entityType,
-      entityId: input.entityId ?? null,
-      summary: input.summary,
-      beforeJson: input.before == null ? null : JSON.stringify(input.before),
-      afterJson: input.after == null ? null : JSON.stringify(input.after),
-      ip: input.ip ?? null,
-      unitCode,
-    },
-  });
+  try {
+    return await prisma.auditLog.create({
+      data: {
+        actorId: input.actorId ?? null,
+        actorUsername: input.actorUsername ?? null,
+        action: input.action,
+        entityType: input.entityType,
+        entityId: input.entityId ?? null,
+        summary: input.summary,
+        beforeJson:
+          input.before == null
+            ? null
+            : JSON.stringify(sanitizeAuditPayload(input.before)),
+        afterJson:
+          input.after == null
+            ? null
+            : JSON.stringify(sanitizeAuditPayload(input.after)),
+        ip: input.ip ?? null,
+        unitCode,
+      },
+    });
+  } catch (err) {
+    // Never fail the primary mutation because audit logging broke (e.g. stale actor FK).
+    console.error("writeAudit failed:", err);
+    if (input.actorId) {
+      try {
+        return await prisma.auditLog.create({
+          data: {
+            actorId: null,
+            actorUsername: input.actorUsername ?? null,
+            action: input.action,
+            entityType: input.entityType,
+            entityId: input.entityId ?? null,
+            summary: input.summary,
+            beforeJson:
+              input.before == null
+                ? null
+                : JSON.stringify(sanitizeAuditPayload(input.before)),
+            afterJson:
+              input.after == null
+                ? null
+                : JSON.stringify(sanitizeAuditPayload(input.after)),
+            ip: input.ip ?? null,
+            unitCode,
+          },
+        });
+      } catch (retryErr) {
+        console.error("writeAudit retry failed:", retryErr);
+      }
+    }
+    return null;
+  }
 }
 
 export function clientIp(headers: Headers) {

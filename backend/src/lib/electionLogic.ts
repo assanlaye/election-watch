@@ -12,6 +12,7 @@ import {
 } from "@prisma/client";
 
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
+import { isPositionAllowedForElection } from "@/lib/electionRules";
 import { prisma, withDb } from "@/lib/prisma";
 import { formatYearLevel } from "@/lib/yearLevel";
 
@@ -420,33 +421,35 @@ export function projectUserAppData(
     options?.revealVotes ??
     (published || election.status === "open");
 
-  const candidates: PublicCandidate[] = election.candidates.map((c) => {
-    let achievements: unknown[] = [];
-    try {
-      achievements = JSON.parse(c.achievementsJson || "[]");
-    } catch {
-      achievements = [];
-    }
-    return {
-      id: c.id,
-      name: c.name,
-      position: c.position,
-      department: c.department,
-      faculty: c.faculty,
-      party: c.party,
-      gender: c.gender || undefined,
-      independentColor: c.independentColor ?? undefined,
-      photo: resolveCandidatePhotoUrl(c.name, c.photoUrl),
-      bannerImage: c.bannerImageUrl ?? undefined,
-      manifesto: c.manifesto,
-      manifestoPdfDataUrl: c.manifestoPdfDataUrl ?? undefined,
-      manifestoPdfName: c.manifestoPdfName ?? undefined,
-      shortManifesto: c.shortManifesto,
-      achievements,
-      votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
-      year: formatYearLevel(c.yearLevel),
-    };
-  });
+  const candidates: PublicCandidate[] = election.candidates
+    .filter((c) => isPositionAllowedForElection(election, c.position))
+    .map((c) => {
+      let achievements: unknown[] = [];
+      try {
+        achievements = JSON.parse(c.achievementsJson || "[]");
+      } catch {
+        achievements = [];
+      }
+      return {
+        id: c.id,
+        name: c.name,
+        position: c.position,
+        department: c.department,
+        faculty: c.faculty,
+        party: c.party,
+        gender: c.gender || undefined,
+        independentColor: c.independentColor ?? undefined,
+        photo: resolveCandidatePhotoUrl(c.name, c.photoUrl),
+        bannerImage: c.bannerImageUrl ?? undefined,
+        manifesto: c.manifesto,
+        manifestoPdfDataUrl: c.manifestoPdfDataUrl ?? undefined,
+        manifestoPdfName: c.manifestoPdfName ?? undefined,
+        shortManifesto: c.shortManifesto,
+        achievements,
+        votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
+        year: formatYearLevel(c.yearLevel),
+      };
+    });
 
   const positions = [...new Set(candidates.map((c) => c.position))];
   const announcements: PublicAnnouncement[] = election.announcements

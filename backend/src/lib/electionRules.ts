@@ -11,6 +11,24 @@ export const ITCA_PARTIES = [
 
 export const UTGSU_PARTIES = ["Alliance", "Coalition"] as const;
 
+/** Seats that exist in UTGSU but are not contested in ITCA. */
+export const ITCA_EXCLUDED_POSITIONS = [
+  "Welfare & Culture Minister",
+  "Agriculture & Environment Minister",
+  "Justice Minister",
+] as const;
+
+/** Seats contested in ITCA only (not UTGSU). */
+export const ITCA_EXTRA_POSITIONS = ["Project Director"] as const;
+
+const ITCA_EXCLUDED_POSITION_SET = new Set<string>(
+  ITCA_EXCLUDED_POSITIONS.map((p) => p.trim().toLowerCase()),
+);
+
+const ITCA_EXTRA_POSITION_SET = new Set<string>(
+  ITCA_EXTRA_POSITIONS.map((p) => p.trim().toLowerCase()),
+);
+
 export function isItcaElection(election: {
   type?: string | null;
   title?: string | null;
@@ -18,6 +36,51 @@ export function isItcaElection(election: {
   const type = (election.type || "").trim().toUpperCase();
   const title = (election.title || "").trim().toUpperCase();
   return type === "ITCA" || title === "ITCA";
+}
+
+export function isPositionAllowedForElection(
+  election: { type?: string | null; title?: string | null },
+  position: string,
+) {
+  const key = position.trim().toLowerCase();
+  if (isItcaElection(election)) {
+    return !ITCA_EXCLUDED_POSITION_SET.has(key);
+  }
+  // UTGSU (and other non-ITCA): ITCA-only seats are not available.
+  return !ITCA_EXTRA_POSITION_SET.has(key);
+}
+
+export function positionsForElection(
+  election: { type?: string | null; title?: string | null },
+  allPositions: readonly string[],
+) {
+  const base = allPositions.filter((p) =>
+    isPositionAllowedForElection(election, p),
+  );
+  if (!isItcaElection(election)) return base;
+  const extras = ITCA_EXTRA_POSITIONS.filter(
+    (p) => !base.some((b) => b.trim().toLowerCase() === p.trim().toLowerCase()),
+  );
+  return [...base, ...extras];
+}
+
+export function resolvePositionForElection(
+  election: { type?: string | null; title?: string | null },
+  positionInput: string | null | undefined,
+): { position: string; error?: string } {
+  const position = (positionInput || "").trim();
+  if (!position) {
+    return { position: "", error: "Position is required." };
+  }
+  if (!isPositionAllowedForElection(election, position)) {
+    return {
+      position,
+      error: isItcaElection(election)
+        ? `${position} is not a contested seat in ITCA elections.`
+        : `${position} is only available in ITCA elections.`,
+    };
+  }
+  return { position };
 }
 
 export function partiesForElection(election: {

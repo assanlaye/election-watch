@@ -91,6 +91,7 @@ export const POSITIONS = [
   "President",
   "Vice President",
   "Secretary General",
+  "Project Director",
   "Finance Minister",
   "Information & Communications Minister",
   "Education & Research Minister",

@@ -6,6 +6,7 @@ import { preflight, withCors } from "@/lib/cors";
 import {
   partiesForElection,
   resolveFacultyForElection,
+  resolvePositionForElection,
 } from "@/lib/electionRules";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
@@ -88,7 +89,18 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  const nextPosition = parsed.data.position ?? before.position;
+  const positionResolved = resolvePositionForElection(
+    election,
+    parsed.data.position ?? before.position,
+  );
+  if (positionResolved.error) {
+    return withCors(
+      req,
+      Response.json({ error: positionResolved.error }, { status: 400 }),
+    );
+  }
+
+  const nextPosition = positionResolved.position;
   const nextParty = parsed.data.party ?? before.party;
   if (nextPosition !== before.position || nextParty !== before.party) {
     const sameSeat = await prisma.candidate.findMany({
@@ -130,6 +142,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     where: { id },
     data: {
       ...parsed.data,
+      position: nextPosition,
       faculty: facultyResolved.faculty,
       ...(parsed.data.yearLevel !== undefined
         ? { yearLevel: formatYearLevel(parsed.data.yearLevel) }
@@ -148,38 +161,53 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     before,
     after: candidate,
     ip: clientIp(req.headers),
+    unitCode: election.type || election.title,
   });
 
   return withCors(req, Response.json({ candidate }));
 }
 
 export async function DELETE(req: NextRequest, routeCtx: Ctx) {
-  const { id } = await routeCtx.params;
+  try {
+    const { id } = await routeCtx.params;
 
-  const before = await prisma.candidate.findUnique({ where: { id } });
-  if (!before) {
-    return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
+    const before = await prisma.candidate.findUnique({ where: { id } });
+    if (!before) {
+      return withCors(
+        req,
+        Response.json({ error: "Not found" }, { status: 404 }),
+      );
+    }
+
+    const access = await requireElectionAccess(req, before.electionId, [
+      "chairman",
+      "unit_admin",
+    ]);
+    if (access instanceof Response) return withCors(req, access);
+    const { ctx, election } = access;
+
+    await prisma.candidate.delete({ where: { id } });
+
+    await writeAudit({
+      actorId: ctx.userId,
+      actorUsername: ctx.session.username,
+      action: "candidate.delete",
+      entityType: "Candidate",
+      entityId: id,
+      summary: `Deleted candidate ${before.name}`,
+      before,
+      ip: clientIp(req.headers),
+      unitCode: election.type || election.title,
+    });
+
+    return withCors(req, Response.json({ ok: true }));
+  } catch (err) {
+    console.error("DELETE /api/admin/candidates/[id] failed:", err);
+    const message =
+      err instanceof Error ? err.message : "Could not delete candidate";
+    return withCors(
+      req,
+      Response.json({ error: message }, { status: 500 }),
+    );
   }
-
-  const access = await requireElectionAccess(req, before.electionId, [
-    "chairman",
-    "unit_admin",
-  ]);
-  if (access instanceof Response) return withCors(req, access);
-  const { ctx } = access;
-
-  await prisma.candidate.delete({ where: { id } });
-
-  await writeAudit({
-    actorId: ctx.userId,
-    actorUsername: ctx.session.username,
-    action: "candidate.delete",
-    entityType: "Candidate",
-    entityId: id,
-    summary: `Deleted candidate ${before.name}`,
-    before,
-    ip: clientIp(req.headers),
-  });
-
-  return withCors(req, Response.json({ ok: true }));
 }

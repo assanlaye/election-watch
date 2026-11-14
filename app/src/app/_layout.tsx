@@ -21,6 +21,7 @@ import {
 } from "react-native-safe-area-context";
 
 import { PushBootstrap } from "@/components/PushBootstrap";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useThemeStore } from "@/store/themeStore";
 
@@ -44,6 +45,7 @@ function RootNavigator() {
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <StatusBar style={isDark ? "light" : "dark"} />
       <PushBootstrap />
+      <PwaInstallPrompt />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />

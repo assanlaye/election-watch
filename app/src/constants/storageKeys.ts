@@ -7,4 +7,6 @@ export const STORAGE_KEYS = {
   ballotStation: "election_watch_ballot_station_v2",
   /** Confirmed home association for casting (e.g. ITCA). */
   homeUnit: "election_watch_home_unit_v1",
+  /** Timestamp when the user dismissed the PWA install prompt. */
+  pwaInstallDismissed: "election_watch_pwa_install_dismissed_v1",
 } as const;

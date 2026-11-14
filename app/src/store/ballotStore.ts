@@ -17,20 +17,32 @@ function sameElectionType(a: string, b: string) {
   return a.trim().toUpperCase() === b.trim().toUpperCase();
 }
 
-/** Prefer the election the user tapped Vote on (home), else keep current, else first open. */
+/** Keep only the union picked on Home (optionally matching year). */
+function electionsForHomeSelection(
+  open: EligibleElection[],
+  targetType: string | null,
+  targetYear: string | null,
+): EligibleElection[] {
+  if (!targetType) return open.slice(0, 1);
+  const byType = open.filter((e) =>
+    sameElectionType(e.type || e.title, targetType),
+  );
+  if (!byType.length) return [];
+  if (!targetYear) return byType;
+  const byYear = byType.filter((e) => String(e.year) === String(targetYear));
+  return byYear.length ? byYear : byType;
+}
+
+/** Prefer Home selection; never require a second chooser screen. */
 function resolveElectionId(
   open: EligibleElection[],
   currentId: string | null,
   targetType: string | null,
+  targetYear: string | null,
 ): string | null {
-  if (currentId && open.some((e) => e.id === currentId)) return currentId;
-  if (targetType) {
-    const match = open.find((e) =>
-      sameElectionType(e.type || e.title, targetType),
-    );
-    if (match) return match.id;
-  }
-  return open[0]?.id ?? null;
+  const scoped = electionsForHomeSelection(open, targetType, targetYear);
+  if (currentId && scoped.some((e) => e.id === currentId)) return currentId;
+  return scoped[0]?.id ?? null;
 }
 
 type BallotStore = {
@@ -145,48 +157,51 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const pub = usePublicStore.getState();
     const targetType =
       get().targetElectionType || pub.selectedUnion || null;
+    const targetYear = pub.selectedYear || null;
+    // Persist Home choice so ballot never falls back to a multi-election picker.
+    if (targetType && !get().targetElectionType) {
+      set({ targetElectionType: targetType });
+    }
     try {
       const res = await fetchEligibleElections(home);
       const open = res.elections.filter((e) => e.votingOpen);
+      const scoped = electionsForHomeSelection(open, targetType, targetYear);
       set({
-        eligibleElections: open,
-        electionId: resolveElectionId(open, get().electionId, targetType),
+        eligibleElections: scoped,
+        electionId: resolveElectionId(
+          open,
+          get().electionId,
+          targetType,
+          targetYear,
+        ),
       });
     } catch {
-      // Offline fallback: UTGSU + home from local store keys.
-      const pubType = pub.data.electionType || pub.selectedUnion;
+      // Offline: only the election selected on Home — never a UTGSU+ITCA list.
+      const type = targetType || pub.selectedUnion || "UTGSU";
       const pubId = pub.data.electionId || "";
+      const pubType = pub.data.electionType || pub.selectedUnion;
       const fallback: EligibleElection[] = [
         {
           id:
-            sameElectionType(pubType, "UTGSU") && pubId
+            sameElectionType(pubType, type) && pubId
               ? pubId
-              : "local-utgsu",
-          title: "UTGSU",
+              : `local-${type.toLowerCase()}`,
+          title: type,
           year: pub.selectedYear,
-          type: "UTGSU",
+          type,
           status: "open",
           closesAt: pub.data.closesAt ?? null,
           votingOpen: true,
         },
       ];
-      if (home.toUpperCase() !== "UTGSU") {
-        fallback.push({
-          id:
-            sameElectionType(pubType, home) && pubId
-              ? pubId
-              : `local-${home.toLowerCase()}`,
-          title: home,
-          year: pub.selectedYear,
-          type: home,
-          status: "open",
-          closesAt: null,
-          votingOpen: true,
-        });
-      }
       set({
         eligibleElections: fallback,
-        electionId: resolveElectionId(fallback, get().electionId, targetType),
+        electionId: resolveElectionId(
+          fallback,
+          get().electionId,
+          targetType,
+          targetYear,
+        ),
       });
     }
   },

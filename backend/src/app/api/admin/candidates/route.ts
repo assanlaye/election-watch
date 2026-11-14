@@ -6,6 +6,7 @@ import { preflight, withCors } from "@/lib/cors";
 import {
   partiesForElection,
   resolveFacultyForElection,
+  resolvePositionForElection,
 } from "@/lib/electionRules";
 import {
   requireAdminContext,
@@ -104,11 +105,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const positionResolved = resolvePositionForElection(
+    election,
+    parsed.data.position,
+  );
+  if (positionResolved.error) {
+    return withCors(
+      req,
+      Response.json({ error: positionResolved.error }, { status: 400 }),
+    );
+  }
+
   // One nominee per party per seat (exactly two camps allowed).
   const sameSeat = await prisma.candidate.findMany({
     where: {
       electionId: parsed.data.electionId,
-      position: parsed.data.position,
+      position: positionResolved.position,
     },
     select: { id: true, name: true, party: true },
   });
@@ -142,7 +154,7 @@ export async function POST(req: NextRequest) {
     data: {
       electionId: parsed.data.electionId,
       name: parsed.data.name,
-      position: parsed.data.position,
+      position: positionResolved.position,
       department: parsed.data.department ?? "",
       faculty: facultyResolved.faculty,
       party: parsed.data.party,
