@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -73,7 +74,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       );
     }
     if (
-      before.requiresEligibleVoters &&
+      electionRequiresEligibleVoters(before) &&
       before._count.eligibleVoters < 1
     ) {
       return withCors(

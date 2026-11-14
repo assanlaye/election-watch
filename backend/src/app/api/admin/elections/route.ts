@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { ELECTION_TYPES } from "@/lib/electionTypes";
 import {
   electionInScope,
@@ -31,7 +32,10 @@ export async function GET(req: NextRequest) {
   return withCors(
     req,
     Response.json({
-      elections,
+      elections: elections.map((el) => ({
+        ...el,
+        requiresEligibleVoters: electionRequiresEligibleVoters(el),
+      })),
       types,
       assignments: ctx.assignments,
       isUniversityAdmin: ctx.isUniversityAdmin,
@@ -130,8 +134,8 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
-        // New elections require IEC voter roster; past races stay ungated.
-        requiresEligibleVoters: true,
+        // Testing branch: roster optional (see eligibleVoterPolicy).
+        requiresEligibleVoters: false,
         closesAt,
       },
     });

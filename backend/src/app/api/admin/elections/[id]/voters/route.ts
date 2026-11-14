@@ -4,6 +4,7 @@ import { z } from "zod";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { isValidMatNumber, normalizeMatNumber } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -63,7 +64,8 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
     req,
     Response.json({
       electionId: id,
-      requiresEligibleVoters: election.requiresEligibleVoters,
+      // Effective policy (testing branch forces false even if DB says true).
+      requiresEligibleVoters: electionRequiresEligibleVoters(election),
       count,
       registeredVoters: election.registeredVoters,
       preview: preview.map((p) => p.matNumber),

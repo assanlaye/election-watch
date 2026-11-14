@@ -6,6 +6,7 @@ import {
   resolveMatNumber,
 } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (!election.requiresEligibleVoters) {
+  if (!electionRequiresEligibleVoters(election)) {
     return withCors(
       req,
       Response.json({

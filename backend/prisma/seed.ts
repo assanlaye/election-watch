@@ -410,7 +410,7 @@ async function seedElectionITCA2026(
       organizationUnitId,
       status: "draft",
       registeredVoters: 0,
-      requiresEligibleVoters: true,
+      requiresEligibleVoters: false,
       closesAt,
     },
   });

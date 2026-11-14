@@ -7,6 +7,7 @@ import {
   resolveMatNumber,
 } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { hashVoterKey } from "@/lib/electionLogic";
 import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
 
   let voterKeyHash: string;
 
-  if (election.requiresEligibleVoters) {
+  if (electionRequiresEligibleVoters(election)) {
     const identity = await requireClerkVoter(req);
     if (identity instanceof Response) return withCors(req, identity);
 

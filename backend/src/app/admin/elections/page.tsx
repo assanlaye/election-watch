@@ -186,9 +186,9 @@ export default function ElectionsPage() {
               Create election
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Set union, year, and voting end time. New elections require an IEC
-              eligible-voter CSV (mat numbers) before you can open voting. Past
-              races stay ungated.
+              Set union, year, and voting end time. Testing build: IEC
+              eligible-voter CSV is optional — you can open voting without a
+              roster.
             </p>
           </div>
 
