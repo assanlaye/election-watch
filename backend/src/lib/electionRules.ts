@@ -4,10 +4,7 @@ import { normalizeFacultyName } from "@/marble-admin/admin/faculty";
 export const ITCA_ALLOWED_FACULTY =
   "School of Information, Technology & Communications";
 
-export const ITCA_PARTIES = [
-  "Team Dynamic",
-  "Innovation and Excellence Team",
-] as const;
+export const ITCA_PARTIES = ["Team Red", "Team Blue"] as const;
 
 export const UTGSU_PARTIES = ["Alliance", "Coalition"] as const;
 

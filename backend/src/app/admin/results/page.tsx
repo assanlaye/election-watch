@@ -107,14 +107,16 @@ const INDEPENDENT_COLOR_MAP: Record<string, string> = {
 
 const ALLIANCE = "#d50000";
 const COALITION = "#1565c0";
-const TEAM_DYNAMIC = "#d50000";
-const INNOVATION_EXCELLENCE = "#1565c0";
+const TEAM_RED = "#d50000";
+const TEAM_BLUE = "#1565c0";
 
 const PARTY_COLORS: Record<string, string> = {
   Alliance: ALLIANCE,
   Coalition: COALITION,
-  "Team Dynamic": TEAM_DYNAMIC,
-  "Innovation and Excellence Team": INNOVATION_EXCELLENCE,
+  "Team Red": TEAM_RED,
+  "Team Blue": TEAM_BLUE,
+  "Team Dynamic": TEAM_RED,
+  "Innovation and Excellence Team": TEAM_BLUE,
 };
 
 const CHART_VIEWS: {
@@ -313,7 +315,7 @@ export default function AdminResultsPage() {
     return all.filter((c) => c.position === selectedPosition);
   }, [data?.live.candidates, selectedPosition]);
 
-  /** Top two camps for compare/radar (UTGSU Alliance/Coalition or ITCA Team Dynamic/IET). */
+  /** Top two camps for compare/radar (UTGSU Alliance/Coalition or ITCA Team Red/Blue). */
   const campPair = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of data?.live.candidates ?? []) {
@@ -324,7 +326,7 @@ export default function AdminResultsPage() {
     const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     const preferred = [
       ["Alliance", "Coalition"],
-      ["Team Dynamic", "Innovation and Excellence Team"],
+      ["Team Red", "Team Blue"],
     ] as const;
     for (const [a, b] of preferred) {
       if (counts.has(a) && counts.has(b)) {

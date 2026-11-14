@@ -88,7 +88,7 @@ export default function PartiesScreen() {
     const map = new Map<string, PartyItem>();
     const isUtgsu = !electionType || electionType === "UTGSU";
 
-    // Prefer camps from the active election (ITCA Team Dynamic / IET, etc.).
+    // Prefer camps from the active election (ITCA Team Red / Team Blue, etc.).
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
       const key = camp.name.toLowerCase();
       const logo: PartyLogo | undefined = camp.logoDataUrl

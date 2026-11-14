@@ -251,10 +251,16 @@ export default function CandidatesPage() {
     const match = allowedParties.find((p) => p.toLowerCase() === v);
     if (match) return match;
     if (v === "coalition") return "Coalition";
-    if (v.includes("innovation") || v.includes("excellence")) {
+    if (
+      v.includes("blue") ||
+      v.includes("innovation") ||
+      v.includes("excellence")
+    ) {
       return ITCA_PARTIES[1];
     }
-    if (v.includes("dynamic")) return ITCA_PARTIES[0];
+    if (v.includes("red") || v.includes("dynamic") || v.includes("alliance")) {
+      return ITCA_PARTIES[0];
+    }
     return allowedParties[0] ?? "Alliance";
   }
 

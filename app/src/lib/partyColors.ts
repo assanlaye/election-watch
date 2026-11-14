@@ -23,6 +23,9 @@ export const INDEPENDENT_COLORS = [
 export const PARTY_COLOR_BY_NAME: Record<string, string> = {
   Alliance: BrandColors.alliance,
   Coalition: BrandColors.coalition,
+  "Team Red": "#d50000",
+  "Team Blue": "#1565c0",
+  // Legacy ITCA names (pre-rename)
   "Team Dynamic": "#d50000",
   "Innovation and Excellence Team": "#1565c0",
 };

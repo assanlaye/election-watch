@@ -310,6 +310,8 @@ export default function DashboardPage() {
   const partyColorByName: Record<string, string> = {
     Alliance: "#d50000",
     Coalition: "#1565c0",
+    "Team Red": "#d50000",
+    "Team Blue": "#1565c0",
     "Team Dynamic": "#d50000",
     "Innovation and Excellence Team": "#1565c0",
   };

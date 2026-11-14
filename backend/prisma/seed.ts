@@ -415,6 +415,27 @@ async function seedElectionITCA2026(
     },
   });
 
+  await prisma.partyCamp.createMany({
+    data: [
+      {
+        electionId: election.id,
+        name: "Team Red",
+        shortName: "RED",
+        motto: "ITCA Team Red",
+        color: "#d50000",
+        isActive: true,
+      },
+      {
+        electionId: election.id,
+        name: "Team Blue",
+        shortName: "BLUE",
+        motto: "ITCA Team Blue",
+        color: "#1565c0",
+        isActive: true,
+      },
+    ],
+  });
+
   return { election, ballotCount: 0 };
 }
 
