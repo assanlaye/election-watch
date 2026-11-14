@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Image,
   Modal,
   Platform,
   Pressable,
   View,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Download, X } from "lucide-react-native";
+import { Download, Share, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/AppText";
-import { images } from "@/constants/images";
 import { STORAGE_KEYS } from "@/constants/storageKeys";
 import { BrandColors } from "@/constants/themeColors";
 
@@ -23,7 +21,7 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-type PromptMode = "native" | "ios" | "android" | "desktop";
+type PromptKind = "android" | "ios" | null;
 
 function isStandaloneDisplay() {
   if (typeof window === "undefined") return false;
@@ -34,36 +32,21 @@ function isStandaloneDisplay() {
   return Boolean(mq || iosStandalone);
 }
 
-function detectMode(): PromptMode {
-  if (typeof navigator === "undefined") return "desktop";
-  const ua = navigator.userAgent || "";
-  const iOS = /iPad|iPhone|iPod/.test(ua);
-  const android = /Android/i.test(ua);
-  if (iOS) return "ios";
-  if (android) return "android";
-  return "desktop";
-}
-
-function instructionsFor(mode: PromptMode): string {
-  if (mode === "ios") {
-    return "1. Tap Share in Safari\n2. Choose “Add to Home Screen”\n3. Tap Add";
-  }
-  if (mode === "android") {
-    return "1. Tap the browser menu (⋮)\n2. Choose “Install app” or “Add to Home screen”\n3. Confirm Install";
-  }
-  return "1. Open the browser menu\n2. Choose “Install Election Watch” / “Install app”\n3. Confirm";
+function detectIos() {
+  if (typeof navigator === "undefined") return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent || "");
 }
 
 /**
- * Always shows a custom install sheet on web (unless already installed /
- * recently dismissed). Uses beforeinstallprompt when the browser provides it.
+ * Web install prompt:
+ * - Android/Chrome: compact Install button (native beforeinstallprompt)
+ * - iOS Safari: short Add to Home Screen steps (no native install API)
  */
 export function PwaInstallPrompt() {
   const insets = useSafeAreaInsets();
   const deferred = useRef<BeforeInstallPromptEvent | null>(null);
+  const [kind, setKind] = useState<PromptKind>(null);
   const [visible, setVisible] = useState(false);
-  const [mode, setMode] = useState<PromptMode>("android");
-  const [canNativeInstall, setCanNativeInstall] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -72,42 +55,48 @@ export function PwaInstallPrompt() {
 
     let cancelled = false;
     let showTimer: ReturnType<typeof setTimeout> | null = null;
+    const ios = detectIos();
 
-    const tryShow = async () => {
+    const recentlyDismissed = async () => {
       try {
         const raw = await AsyncStorage.getItem(
           STORAGE_KEYS.pwaInstallDismissed,
         );
-        if (raw) {
-          const at = Number(raw);
-          if (
-            Number.isFinite(at) &&
-            Date.now() - at < DISMISS_DAYS * 24 * 60 * 60 * 1000
-          ) {
-            return;
-          }
-        }
+        if (!raw) return false;
+        const at = Number(raw);
+        return (
+          Number.isFinite(at) &&
+          Date.now() - at < DISMISS_DAYS * 24 * 60 * 60 * 1000
+        );
       } catch {
-        // ignore
+        return false;
       }
-      if (cancelled || isStandaloneDisplay()) return;
-      setMode(detectMode());
-      setVisible(true);
     };
 
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       deferred.current = event as BeforeInstallPromptEvent;
-      setCanNativeInstall(true);
-      setMode("native");
+      void (async () => {
+        if (cancelled || isStandaloneDisplay()) return;
+        if (await recentlyDismissed()) return;
+        setKind("android");
+        setVisible(true);
+      })();
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
 
-    // Always surface our popup — don't wait on the browser event.
-    showTimer = setTimeout(() => {
-      void tryShow();
-    }, SHOW_DELAY_MS);
+    // iOS has no beforeinstallprompt — show Add to Home Screen guidance.
+    if (ios) {
+      showTimer = setTimeout(() => {
+        void (async () => {
+          if (cancelled || isStandaloneDisplay()) return;
+          if (await recentlyDismissed()) return;
+          setKind("ios");
+          setVisible(true);
+        })();
+      }, SHOW_DELAY_MS);
+    }
 
     return () => {
       cancelled = true;
@@ -116,7 +105,7 @@ export function PwaInstallPrompt() {
     };
   }, []);
 
-  if (Platform.OS !== "web") return null;
+  if (Platform.OS !== "web" || !visible || !kind) return null;
 
   const dismiss = () => {
     setVisible(false);
@@ -135,18 +124,89 @@ export function PwaInstallPrompt() {
       await event.userChoice;
       dismiss();
     } catch {
-      // keep sheet open with manual instructions
+      // User dismissed the browser sheet — leave our button up.
     } finally {
       deferred.current = null;
-      setCanNativeInstall(false);
       setBusy(false);
     }
   };
 
-  const showNativeButton = mode === "native" || canNativeInstall;
-  const guideMode: PromptMode =
-    mode === "native" ? detectMode() : mode;
+  // Android: install control only — no instructional sheet.
+  if (kind === "android") {
+    return (
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          left: 16,
+          right: 16,
+          bottom: Math.max(insets.bottom, 12) + 8,
+          zIndex: 1000,
+          elevation: 12,
+        }}
+      >
+        <View
+          style={{
+            alignSelf: "center",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            borderRadius: 999,
+            backgroundColor: BrandColors.electionNavy,
+            paddingLeft: 6,
+            paddingRight: 4,
+            paddingVertical: 4,
+            shadowColor: "#000",
+            shadowOpacity: 0.22,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+          }}
+        >
+          <Pressable
+            onPress={() => void install()}
+            disabled={busy}
+            accessibilityLabel="Install app"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingVertical: 10,
+              paddingHorizontal: 14,
+              opacity: busy ? 0.75 : 1,
+            }}
+          >
+            <Download size={18} color="#ffffff" />
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 15,
+                color: "#ffffff",
+              }}
+            >
+              {busy ? "Installing…" : "Install"}
+            </AppText>
+          </Pressable>
+          <Pressable
+            onPress={dismiss}
+            hitSlop={8}
+            accessibilityLabel="Dismiss"
+            style={{
+              height: 36,
+              width: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(255,255,255,0.14)",
+            }}
+          >
+            <X size={16} color="#ffffff" />
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
+  // iOS: Safari has no install API — spell out Add to Home Screen.
   return (
     <Modal
       visible={visible}
@@ -158,7 +218,7 @@ export function PwaInstallPrompt() {
         style={{
           flex: 1,
           justifyContent: "flex-end",
-          backgroundColor: "rgba(15, 23, 41, 0.45)",
+          backgroundColor: "rgba(15, 23, 41, 0.4)",
         }}
       >
         <Pressable
@@ -169,63 +229,44 @@ export function PwaInstallPrompt() {
         <View
           style={{
             backgroundColor: "#ffffff",
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            paddingHorizontal: 22,
-            paddingTop: 18,
-            paddingBottom: Math.max(insets.bottom, 18) + 8,
-            gap: 14,
+            borderTopLeftRadius: 22,
+            borderTopRightRadius: 22,
+            paddingHorizontal: 20,
+            paddingTop: 14,
+            paddingBottom: Math.max(insets.bottom, 16) + 6,
+            gap: 12,
           }}
         >
           <View
             style={{
               alignSelf: "center",
-              width: 40,
+              width: 36,
               height: 4,
               borderRadius: 999,
               backgroundColor: "#D9DEE8",
-              marginBottom: 4,
             }}
           />
 
           <View
             style={{
               flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 14,
+              alignItems: "center",
+              justifyContent: "space-between",
             }}
           >
-            <Image
-              source={images.logo}
-              style={{ width: 56, height: 56, borderRadius: 14 }}
-              resizeMode="cover"
-            />
-            <View style={{ flex: 1, gap: 4 }}>
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_800ExtraBold",
-                  fontSize: 18,
-                  color: BrandColors.electionNavy,
-                }}
-              >
-                Install Election Watch
-              </AppText>
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_400Regular",
-                  fontSize: 14,
-                  lineHeight: 20,
-                  color: "#5B6475",
-                }}
-              >
-                Install this app on your phone for quick access to vote, live
-                results, and announcements — works like a normal app.
-              </AppText>
-            </View>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 17,
+                color: BrandColors.electionNavy,
+              }}
+            >
+              Add to Home Screen
+            </AppText>
             <Pressable
               onPress={dismiss}
               hitSlop={10}
-              accessibilityLabel="Close install prompt"
+              accessibilityLabel="Close"
               style={{
                 height: 32,
                 width: 32,
@@ -239,109 +280,128 @@ export function PwaInstallPrompt() {
             </Pressable>
           </View>
 
-          {!showNativeButton ? (
-            <View
-              style={{
-                borderRadius: 16,
-                backgroundColor: "#F4F6F9",
-                padding: 14,
-                gap: 8,
-              }}
-            >
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
-                  fontSize: 13,
-                  color: BrandColors.electionNavy,
-                }}
-              >
-                How to install
-              </AppText>
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_400Regular",
-                  fontSize: 13,
-                  lineHeight: 19,
-                  color: "#5B6475",
-                }}
-              >
-                {instructionsFor(guideMode)}
-              </AppText>
-            </View>
-          ) : null}
+          <AppText
+            style={{
+              fontFamily: "PlusJakartaSans_400Regular",
+              fontSize: 14,
+              lineHeight: 20,
+              color: "#5B6475",
+            }}
+          >
+            On iPhone, open this site in Safari, then:
+          </AppText>
 
-          <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
-            <Pressable
-              onPress={dismiss}
-              style={{
-                flex: 1,
-                borderRadius: 14,
-                paddingVertical: 14,
-                alignItems: "center",
-                backgroundColor: "#EEF1F6",
-              }}
-            >
-              <AppText
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View
                 style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
-                  fontSize: 15,
-                  color: "#3D4F6F",
-                }}
-              >
-                Not now
-              </AppText>
-            </Pressable>
-
-            {showNativeButton ? (
-              <Pressable
-                onPress={() => void install()}
-                disabled={busy}
-                style={{
-                  flex: 1.2,
-                  borderRadius: 14,
-                  paddingVertical: 14,
+                  height: 28,
+                  width: 28,
+                  borderRadius: 8,
+                  backgroundColor: "#EEF1F6",
                   alignItems: "center",
                   justifyContent: "center",
-                  flexDirection: "row",
-                  gap: 8,
-                  backgroundColor: BrandColors.electionNavy,
-                  opacity: busy ? 0.7 : 1,
                 }}
               >
-                <Download size={18} color="#ffffff" />
-                <AppText
-                  style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    fontSize: 15,
-                    color: "#ffffff",
-                  }}
-                >
-                  {busy ? "Opening…" : "Install app"}
-                </AppText>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={dismiss}
+                <Share size={15} color={BrandColors.electionNavy} />
+              </View>
+              <AppText
                 style={{
-                  flex: 1.2,
-                  borderRadius: 14,
-                  paddingVertical: 14,
+                  flex: 1,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 14,
+                  color: "#0f1729",
+                }}
+              >
+                Tap Share
+              </AppText>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View
+                style={{
+                  height: 28,
+                  width: 28,
+                  borderRadius: 8,
+                  backgroundColor: "#EEF1F6",
                   alignItems: "center",
-                  backgroundColor: BrandColors.electionNavy,
+                  justifyContent: "center",
                 }}
               >
                 <AppText
                   style={{
                     fontFamily: "PlusJakartaSans_700Bold",
-                    fontSize: 15,
-                    color: "#ffffff",
+                    fontSize: 12,
+                    color: BrandColors.electionNavy,
                   }}
                 >
-                  Got it
+                  2
                 </AppText>
-              </Pressable>
-            )}
+              </View>
+              <AppText
+                style={{
+                  flex: 1,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 14,
+                  color: "#0f1729",
+                }}
+              >
+                Choose Add to Home Screen
+              </AppText>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View
+                style={{
+                  height: 28,
+                  width: 28,
+                  borderRadius: 8,
+                  backgroundColor: "#EEF1F6",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 12,
+                    color: BrandColors.electionNavy,
+                  }}
+                >
+                  3
+                </AppText>
+              </View>
+              <AppText
+                style={{
+                  flex: 1,
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 14,
+                  color: "#0f1729",
+                }}
+              >
+                Tap Add
+              </AppText>
+            </View>
           </View>
+
+          <Pressable
+            onPress={dismiss}
+            style={{
+              marginTop: 4,
+              borderRadius: 14,
+              paddingVertical: 14,
+              alignItems: "center",
+              backgroundColor: BrandColors.electionNavy,
+            }}
+          >
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 15,
+                color: "#ffffff",
+              }}
+            >
+              Got it
+            </AppText>
+          </Pressable>
         </View>
       </View>
     </Modal>
