@@ -4,7 +4,11 @@ import { candidatePhotoFor } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
 import { ELECTION_TITLE, ELECTION_YEAR, type UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
-import { fetchPublicAppData } from "@/lib/api";
+import {
+  fetchPublicAppData,
+  fetchPublicElections,
+  type PublicElectionSummary,
+} from "@/lib/api";
 import {
   filterPositionsForUnion,
   isPositionAllowedForUnion,
@@ -20,22 +24,53 @@ export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
 };
 
 /**
- * Years that actually exist per union (API / seeded).
- * Do not list placeholder years for unions with no election created.
+ * Offline seed years only. Live years come from `/api/public/elections`.
  */
-export const ELECTION_YEARS_BY_UNION: Record<string, string[]> = {
+const SEED_YEARS_BY_UNION: Record<string, string[]> = {
   UTGSU: ["2026", "2025"],
 };
 
-export function yearsForUnion(union: string): string[] {
-  return ELECTION_YEARS_BY_UNION[union.trim().toUpperCase()] ?? [];
+function mergeYearLists(...lists: string[][]): string[] {
+  const set = new Set<string>();
+  for (const list of lists) {
+    for (const y of list) {
+      if (y.trim()) set.add(y.trim());
+    }
+  }
+  return [...set].sort((a, b) => b.localeCompare(a));
 }
 
-/** @deprecated Prefer yearsForUnion(selectedUnion). */
-export const AVAILABLE_ELECTION_YEARS = ELECTION_YEARS_BY_UNION.UTGSU ?? [
-  "2026",
-  "2025",
-];
+function yearsMapFromCatalog(
+  catalog: PublicElectionSummary[],
+): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+  for (const e of catalog) {
+    const type = e.type.trim().toUpperCase();
+    if (!type) continue;
+    if (!map[type]) map[type] = [];
+    if (!map[type].includes(e.year)) map[type].push(e.year);
+  }
+  for (const key of Object.keys(map)) {
+    map[key] = mergeYearLists(map[key]!, SEED_YEARS_BY_UNION[key] ?? []);
+  }
+  // Keep seeded UTGSU years available offline even if catalog is empty.
+  if (!map.UTGSU) {
+    map.UTGSU = [...(SEED_YEARS_BY_UNION.UTGSU ?? [])];
+  }
+  return map;
+}
+
+function pickDefaultElection(
+  catalog: PublicElectionSummary[],
+): { union: string; year: string } | null {
+  const open =
+    catalog.find((e) => e.votingOpen) ??
+    catalog.find((e) => e.status === "open");
+  if (open) {
+    return { union: open.type.trim().toUpperCase(), year: open.year };
+  }
+  return null;
+}
 
 type PublicStore = {
   selectedYear: string;
@@ -48,10 +83,33 @@ type PublicStore = {
   cachedAt: string | null;
   /** After first API resolve, honor the user's year/union dropdown choice. */
   hasResolvedDefaultYear: boolean;
+  /** Live years per union from the public elections catalog. */
+  yearsByUnion: Record<string, string[]>;
+  electionCatalog: PublicElectionSummary[];
   setSelectedYear: (year: string) => void;
   setSelectedUnion: (union: string) => void;
   refresh: () => Promise<void>;
 };
+
+export function yearsForUnion(
+  union: string,
+  yearsByUnion?: Record<string, string[]>,
+): string[] {
+  const key = union.trim().toUpperCase();
+  if (yearsByUnion && Object.keys(yearsByUnion).length > 0) {
+    return yearsByUnion[key] ?? [];
+  }
+  return SEED_YEARS_BY_UNION[key] ?? [];
+}
+
+/** @deprecated Prefer yearsForUnion(selectedUnion). */
+export const AVAILABLE_ELECTION_YEARS = SEED_YEARS_BY_UNION.UTGSU ?? [
+  "2026",
+  "2025",
+];
+
+/** @deprecated Prefer store yearsByUnion. */
+export const ELECTION_YEARS_BY_UNION = SEED_YEARS_BY_UNION;
 
 function emptySnapshot(year: string, union: string): UserAppData {
   return {
@@ -144,14 +202,15 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   error: null,
   cachedAt: null,
   hasResolvedDefaultYear: false,
+  yearsByUnion: { ...SEED_YEARS_BY_UNION },
+  electionCatalog: [],
 
   setSelectedYear: (year) => {
     const union = get().selectedUnion;
-    const allowed = yearsForUnion(union);
+    const allowed = yearsForUnion(union, get().yearsByUnion);
     if (allowed.length > 0 && !allowed.includes(year)) return;
     set({
       selectedYear: year,
-      // Swap slate immediately so unions never flash across each other.
       data: snapshotFor(union, year),
       source: "cache",
       cachedAt: null,
@@ -163,7 +222,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   },
 
   setSelectedUnion: (union) => {
-    const allowed = yearsForUnion(union);
+    const allowed = yearsForUnion(union, get().yearsByUnion);
     const currentYear = get().selectedYear;
     const year =
       allowed.find((y) => y === currentYear) ?? allowed[0] ?? "";
@@ -189,12 +248,48 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     refreshAbort = new AbortController();
     const { signal } = refreshAbort;
 
-    const state = get();
-    const requestYear = state.selectedYear;
-    const requestUnion = state.selectedUnion;
-    const allowed = yearsForUnion(requestUnion);
+    set({ isLoading: true, error: null });
 
-    // No election created for this union — keep empty slate, skip API.
+    let catalog = get().electionCatalog;
+    let yearsByUnion = get().yearsByUnion;
+    try {
+      const res = await fetchPublicElections(signal);
+      if (generation !== refreshGeneration) return;
+      catalog = res.elections;
+      yearsByUnion = yearsMapFromCatalog(catalog);
+    } catch {
+      // Keep prior / seed years when catalog is unreachable (offline).
+      if (generation !== refreshGeneration) return;
+    }
+
+    let requestUnion = get().selectedUnion;
+    let requestYear = get().selectedYear;
+    let resolvedDefault = get().hasResolvedDefaultYear;
+
+    // First load: land on the open election, not hardcoded UTGSU 2026.
+    if (!resolvedDefault) {
+      const picked = pickDefaultElection(catalog);
+      if (picked) {
+        requestUnion = picked.union;
+        requestYear = picked.year;
+      }
+      resolvedDefault = true;
+    }
+
+    const allowed = yearsForUnion(requestUnion, yearsByUnion);
+    if (allowed.length > 0 && !allowed.includes(requestYear)) {
+      requestYear = allowed[0]!;
+    }
+
+    set({
+      electionCatalog: catalog,
+      yearsByUnion,
+      selectedUnion: requestUnion,
+      selectedYear: requestYear,
+      hasResolvedDefaultYear: resolvedDefault,
+    });
+
+    // No election for this union/year — empty slate.
     if (allowed.length === 0 || !allowed.includes(requestYear)) {
       set({
         data: emptySnapshot(requestYear, requestUnion),
@@ -202,14 +297,11 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         cachedAt: null,
         isLoading: false,
         error: null,
-        hasResolvedDefaultYear: true,
       });
       return;
     }
 
-    set({ isLoading: true, error: null });
     try {
-      // Always scope by both union and year so same-year races stay separate.
       const res = await fetchPublicAppData({
         year: requestYear,
         type: requestUnion,
@@ -231,7 +323,6 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
           cachedAt: null,
           isLoading: false,
           error: "Loaded election did not match your union/year selection",
-          hasResolvedDefaultYear: true,
         });
         return;
       }
@@ -240,14 +331,11 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       const cachedAt = new Date().toISOString();
       void setCachedAppData(requestUnion, requestYear, merged);
       set({
-        selectedYear: requestYear,
-        selectedUnion: requestUnion,
         data: merged,
         source: "api",
         cachedAt,
         isLoading: false,
         error: null,
-        hasResolvedDefaultYear: true,
       });
     } catch (err) {
       if (signal.aborted || generation !== refreshGeneration) return;
@@ -268,7 +356,6 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
           cachedAt: cached.cachedAt,
           isLoading: false,
           error: null,
-          hasResolvedDefaultYear: true,
         });
         return;
       }
@@ -279,7 +366,6 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         cachedAt: null,
         isLoading: false,
         error: err instanceof Error ? err.message : "Failed to load app data",
-        hasResolvedDefaultYear: true,
       });
     }
   },

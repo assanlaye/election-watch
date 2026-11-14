@@ -35,7 +35,7 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
 import { getPositionRank } from "@/lib/positions";
 import { useBallotStore } from "@/store/ballotStore";
-import { yearsForUnion } from "@/store/publicStore";
+import { usePublicStore, yearsForUnion } from "@/store/publicStore";
 
 /** From assets/icons/registered-voters.svg — fill follows theme like Total Votes. */
 function RegisteredVotersIcon({
@@ -124,13 +124,14 @@ export default function HomeScreen() {
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
 
+  const yearsByUnion = usePublicStore((s) => s.yearsByUnion);
   const years = useMemo(() => {
-    const list = yearsForUnion(selectedUnion || ELECTION_TITLE);
+    const list = yearsForUnion(selectedUnion || ELECTION_TITLE, yearsByUnion);
     if (list.length === 0) {
       return [{ value: "", label: "No election", disabled: true }];
     }
     return list.map((y) => ({ value: y, label: y, disabled: false }));
-  }, [selectedUnion]);
+  }, [selectedUnion, yearsByUnion]);
 
   const [activeTab, setActiveTab] = useState<"overview" | "results">("overview");
   const [facultySearch, setFacultySearch] = useState("");

@@ -148,35 +148,28 @@ export async function findElectionForPublic(params?: {
     });
   }
 
-  // Default (no params): UTGSU first — never hand the home screen ITCA by accident.
+  // Default (no params): prefer any currently open race, then latest closed.
   const now = new Date();
-  const utgsuVotingOpen = await prisma.election.findFirst({
+  const votingOpen = await prisma.election.findFirst({
     where: {
       status: "open",
       resultsPublishedAt: null,
       closesAt: { gt: now },
-      ...unionMatchClause("UTGSU"),
     },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
     include: electionInclude,
   });
-  if (utgsuVotingOpen) return utgsuVotingOpen;
+  if (votingOpen) return votingOpen;
 
-  const utgsuOpen = await prisma.election.findFirst({
-    where: { status: "open", ...unionMatchClause("UTGSU") },
+  const anyOpen = await prisma.election.findFirst({
+    where: { status: "open" },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
     include: electionInclude,
   });
-  if (utgsuOpen) return utgsuOpen;
-
-  const utgsuAny = await prisma.election.findFirst({
-    where: unionMatchClause("UTGSU"),
-    orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
-    include: electionInclude,
-  });
-  if (utgsuAny) return utgsuAny;
+  if (anyOpen) return anyOpen;
 
   return prisma.election.findFirst({
+    where: { status: { in: ["open", "closed"] } },
     orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
     include: electionInclude,
   });

@@ -13,6 +13,30 @@ export type PublicAppDataResponse = {
   source: "api";
 };
 
+export type PublicElectionSummary = {
+  id: string;
+  title: string;
+  year: string;
+  type: string;
+  status: string;
+  closesAt: string | null;
+  votingOpen: boolean;
+};
+
+/** Open + closed races for Home union/year filters (draft stays admin-only). */
+export async function fetchPublicElections(signal?: AbortSignal) {
+  const url = new URL(`${apiBaseUrl()}/api/public/elections`);
+  const res = await fetch(url.toString(), {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Public elections failed (${res.status})`);
+  }
+  return (await res.json()) as { elections: PublicElectionSummary[] };
+}
+
 export async function fetchPublicAppData(params?: {
   year?: string;
   type?: string;
