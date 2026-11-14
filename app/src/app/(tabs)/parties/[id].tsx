@@ -195,7 +195,10 @@ export default function PartyDetailScreen() {
         name: fromCatalog?.name ?? camp.name,
         shortName: fromCatalog?.shortName ?? camp.shortName ?? camp.name,
         motto: fromCatalog?.motto ?? camp.motto,
-        color: fromCatalog?.color ?? camp.color,
+        color:
+          fromCatalog?.color ??
+          getPartyColor(camp.name) ??
+          camp.color,
         logo: fromCatalog?.logo,
         logoGallery: fromCatalog?.logoGallery,
         matchNames: fromCatalog?.matchNames ?? [

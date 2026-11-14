@@ -19,25 +19,49 @@ export const INDEPENDENT_COLORS = [
   "#ea580c",
 ] as const;
 
-/** Known party display colors (UTGSU + ITCA dummy camps). */
+export const TEAM_RED = "#d50000";
+export const TEAM_BLUE = "#1565c0";
+
+/** Known party display colors (UTGSU + ITCA). */
 export const PARTY_COLOR_BY_NAME: Record<string, string> = {
   Alliance: BrandColors.alliance,
   Coalition: BrandColors.coalition,
-  "Team Red": "#d50000",
-  "Team Blue": "#1565c0",
+  "Team Red": TEAM_RED,
+  "Team Blue": TEAM_BLUE,
   // Legacy ITCA names (pre-rename)
-  "Team Dynamic": "#d50000",
-  "Innovation and Excellence Team": "#1565c0",
+  "Team Dynamic": TEAM_RED,
+  "Team Alliance": TEAM_RED,
+  "Innovation and Excellence Team": TEAM_BLUE,
 };
 
+/**
+ * Resolve display color for a party/camp name.
+ * Team Red → red, Team Blue → blue (also matches short names / legacy labels).
+ */
 export function getPartyColor(partyName: string | undefined | null): string | null {
   if (!partyName) return null;
-  const direct = PARTY_COLOR_BY_NAME[partyName];
+  const trimmed = partyName.trim();
+  const direct = PARTY_COLOR_BY_NAME[trimmed];
   if (direct) return direct;
+
   const key = Object.keys(PARTY_COLOR_BY_NAME).find(
-    (name) => name.toLowerCase() === partyName.trim().toLowerCase(),
+    (name) => name.toLowerCase() === trimmed.toLowerCase(),
   );
-  return key ? PARTY_COLOR_BY_NAME[key]! : null;
+  if (key) return PARTY_COLOR_BY_NAME[key]!;
+
+  const lower = trimmed.toLowerCase();
+  // Name-based: anything with "red" / "blue" (ITCA Team Red / Team Blue).
+  if (/\bred\b/.test(lower) || lower.includes("team red")) return TEAM_RED;
+  if (/\bblue\b/.test(lower) || lower.includes("team blue")) return TEAM_BLUE;
+  if (lower.includes("dynamic") || lower.includes("alliance")) {
+    // Only treat as red for ITCA-style names, not UTGSU "Alliance" (already mapped).
+    if (lower.includes("team") || lower.includes("dynamic")) return TEAM_RED;
+  }
+  if (lower.includes("innovation") || lower.includes("excellence")) {
+    return TEAM_BLUE;
+  }
+
+  return null;
 }
 
 export function getCandidateBarColor(

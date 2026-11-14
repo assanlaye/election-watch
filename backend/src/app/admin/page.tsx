@@ -307,13 +307,26 @@ export default function DashboardPage() {
   );
   const partyVoteSource =
     presidentRace.length > 0 ? presidentRace : data.topCandidates;
-  const partyColorByName: Record<string, string> = {
-    Alliance: "#d50000",
-    Coalition: "#1565c0",
-    "Team Red": "#d50000",
-    "Team Blue": "#1565c0",
-    "Team Dynamic": "#d50000",
-    "Innovation and Excellence Team": "#1565c0",
+  const resolvePartyColor = (name: string) => {
+    const key = name.trim();
+    const known: Record<string, string> = {
+      Alliance: "#d50000",
+      Coalition: "#1565c0",
+      "Team Red": "#d50000",
+      "Team Blue": "#1565c0",
+      "Team Dynamic": "#d50000",
+      "Team Alliance": "#d50000",
+      "Innovation and Excellence Team": "#1565c0",
+    };
+    if (known[key]) return known[key]!;
+    const lower = key.toLowerCase();
+    if (/\bred\b/.test(lower) || lower.includes("team red")) return "#d50000";
+    if (/\bblue\b/.test(lower) || lower.includes("team blue")) return "#1565c0";
+    if (lower.includes("dynamic") || lower.includes("alliance")) return "#d50000";
+    if (lower.includes("innovation") || lower.includes("excellence")) {
+      return "#1565c0";
+    }
+    return "#162B5A";
   };
 
   const partyTotals = partyVoteSource.reduce(
@@ -345,7 +358,7 @@ export default function DashboardPage() {
       name,
       votes: partyTotals[name] || 0,
       seats: seatsLeading[name] || 0,
-      color: partyColorByName[name] || "#162B5A",
+      color: resolvePartyColor(name),
     }))
     .sort((a, b) => b.votes - a.votes || b.seats - a.seats);
 

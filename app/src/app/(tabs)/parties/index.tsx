@@ -99,7 +99,9 @@ export default function PartiesScreen() {
         name: camp.name,
         shortName: camp.shortName || toShortName(camp.name),
         logo,
-        placeholderBg: camp.color || getPartyColor(camp.name) || undefined,
+        // Name wins over stored camp.color so Team Red/Blue never drift.
+        placeholderBg:
+          getPartyColor(camp.name) || camp.color || undefined,
         placeholderText: camp.shortName || camp.name,
       });
     }

@@ -172,7 +172,11 @@ function getPartyColor(party: string | undefined | null) {
   const key = Object.keys(PARTY_COLORS).find(
     (name) => name.toLowerCase() === party.trim().toLowerCase(),
   );
-  return key ? PARTY_COLORS[key]! : null;
+  if (key) return PARTY_COLORS[key]!;
+  const lower = party.trim().toLowerCase();
+  if (/\bred\b/.test(lower) || lower.includes("team red")) return TEAM_RED;
+  if (/\bblue\b/.test(lower) || lower.includes("team blue")) return TEAM_BLUE;
+  return null;
 }
 
 function getCandidateColor(
