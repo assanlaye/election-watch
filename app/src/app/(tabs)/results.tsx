@@ -199,11 +199,12 @@ export default function ResultsScreen() {
                       ) as DimensionValue;
                       const useDarkTextOnBar =
                         barColor === "#facc15" || barColor === "#9ca3af";
-                      // Tiny/zero fills can't hold white label text — sit on the track.
-                      const labelOutside =
-                        !barsReady ||
-                        candidate.votes <= 0 ||
-                        finalFillWidth < 22;
+                      // Label sits on the fill only when the bar is wide enough;
+                      // otherwise it stays on the grey track in the bar color.
+                      const labelOnBar =
+                        barsReady &&
+                        candidate.votes > 0 &&
+                        finalFillWidth >= 36;
                       const label = `${animatedVotes.toLocaleString()}(${pct}%)`;
 
                       return (
@@ -227,43 +228,54 @@ export default function ResultsScreen() {
                             }}
                           >
                             <View
-                              className="h-full"
+                              className="h-full flex-row items-center justify-end"
                               style={{
                                 width,
                                 minWidth:
                                   barsReady && finalFillWidth > 0 ? 2 : 0,
                                 backgroundColor: barColor,
-                              }}
-                            />
-                            <View
-                              pointerEvents="none"
-                              style={{
-                                position: "absolute",
-                                left: 0,
-                                right: 0,
-                                top: 0,
-                                bottom: 0,
-                                paddingHorizontal: 10,
-                                justifyContent: "center",
-                                alignItems: labelOutside
-                                  ? "flex-start"
-                                  : "flex-end",
+                                paddingHorizontal: labelOnBar ? 10 : 0,
                               }}
                             >
-                              <AppText
-                                className="text-sm leading-none"
-                                style={{
-                                  fontFamily: "PlusJakartaSans_700Bold",
-                                  color: labelOutside
-                                    ? colors.mutedForeground
-                                    : useDarkTextOnBar
+                              {labelOnBar ? (
+                                <AppText
+                                  className="text-sm leading-none"
+                                  style={{
+                                    fontFamily: "PlusJakartaSans_700Bold",
+                                    color: useDarkTextOnBar
                                       ? "#111111"
                                       : "#ffffff",
+                                  }}
+                                >
+                                  {label}
+                                </AppText>
+                              ) : null}
+                            </View>
+                            {!labelOnBar ? (
+                              <View
+                                pointerEvents="none"
+                                style={{
+                                  position: "absolute",
+                                  left: 0,
+                                  right: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  paddingHorizontal: 10,
+                                  justifyContent: "center",
+                                  alignItems: "flex-end",
                                 }}
                               >
-                                {label}
-                              </AppText>
-                            </View>
+                                <AppText
+                                  className="text-sm leading-none"
+                                  style={{
+                                    fontFamily: "PlusJakartaSans_700Bold",
+                                    color: barColor,
+                                  }}
+                                >
+                                  {label}
+                                </AppText>
+                              </View>
+                            ) : null}
                           </View>
                         </View>
                       );

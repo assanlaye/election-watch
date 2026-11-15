@@ -818,8 +818,10 @@ export default function HomeScreen() {
                   const width = (
                     barsReady ? `${finalBarWidth}%` : "0%"
                   ) as DimensionValue;
-                  const labelOutside =
-                    !barsReady || candidate.votes <= 0 || finalBarWidth < 18;
+                  const useDarkTextOnBar =
+                    barColor === "#facc15" || barColor === "#9ca3af";
+                  const labelOnBar =
+                    barsReady && candidate.votes > 0 && finalBarWidth >= 36;
 
                   return (
                     <Pressable
@@ -861,40 +863,53 @@ export default function HomeScreen() {
                         }}
                       >
                         <View
-                          className="h-full"
+                          className="h-full flex-row items-center justify-end"
                           style={{
                             width,
                             minWidth: barsReady && finalBarWidth > 0 ? 2 : 0,
                             backgroundColor: barColor,
-                          }}
-                        />
-                        <View
-                          pointerEvents="none"
-                          style={{
-                            position: "absolute",
-                            left: 0,
-                            right: 0,
-                            top: 0,
-                            bottom: 0,
-                            paddingHorizontal: 10,
-                            justifyContent: "center",
-                            alignItems: labelOutside
-                              ? "flex-start"
-                              : "flex-end",
+                            paddingHorizontal: labelOnBar ? 10 : 0,
                           }}
                         >
-                          <AppText
-                            className="text-xs leading-none"
+                          {labelOnBar ? (
+                            <AppText
+                              className="text-xs leading-none"
+                              style={{
+                                fontFamily: "PlusJakartaSans_700Bold",
+                                color: useDarkTextOnBar
+                                  ? "#111111"
+                                  : "#ffffff",
+                              }}
+                            >
+                              {animatedVotes.toLocaleString()}
+                            </AppText>
+                          ) : null}
+                        </View>
+                        {!labelOnBar ? (
+                          <View
+                            pointerEvents="none"
                             style={{
-                              fontFamily: "PlusJakartaSans_700Bold",
-                              color: labelOutside
-                                ? colors.mutedForeground
-                                : "#ffffff",
+                              position: "absolute",
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              paddingHorizontal: 10,
+                              justifyContent: "center",
+                              alignItems: "flex-end",
                             }}
                           >
-                            {animatedVotes.toLocaleString()}
-                          </AppText>
-                        </View>
+                            <AppText
+                              className="text-xs leading-none"
+                              style={{
+                                fontFamily: "PlusJakartaSans_700Bold",
+                                color: barColor,
+                              }}
+                            >
+                              {animatedVotes.toLocaleString()}
+                            </AppText>
+                          </View>
+                        ) : null}
                       </View>
                     </Pressable>
                   );
