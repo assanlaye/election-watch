@@ -24,7 +24,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
 import { images } from "@/constants/images";
-import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 
@@ -39,6 +38,7 @@ export function UserProfileButton() {
   const { user } = useUser();
   const { signOut } = useAuth();
   const { colors, isDark } = useThemeColors();
+  const accent = colors.primary;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearCastForTesting = useBallotStore((s) => s.clearCastForTesting);
@@ -227,7 +227,7 @@ export function UserProfileButton() {
             style={{
               fontFamily: "PlusJakartaSans_700Bold",
               fontSize: 14,
-              color: BrandColors.electionNavy,
+              color: accent,
             }}
           >
             {initial}
@@ -299,7 +299,7 @@ export function UserProfileButton() {
                   }}
                 >
                   {uploading ? (
-                    <ActivityIndicator color={BrandColors.electionNavy} />
+                    <ActivityIndicator color={accent} />
                   ) : imageUrl ? (
                     <Image
                       source={{ uri: imageUrl }}
@@ -310,7 +310,7 @@ export function UserProfileButton() {
                       style={{
                         fontFamily: "PlusJakartaSans_800ExtraBold",
                         fontSize: 32,
-                        color: BrandColors.electionNavy,
+                        color: accent,
                       }}
                     >
                       {initial}
@@ -326,7 +326,7 @@ export function UserProfileButton() {
                     width: 28,
                     height: 28,
                     borderRadius: 14,
-                    backgroundColor: BrandColors.electionNavy,
+                    backgroundColor: accent,
                     borderWidth: 2,
                     borderColor: colors.card,
                     alignItems: "center",
@@ -365,7 +365,7 @@ export function UserProfileButton() {
               <View
                 style={{
                   borderRadius: 18,
-                  backgroundColor: "#ffffff",
+                  backgroundColor: isDark ? colors.muted : "#ffffff",
                   overflow: "hidden",
                   borderWidth: StyleSheet.hairlineWidth,
                   borderColor: colors.border,
@@ -401,7 +401,7 @@ export function UserProfileButton() {
                           style={{
                             width: 22,
                             height: 22,
-                            tintColor: BrandColors.electionNavy,
+                            tintColor: accent,
                           }}
                           resizeMode="contain"
                         />
@@ -446,9 +446,7 @@ export function UserProfileButton() {
                     textAlign: "center",
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     fontSize: 14,
-                    color: hasCast
-                      ? BrandColors.electionNavy
-                      : colors.mutedForeground,
+                    color: hasCast ? accent : colors.mutedForeground,
                     paddingVertical: 4,
                   }}
                 >
