@@ -51,8 +51,8 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
   ]);
 
   await writeAudit({
-    actorId: ctx.admin.id,
-    actorUsername: ctx.admin.username,
+    actorId: ctx.userId,
+    actorUsername: ctx.session.username,
     action: "election.reset_ballots",
     entityType: "Election",
     entityId: id,
