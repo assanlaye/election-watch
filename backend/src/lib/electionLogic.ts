@@ -12,9 +12,34 @@ import {
 } from "@prisma/client";
 
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
-import { isPositionAllowedForElection } from "@/lib/electionRules";
+import {
+  canonicalizePosition,
+  isPositionAllowedForElection,
+} from "@/lib/electionRules";
 import { prisma, withDb } from "@/lib/prisma";
 import { formatYearLevel } from "@/lib/yearLevel";
+
+/** Fix common seat-name typos in DB so ballot + catalog stay aligned. */
+export async function normalizeStoredCandidatePositions(electionId: string) {
+  const rows = await prisma.candidate.findMany({
+    where: { electionId },
+    select: { id: true, position: true },
+  });
+  const updates = rows
+    .map((r) => ({
+      id: r.id,
+      from: r.position,
+      next: canonicalizePosition(r.position),
+    }))
+    .filter((r) => r.from !== r.next);
+  for (const u of updates) {
+    await prisma.candidate.update({
+      where: { id: u.id },
+      data: { position: u.next },
+    });
+  }
+  return updates.length;
+}
 
 export type UserAppData = {
   candidates: PublicCandidate[];
@@ -415,7 +440,9 @@ export function projectUserAppData(
     (published || election.status === "open");
 
   const candidates: PublicCandidate[] = election.candidates
-    .filter((c) => isPositionAllowedForElection(election, c.position))
+    .filter((c) =>
+      isPositionAllowedForElection(election, canonicalizePosition(c.position)),
+    )
     .map((c) => {
       let achievements: unknown[] = [];
       try {
@@ -439,7 +466,7 @@ export function projectUserAppData(
       return {
         id: c.id,
         name: c.name,
-        position: c.position,
+        position: canonicalizePosition(c.position),
         department: c.department,
         faculty: c.faculty,
         party: c.party,

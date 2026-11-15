@@ -35,7 +35,11 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { recordAppSignup } from "@/lib/api";
 import { getCandidateBarColor } from "@/lib/partyColors";
-import { getPositionRank } from "@/lib/positions";
+import {
+  canonicalizePosition,
+  getPositionRank,
+  positionsMatch,
+} from "@/lib/positions";
 import { useBallotStore } from "@/store/ballotStore";
 import { usePublicStore, yearsForUnion } from "@/store/publicStore";
 
@@ -174,15 +178,23 @@ export default function HomeScreen() {
     })();
   }, [getToken, homeUnitCode, isSignedIn]);
 
-  const leaderboardPositions = useMemo(
-    () =>
-      [...positions]
-        .filter((position) =>
-          candidates.some((candidate) => candidate.position === position),
-        )
-        .sort((a, b) => getPositionRank(a) - getPositionRank(b)),
-    [candidates, positions],
-  );
+  const leaderboardPositions = useMemo(() => {
+    const seen = new Set<string>();
+    const fromCandidates: string[] = [];
+    for (const candidate of candidates) {
+      const pos = candidate.position?.trim();
+      if (!pos) continue;
+      const key = canonicalizePosition(pos).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // Prefer catalog spelling when it matches; otherwise keep DB label.
+      const catalog = positions.find((p) => positionsMatch(p, pos));
+      fromCandidates.push(catalog ?? pos);
+    }
+    return fromCandidates.sort(
+      (a, b) => getPositionRank(a) - getPositionRank(b) || a.localeCompare(b),
+    );
+  }, [candidates, positions]);
 
   const nextPosition = useCallback(() => {
     setActivePositionIndex((prev) =>
@@ -236,7 +248,7 @@ export default function HomeScreen() {
 
   const currentPosition = leaderboardPositions[activePositionIndex];
   const positionCandidates = [...candidates]
-    .filter((c) => c.position === currentPosition)
+    .filter((c) => positionsMatch(c.position, currentPosition ?? ""))
     .sort((a, b) => b.votes - a.votes);
   const maxVotes = positionCandidates[0]?.votes || 1;
 

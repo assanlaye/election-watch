@@ -9,6 +9,10 @@ import {
 } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
 import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
+import {
+  canonicalizePosition,
+  positionsMatch,
+} from "@/lib/electionRules";
 import { hashVoterKey } from "@/lib/electionLogic";
 import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
@@ -224,16 +228,20 @@ export async function POST(req: NextRequest) {
     where: { electionId: election.id },
     select: { id: true, position: true },
   });
-  const byPosition = new Map(
-    candidates.map((c) => [c.position, new Set<string>()]),
-  );
+  // Index by canonical seat name so "Logistic" / "Logistics" both validate.
+  const byPosition = new Map<string, Set<string>>();
   for (const c of candidates) {
-    byPosition.get(c.position)?.add(c.id);
+    const key = canonicalizePosition(c.position).toLowerCase();
+    const set = byPosition.get(key) ?? new Set<string>();
+    set.add(c.id);
+    byPosition.set(key, set);
   }
 
   const selections = parsed.data.selections;
+  const normalizedSelections: Record<string, string> = {};
   for (const [position, candidateId] of Object.entries(selections)) {
-    const allowed = byPosition.get(position);
+    const key = canonicalizePosition(position).toLowerCase();
+    const allowed = byPosition.get(key);
     if (!allowed?.has(candidateId)) {
       return withCors(
         req,
@@ -243,6 +251,11 @@ export async function POST(req: NextRequest) {
         ),
       );
     }
+    // Persist the candidate's actual DB position label so tallies stay consistent.
+    const matched = candidates.find(
+      (c) => c.id === candidateId && positionsMatch(c.position, position),
+    );
+    normalizedSelections[matched?.position ?? position] = candidateId;
   }
 
   try {
@@ -251,7 +264,7 @@ export async function POST(req: NextRequest) {
         electionId: election.id,
         stationId: station.id,
         voterKeyHash,
-        selectionsJson: JSON.stringify(selections),
+        selectionsJson: JSON.stringify(normalizedSelections),
       },
     });
 

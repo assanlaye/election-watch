@@ -26,6 +26,31 @@ const ITCA_EXTRA_POSITION_SET = new Set<string>(
   ITCA_EXTRA_POSITIONS.map((p) => p.trim().toLowerCase()),
 );
 
+/** Collapse common admin typos so ballot seats match the POSITIONS catalog. */
+export function canonicalizePosition(position: string): string {
+  const raw = position.trim().replace(/\s+/g, " ");
+  const key = raw.toLowerCase();
+  const aliases: Record<string, string> = {
+    "technical & logistic minister": "Technical & Logistics Minister",
+    "technical and logistic minister": "Technical & Logistics Minister",
+    "technical & logistics minister": "Technical & Logistics Minister",
+    "technical and logistics minister": "Technical & Logistics Minister",
+    "information & communication minister":
+      "Information & Communications Minister",
+    "information and communications minister":
+      "Information & Communications Minister",
+    "gender & health": "Gender & Health Minister",
+  };
+  return aliases[key] ?? raw;
+}
+
+export function positionsMatch(a: string, b: string): boolean {
+  return (
+    canonicalizePosition(a).toLowerCase() ===
+    canonicalizePosition(b).toLowerCase()
+  );
+}
+
 export function isItcaElection(election: {
   type?: string | null;
   title?: string | null;
@@ -39,7 +64,7 @@ export function isPositionAllowedForElection(
   election: { type?: string | null; title?: string | null },
   position: string,
 ) {
-  const key = position.trim().toLowerCase();
+  const key = canonicalizePosition(position).toLowerCase();
   if (isItcaElection(election)) {
     return !ITCA_EXCLUDED_POSITION_SET.has(key);
   }
@@ -65,7 +90,7 @@ export function resolvePositionForElection(
   election: { type?: string | null; title?: string | null },
   positionInput: string | null | undefined,
 ): { position: string; error?: string } {
-  const position = (positionInput || "").trim();
+  const position = canonicalizePosition(positionInput || "");
   if (!position) {
     return { position: "", error: "Position is required." };
   }

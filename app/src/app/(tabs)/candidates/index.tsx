@@ -12,7 +12,7 @@ import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { TABLET_MIN } from "@/lib/layout";
-import { getPositionRank } from "@/lib/positions";
+import { getPositionRank, positionsMatch } from "@/lib/positions";
 
 export default function CandidatesScreen() {
   const router = useRouter();
@@ -39,7 +39,7 @@ export default function CandidatesScreen() {
     () =>
       positions.reduce<Record<string, typeof candidates>>((acc, position) => {
         acc[position] = candidates
-          .filter((c) => c.position === position)
+          .filter((c) => positionsMatch(c.position, position))
           .sort((a, b) => b.votes - a.votes);
         return acc;
       }, {}),
@@ -56,7 +56,7 @@ export default function CandidatesScreen() {
       });
     }
     return [...candidates]
-      .filter((c) => c.position === activePosition)
+      .filter((c) => positionsMatch(c.position, activePosition))
       .sort((a, b) => b.votes - a.votes);
   }, [activePosition, candidates]);
 

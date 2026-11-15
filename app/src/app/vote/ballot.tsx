@@ -20,13 +20,18 @@ import { PillArrowButton } from "@/components/PillArrowButton";
 import { VoteCandidateCard } from "@/components/VoteCandidateCard";
 import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
-import { POSITIONS, type Candidate, type UserAppData } from "@/data/types";
+import { type Candidate, type UserAppData } from "@/data/types";
 import {
   fetchPublicAppData,
   fetchVoterEligibility,
   type VoterEligibility,
 } from "@/lib/api";
-import { isPositionAllowedForUnion } from "@/lib/positions";
+import {
+  canonicalizePosition,
+  getPositionRank,
+  isPositionAllowedForUnion,
+  positionsMatch,
+} from "@/lib/positions";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
@@ -162,21 +167,31 @@ export default function VoteBallotScreen() {
   }, [electionId, cast, matNumber]);
 
   const electionType = ballotData?.electionType ?? "";
-  const ballotPositions = useMemo(
-    () =>
-      POSITIONS.filter(
-        (position) =>
-          isPositionAllowedForUnion(electionType, position) &&
-          candidates.some((c) => c.position === position),
-      ),
-    [candidates, electionType],
-  );
+  // Use the positions that actually exist on candidates (DB labels), not only
+  // the hardcoded POSITIONS spelling — e.g. "Logistic" vs "Logistics".
+  const ballotPositions = useMemo(() => {
+    const seen = new Set<string>();
+    const fromCandidates: string[] = [];
+    for (const c of candidates) {
+      const pos = c.position?.trim();
+      if (!pos) continue;
+      if (!isPositionAllowedForUnion(electionType, pos)) continue;
+      const key = canonicalizePosition(pos).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      fromCandidates.push(pos);
+    }
+    return fromCandidates.sort(
+      (a, b) =>
+        getPositionRank(a) - getPositionRank(b) || a.localeCompare(b),
+    );
+  }, [candidates, electionType]);
 
   const currentPosition = ballotPositions[positionIndex];
   const positionCandidates = useMemo(
     () =>
       currentPosition
-        ? candidates.filter((c) => c.position === currentPosition)
+        ? candidates.filter((c) => positionsMatch(c.position, currentPosition))
         : [],
     [candidates, currentPosition],
   );

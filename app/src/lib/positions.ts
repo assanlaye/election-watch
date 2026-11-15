@@ -40,7 +40,34 @@ const ITCA_EXTRA_POSITION_SET = new Set<string>(
 );
 
 export const getPositionRank = (position: string) =>
-  POSITION_RANK[position] ?? 999;
+  POSITION_RANK[position] ??
+  POSITION_RANK[canonicalizePosition(position)] ??
+  999;
+
+/** Collapse common admin typos so ballot seats still match DB labels. */
+export function canonicalizePosition(position: string): string {
+  const raw = position.trim().replace(/\s+/g, " ");
+  const key = raw.toLowerCase();
+  const aliases: Record<string, string> = {
+    "technical & logistic minister": "Technical & Logistics Minister",
+    "technical and logistic minister": "Technical & Logistics Minister",
+    "technical & logistics minister": "Technical & Logistics Minister",
+    "technical and logistics minister": "Technical & Logistics Minister",
+    "information & communication minister":
+      "Information & Communications Minister",
+    "information and communications minister":
+      "Information & Communications Minister",
+    "gender & health": "Gender & Health Minister",
+  };
+  return aliases[key] ?? raw;
+}
+
+export function positionsMatch(a: string, b: string): boolean {
+  return (
+    canonicalizePosition(a).toLowerCase() ===
+    canonicalizePosition(b).toLowerCase()
+  );
+}
 
 export function isItcaUnion(union: string | null | undefined) {
   return (union || "").trim().toUpperCase() === "ITCA";
@@ -50,7 +77,7 @@ export function isPositionAllowedForUnion(
   union: string | null | undefined,
   position: string,
 ) {
-  const key = position.trim().toLowerCase();
+  const key = canonicalizePosition(position).toLowerCase();
   if (isItcaUnion(union)) {
     return !ITCA_EXCLUDED_POSITION_SET.has(key);
   }

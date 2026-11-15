@@ -6,6 +6,7 @@ import {
   findElectionForPublic,
   latestRelease,
   loadBallots,
+  normalizeStoredCandidatePositions,
   projectUserAppData,
   tallyBallots,
   talliesFromRelease,
@@ -45,18 +46,33 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const published = Boolean(election.resultsPublishedAt);
+  // Heal seat typos (e.g. Logistic vs Logistics) so the ballot offers every race.
+  const healed = await normalizeStoredCandidatePositions(election.id);
+  const bundle =
+    healed > 0
+      ? await findElectionForPublic({
+          electionId: election.id,
+        })
+      : election;
+  if (!bundle) {
+    return withCors(
+      req,
+      Response.json({ error: "No election found" }, { status: 404 }),
+    );
+  }
+
+  const published = Boolean(bundle.resultsPublishedAt);
   // Live open races expose running tallies; drafts stay hidden until publish.
-  const revealVotes = published || election.status === "open";
-  const ballots = revealVotes ? await loadBallots(election.id) : [];
+  const revealVotes = published || bundle.status === "open";
+  const ballots = revealVotes ? await loadBallots(bundle.id) : [];
   const tallies = published
-    ? talliesFromRelease(ballots, await latestRelease(election.id))
+    ? talliesFromRelease(ballots, await latestRelease(bundle.id))
     : tallyBallots(ballots, {
         stationIds: null,
         maxBallots: null,
         perStationCaps: null,
       });
-  const data = projectUserAppData(election, tallies, {
+  const data = projectUserAppData(bundle, tallies, {
     published,
     revealVotes,
   });

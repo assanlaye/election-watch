@@ -10,7 +10,7 @@ import { SelectField } from "@/components/SelectField";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
-import { getPositionRank } from "@/lib/positions";
+import { getPositionRank, positionsMatch } from "@/lib/positions";
 
 const normalizeLocationName = (value: string) =>
   value
@@ -134,7 +134,7 @@ export default function ResultsScreen() {
 
           {visiblePositions.map((position) => {
             const positionCandidates = candidates
-              .filter((c) => c.position === position)
+              .filter((c) => positionsMatch(c.position, position))
               .filter((candidate) => {
                 if (selectedStationConfig.value === "all") return true;
                 return (
