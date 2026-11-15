@@ -104,6 +104,7 @@ const unions = [
 export default function HomeScreen() {
   const router = useRouter();
   const { colors, isDark } = useThemeColors();
+  const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
   const {
     data: {
@@ -408,7 +409,7 @@ export default function HomeScreen() {
     height: 3.5,
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
-    backgroundColor: BrandColors.electionNavy,
+    backgroundColor: accent,
   });
 
   return (
@@ -446,7 +447,7 @@ export default function HomeScreen() {
                 icon={
                   <Landmark
                     size={18}
-                    color={BrandColors.electionNavy}
+                    color={accent}
                     strokeWidth={2.1}
                   />
                 }
@@ -461,7 +462,7 @@ export default function HomeScreen() {
                 icon={
                   <CalendarDays
                     size={18}
-                    color={BrandColors.electionNavy}
+                    color={accent}
                     strokeWidth={2.1}
                   />
                 }
@@ -490,11 +491,7 @@ export default function HomeScreen() {
                     className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: active
-                        ? isDark
-                          ? colors.mutedForeground
-                          : BrandColors.electionNavy
-                        : colors.mutedForeground,
+                      color: active ? accent : colors.mutedForeground,
                     }}
                   >
                     {tab === "overview"
@@ -665,12 +662,12 @@ export default function HomeScreen() {
                     className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: BrandColors.electionNavy,
+                      color: accent,
                     }}
                   >
                     View all
                   </AppText>
-                  <ChevronRight size={18} color={BrandColors.electionNavy} />
+                  <ChevronRight size={18} color={accent} />
                 </Pressable>
               </View>
               <View style={{ gap: 12 }}>
@@ -793,7 +790,7 @@ export default function HomeScreen() {
                       borderRadius: 999,
                       backgroundColor:
                         i === activePositionIndex
-                          ? BrandColors.electionNavy
+                          ? accent
                           : colors.border,
                     }}
                   />
@@ -808,11 +805,12 @@ export default function HomeScreen() {
                   gap: 14,
                 }}
               >
-                {positionCandidates.map((candidate, i) => {
+                {positionCandidates.map((candidate) => {
                   const animatedVotes = Math.round(
                     candidate.votes * displayProgress,
                   );
-                  const finalBarWidth = (candidate.votes / maxVotes) * 100;
+                  const finalBarWidth =
+                    maxVotes > 0 ? (candidate.votes / maxVotes) * 100 : 0;
                   const barColor = getCandidateBarColor(
                     candidate,
                     positionCandidates,
@@ -820,6 +818,8 @@ export default function HomeScreen() {
                   const width = (
                     barsReady ? `${finalBarWidth}%` : "0%"
                   ) as DimensionValue;
+                  const labelOutside =
+                    !barsReady || candidate.votes <= 0 || finalBarWidth < 18;
 
                   return (
                     <Pressable
@@ -853,22 +853,43 @@ export default function HomeScreen() {
                         </AppText>
                       </View>
                       <View
-                        className="h-8 w-full"
-                        style={{ backgroundColor: `${colors.muted}66` }}
+                        className="h-8 w-full justify-center"
+                        style={{
+                          position: "relative",
+                          backgroundColor: `${colors.muted}66`,
+                          overflow: "hidden",
+                        }}
                       >
                         <View
-                          className="h-full items-end justify-center pr-2.5"
+                          className="h-full"
                           style={{
                             width,
                             minWidth: barsReady && finalBarWidth > 0 ? 2 : 0,
                             backgroundColor: barColor,
+                          }}
+                        />
+                        <View
+                          pointerEvents="none"
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            paddingHorizontal: 10,
+                            justifyContent: "center",
+                            alignItems: labelOutside
+                              ? "flex-start"
+                              : "flex-end",
                           }}
                         >
                           <AppText
                             className="text-xs leading-none"
                             style={{
                               fontFamily: "PlusJakartaSans_700Bold",
-                              color: "#ffffff",
+                              color: labelOutside
+                                ? colors.mutedForeground
+                                : "#ffffff",
                             }}
                           >
                             {animatedVotes.toLocaleString()}
@@ -916,11 +937,7 @@ export default function HomeScreen() {
                         className="text-base"
                         style={{
                           fontFamily: "PlusJakartaSans_600SemiBold",
-                          color: active
-                            ? isDark
-                              ? colors.mutedForeground
-                              : BrandColors.electionNavy
-                            : colors.mutedForeground,
+                          color: active ? accent : colors.mutedForeground,
                         }}
                       >
                         {tab}
@@ -951,7 +968,7 @@ export default function HomeScreen() {
                       : "#EEF0F4",
                   borderWidth: 1.5,
                   borderColor: facultySearchFocused
-                    ? BrandColors.electionNavy
+                    ? accent
                     : "transparent",
                 }}
               >
@@ -959,7 +976,7 @@ export default function HomeScreen() {
                   size={18}
                   color={
                     facultySearchFocused
-                      ? BrandColors.electionNavy
+                      ? accent
                       : "#8B93A7"
                   }
                   strokeWidth={2.25}

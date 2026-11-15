@@ -200,6 +200,12 @@ export default function ResultsScreen() {
                       ) as DimensionValue;
                       const useDarkTextOnBar =
                         barColor === "#facc15" || barColor === "#9ca3af";
+                      // Tiny/zero fills can't hold white label text — sit on the track.
+                      const labelOutside =
+                        !barsReady ||
+                        candidate.votes <= 0 ||
+                        finalFillWidth < 22;
+                      const label = `${animatedVotes.toLocaleString()}(${pct}%)`;
 
                       return (
                         <View key={candidate.id} style={{ gap: 6 }}>
@@ -214,28 +220,49 @@ export default function ResultsScreen() {
                             {candidate.name}
                           </AppText>
                           <View
-                            className="h-8 w-full"
-                            style={{ backgroundColor: `${colors.muted}66` }}
+                            className="h-8 w-full justify-center"
+                            style={{
+                              position: "relative",
+                              backgroundColor: `${colors.muted}66`,
+                              overflow: "hidden",
+                            }}
                           >
                             <View
-                              className="h-full items-end justify-center px-2.5"
+                              className="h-full"
                               style={{
                                 width,
                                 minWidth:
                                   barsReady && finalFillWidth > 0 ? 2 : 0,
                                 backgroundColor: barColor,
                               }}
+                            />
+                            <View
+                              pointerEvents="none"
+                              style={{
+                                position: "absolute",
+                                left: 0,
+                                right: 0,
+                                top: 0,
+                                bottom: 0,
+                                paddingHorizontal: 10,
+                                justifyContent: "center",
+                                alignItems: labelOutside
+                                  ? "flex-start"
+                                  : "flex-end",
+                              }}
                             >
                               <AppText
                                 className="text-sm leading-none"
                                 style={{
                                   fontFamily: "PlusJakartaSans_700Bold",
-                                  color: useDarkTextOnBar
-                                    ? "#111111"
-                                    : "#ffffff",
+                                  color: labelOutside
+                                    ? colors.mutedForeground
+                                    : useDarkTextOnBar
+                                      ? "#111111"
+                                      : "#ffffff",
                                 }}
                               >
-                                {animatedVotes.toLocaleString()}({pct}%)
+                                {label}
                               </AppText>
                             </View>
                           </View>
@@ -251,7 +278,7 @@ export default function ResultsScreen() {
                     color: colors.mutedForeground,
                   }}
                 >
-                  Recorded total {recordedTotalVotes.toLocaleString()}
+                  Recorded total {totalVotes.toLocaleString()}
                 </AppText>
               </View>
             );
