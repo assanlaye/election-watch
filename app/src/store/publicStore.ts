@@ -265,10 +265,19 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
   },
 
   setSelectedUnion: (union) => {
+    const catalog = get().electionCatalog;
     const allowed = yearsForUnion(union, get().yearsByUnion);
     const currentYear = get().selectedYear;
+    const openYear = catalog.find(
+      (e) =>
+        e.votingOpen &&
+        e.type.trim().toUpperCase() === union.trim().toUpperCase(),
+    )?.year;
     const year =
-      allowed.find((y) => y === currentYear) ?? allowed[0] ?? "";
+      (currentYear && allowed.includes(currentYear) ? currentYear : null) ??
+      openYear ??
+      allowed[0] ??
+      "";
     set({
       selectedUnion: union,
       selectedYear: year,
@@ -322,8 +331,17 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     }
 
     let allowed = yearsForUnion(requestUnion, yearsByUnion);
-    if (allowed.length > 0 && requestYear && !allowed.includes(requestYear)) {
-      requestYear = allowed[0]!;
+    // Prefer this union's open race; never leave year blank when catalog has one.
+    if (allowed.length > 0) {
+      const openForUnion = catalog.find(
+        (e) =>
+          e.votingOpen &&
+          e.type.trim().toUpperCase() === requestUnion.trim().toUpperCase() &&
+          allowed.includes(e.year),
+      );
+      if (!requestYear || !allowed.includes(requestYear)) {
+        requestYear = openForUnion?.year ?? allowed[0]!;
+      }
     }
 
     set({

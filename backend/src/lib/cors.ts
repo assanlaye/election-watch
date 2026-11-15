@@ -13,8 +13,12 @@ const BUILTIN_PWA_ORIGINS = ["https://electionwatchapp.vercel.app"];
 
 function allowedOrigins() {
   const raw = process.env.CORS_ORIGINS;
-  if (!raw?.trim()) return DEFAULT_ORIGINS;
-  return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  // Always keep local Expo/dev origins — Render CORS_ORIGINS often omits them
+  // and then Home shows "No election" / Voting ended with empty data.
+  const fromEnv = raw?.trim()
+    ? raw.split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
+  return [...new Set([...DEFAULT_ORIGINS, ...fromEnv, ...BUILTIN_PWA_ORIGINS])];
 }
 
 function isAllowedOrigin(origin: string, allowed: string[]): boolean {
@@ -25,6 +29,14 @@ function isAllowedOrigin(origin: string, allowed: string[]): boolean {
   try {
     const { hostname, protocol } = new URL(origin);
     if (protocol !== "https:" && protocol !== "http:") return false;
+    // Local Expo web / Metro (any port).
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "[::1]"
+    ) {
+      return true;
+    }
     // Production + Vercel preview URLs for the student PWA.
     if (hostname === "electionwatchapp.vercel.app") return true;
     if (
