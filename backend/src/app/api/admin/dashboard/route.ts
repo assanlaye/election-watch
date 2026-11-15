@@ -36,7 +36,11 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const full = await findElectionForPublic({ electionId: election.id });
+  // One slim election load + parallel tallies/audit (avoid double full fetch).
+  const full = await findElectionForPublic({
+    electionId: election.id,
+    slim: true,
+  });
   if (!full) {
     return withCors(
       req,
@@ -44,18 +48,28 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Keep DB work mostly serial — remote Render connections reset under fan-out.
-  const live = await aggregateLiveTallies(full.id);
-  const release = await latestRelease(full.id);
-  const pendingAnnouncements = await prisma.announcement.count({
-    where: { electionId: full.id, approvalStatus: "pending" },
-  });
   const auditWhere = await scopedAuditLogWhere(ctx);
-  const recentAudit = await prisma.auditLog.findMany({
-    where: auditWhere,
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
+  const [live, release, pendingAnnouncements, recentAudit] = await Promise.all([
+    aggregateLiveTallies(full.id),
+    latestRelease(full.id),
+    prisma.announcement.count({
+      where: { electionId: full.id, approvalStatus: "pending" },
+    }),
+    prisma.auditLog.findMany({
+      where: auditWhere,
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        action: true,
+        summary: true,
+        createdAt: true,
+        actorUsername: true,
+        entityType: true,
+        entityId: true,
+      },
+    }),
+  ]);
 
   const projection = projectUserAppData(full, live, { published: true });
 

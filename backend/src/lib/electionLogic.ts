@@ -19,26 +19,25 @@ import {
 import { prisma, withDb } from "@/lib/prisma";
 import { formatYearLevel } from "@/lib/yearLevel";
 
-/** Fix common seat-name typos in DB so ballot + catalog stay aligned. */
+/**
+ * One-shot alias heal via updateMany (no per-row round trips).
+ * Prefer canonicalizePosition() at read time — do not call this on every request.
+ */
 export async function normalizeStoredCandidatePositions(electionId: string) {
-  const rows = await prisma.candidate.findMany({
-    where: { electionId },
-    select: { id: true, position: true },
-  });
-  const updates = rows
-    .map((r) => ({
-      id: r.id,
-      from: r.position,
-      next: canonicalizePosition(r.position),
-    }))
-    .filter((r) => r.from !== r.next);
-  for (const u of updates) {
-    await prisma.candidate.update({
-      where: { id: u.id },
-      data: { position: u.next },
+  const pairs: Array<[string, string]> = [
+    ["Technical & Logistic Minister", "Technical & Logistics Minister"],
+    ["Information & Communication Minister", "Information & Communications Minister"],
+    ["Gender & Health", "Gender & Health Minister"],
+  ];
+  let changed = 0;
+  for (const [from, to] of pairs) {
+    const res = await prisma.candidate.updateMany({
+      where: { electionId, position: from },
+      data: { position: to },
     });
+    changed += res.count;
   }
-  return updates.length;
+  return changed;
 }
 
 export type UserAppData = {
@@ -52,6 +51,7 @@ export type UserAppData = {
   registeredVoters: number;
   approvedStationVoteTotalsByName: Record<string, number>;
   electionYear?: string;
+  electionType?: string;
   status?: "live" | "final";
   electionId?: string;
   resultsPublishedAt?: string | null;
@@ -113,11 +113,73 @@ export type Tallies = {
   includedBallotIds: string[];
 };
 
+/** Full include — admin / publish paths that need PDF blobs. */
 const electionInclude = {
-  candidates: { orderBy: [{ position: "asc" as const }, { name: "asc" as const }] },
+  candidates: {
+    orderBy: [{ position: "asc" as const }, { name: "asc" as const }],
+  },
   announcements: { orderBy: { date: "desc" as const } },
   stations: { orderBy: { name: "asc" as const } },
   partyCamps: { orderBy: { name: "asc" as const } },
+};
+
+/**
+ * Public app-data include — never select PDF/logo byte columns.
+ * Media is served via /api/public/... routes (and cached there).
+ */
+const electionIncludePublic = {
+  candidates: {
+    orderBy: [{ position: "asc" as const }, { name: "asc" as const }],
+    select: {
+      id: true,
+      name: true,
+      position: true,
+      department: true,
+      faculty: true,
+      party: true,
+      gender: true,
+      independentColor: true,
+      photoUrl: true,
+      bannerImageUrl: true,
+      manifesto: true,
+      shortManifesto: true,
+      manifestoPdfName: true,
+      achievementsJson: true,
+      yearLevel: true,
+    },
+  },
+  announcements: {
+    where: { approvalStatus: "approved" as const },
+    orderBy: { date: "desc" as const },
+    select: {
+      id: true,
+      title: true,
+      body: true,
+      date: true,
+      type: true,
+      approvalStatus: true,
+      createdByRole: true,
+      createdByUsername: true,
+      approvedAt: true,
+      approvedBy: true,
+    },
+  },
+  stations: {
+    orderBy: { name: "asc" as const },
+    select: { id: true, name: true, location: true },
+  },
+  partyCamps: {
+    orderBy: { name: "asc" as const },
+    select: {
+      id: true,
+      name: true,
+      shortName: true,
+      motto: true,
+      color: true,
+      flagBearerName: true,
+      isActive: true,
+    },
+  },
 };
 
 /** Match one union only — type, title, or org code (case-insensitive). */
@@ -141,11 +203,15 @@ export async function findElectionForPublic(params?: {
   year?: string | null;
   /** Organization / union code (UTGSU, ITCA, …). */
   type?: string | null;
+  /** Slim columns for student app-data (omit PDF/logo blobs). */
+  slim?: boolean;
 }) {
+  const include = params?.slim ? electionIncludePublic : electionInclude;
+
   if (params?.electionId) {
     return prisma.election.findUnique({
       where: { id: params.electionId },
-      include: electionInclude,
+      include,
     });
   }
 
@@ -160,7 +226,7 @@ export async function findElectionForPublic(params?: {
         ...unionMatchClause(type),
       },
       orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
-      include: electionInclude,
+      include,
     });
   }
 
@@ -169,7 +235,7 @@ export async function findElectionForPublic(params?: {
     return prisma.election.findFirst({
       where: { year, ...unionMatchClause("UTGSU") },
       orderBy: [{ updatedAt: "desc" }],
-      include: electionInclude,
+      include,
     });
   }
 
@@ -182,21 +248,21 @@ export async function findElectionForPublic(params?: {
       closesAt: { gt: now },
     },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
-    include: electionInclude,
+    include,
   });
   if (votingOpen) return votingOpen;
 
   const anyOpen = await prisma.election.findFirst({
     where: { status: "open" },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
-    include: electionInclude,
+    include,
   });
   if (anyOpen) return anyOpen;
 
   return prisma.election.findFirst({
     where: { status: { in: ["open", "closed"] } },
     orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
-    include: electionInclude,
+    include,
   });
 }
 
@@ -304,8 +370,7 @@ export async function loadBallots(electionId: string) {
 
 /**
  * Fast live tallies via SQL (no shipping every ballot row over the wire).
- * Prefer this for admin dashboard / live results when caps/release replay
- * are not required.
+ * One round-trip: votes + per-station counts + station names.
  */
 export async function aggregateLiveTallies(
   electionId: string,
@@ -313,46 +378,83 @@ export async function aggregateLiveTallies(
 ): Promise<Tallies> {
   const stationId = options?.stationId?.trim() || null;
 
-  // Sequential on purpose: Render free Postgres + Prisma pool choke when every
-  // admin request fans out 4 parallel queries over a flaky remote socket.
   return withDb(async (db) => {
-    const ballotCount = await db.ballot.count({
-      where: {
-        electionId,
-        ...(stationId ? { stationId } : {}),
-      },
-    });
-    const stationGroups = await db.ballot.groupBy({
-      by: ["stationId"],
-      where: { electionId },
-      _count: { _all: true },
-    });
-    const voteRows = await db.$queryRaw<{ candidateId: string; votes: number }[]>`
-      SELECT sel.value AS "candidateId", COUNT(*)::int AS votes
-      FROM "Ballot" b,
-      LATERAL jsonb_each_text(b."selectionsJson"::jsonb) AS sel
-      WHERE b."electionId" = ${electionId}
-      ${stationId ? Prisma.sql`AND b."stationId" = ${stationId}` : Prisma.empty}
-      GROUP BY sel.value
+    const rows = await db.$queryRaw<
+      {
+        candidateId: string | null;
+        votes: number;
+        stationId: string | null;
+        stationName: string | null;
+        stationBallots: number | null;
+        ballotCount: number;
+      }[]
+    >`
+      WITH scoped AS (
+        SELECT b.id, b."stationId", b."selectionsJson"
+        FROM "Ballot" b
+        WHERE b."electionId" = ${electionId}
+        ${stationId ? Prisma.sql`AND b."stationId" = ${stationId}` : Prisma.empty}
+      ),
+      totals AS (
+        SELECT COUNT(*)::int AS "ballotCount" FROM scoped
+      ),
+      votes AS (
+        SELECT sel.value AS "candidateId", COUNT(*)::int AS votes
+        FROM scoped s,
+        LATERAL jsonb_each_text(s."selectionsJson"::jsonb) AS sel
+        WHERE sel.value IS NOT NULL AND sel.value <> ''
+        GROUP BY sel.value
+      ),
+      by_station AS (
+        SELECT
+          s."stationId",
+          COALESCE(ps.name, s."stationId") AS "stationName",
+          COUNT(*)::int AS "stationBallots"
+        FROM scoped s
+        LEFT JOIN "PollingStation" ps ON ps.id = s."stationId"
+        GROUP BY s."stationId", ps.name
+      )
+      SELECT
+        v."candidateId",
+        v.votes,
+        NULL::text AS "stationId",
+        NULL::text AS "stationName",
+        NULL::int AS "stationBallots",
+        t."ballotCount"
+      FROM votes v
+      CROSS JOIN totals t
+      UNION ALL
+      SELECT
+        NULL::text,
+        0,
+        bs."stationId",
+        bs."stationName",
+        bs."stationBallots",
+        t."ballotCount"
+      FROM by_station bs
+      CROSS JOIN totals t
+      UNION ALL
+      SELECT NULL, 0, NULL, NULL, NULL, t."ballotCount"
+      FROM totals t
+      WHERE NOT EXISTS (SELECT 1 FROM votes)
+        AND NOT EXISTS (SELECT 1 FROM by_station)
     `;
-    const stations = await db.pollingStation.findMany({
-      where: { electionId },
-      select: { id: true, name: true },
-    });
-
-    const nameById = Object.fromEntries(stations.map((s) => [s.id, s.name]));
-    const totalsByStationId: Record<string, number> = {};
-    const totalsByStationName: Record<string, number> = {};
-    for (const g of stationGroups) {
-      totalsByStationId[g.stationId] = g._count._all;
-      const name = nameById[g.stationId] ?? g.stationId;
-      totalsByStationName[name] = g._count._all;
-    }
 
     const votesByCandidate: Record<string, number> = {};
-    for (const row of voteRows) {
-      if (!row.candidateId) continue;
-      votesByCandidate[row.candidateId] = row.votes;
+    const totalsByStationId: Record<string, number> = {};
+    const totalsByStationName: Record<string, number> = {};
+    let ballotCount = 0;
+
+    for (const row of rows) {
+      ballotCount = row.ballotCount;
+      if (row.candidateId) {
+        votesByCandidate[row.candidateId] = row.votes;
+      }
+      if (row.stationId) {
+        totalsByStationId[row.stationId] = row.stationBallots ?? 0;
+        const name = row.stationName || row.stationId;
+        totalsByStationName[name] = row.stationBallots ?? 0;
+      }
     }
 
     return {
@@ -422,11 +524,39 @@ export function talliesFromRelease(
   });
 }
 
+type SlimCandidate = Pick<
+  Candidate,
+  | "id"
+  | "name"
+  | "position"
+  | "department"
+  | "faculty"
+  | "party"
+  | "gender"
+  | "independentColor"
+  | "photoUrl"
+  | "bannerImageUrl"
+  | "manifesto"
+  | "shortManifesto"
+  | "manifestoPdfName"
+  | "achievementsJson"
+  | "yearLevel"
+> & {
+  manifestoPdfDataUrl?: string | null;
+};
+
+type SlimCamp = Pick<
+  PartyCamp,
+  "id" | "name" | "shortName" | "motto" | "color" | "flagBearerName" | "isActive"
+> & {
+  logoDataUrl?: string | null;
+};
+
 type ElectionBundle = Election & {
-  candidates: Candidate[];
+  candidates: SlimCandidate[];
   announcements: Announcement[];
-  stations: PollingStation[];
-  partyCamps: PartyCamp[];
+  stations: Pick<PollingStation, "id" | "name" | "location">[];
+  partyCamps: SlimCamp[];
 };
 
 export function projectUserAppData(
@@ -453,15 +583,19 @@ export function projectUserAppData(
       // Never embed data: URLs in app-data — they balloon the JSON to ~20MB and
       // make every Home/Vote refresh take 10s+. Serve media via public URLs.
       const resolvedPhoto = resolveCandidatePhotoUrl(c.name, c.photoUrl);
-      const photo = resolvedPhoto.startsWith("data:")
-        ? `/api/public/candidates/${c.id}/photo`
-        : resolvedPhoto;
+      const photo =
+        !resolvedPhoto || resolvedPhoto.startsWith("data:")
+          ? `/api/public/candidates/${c.id}/photo`
+          : resolvedPhoto;
       const bannerRaw = c.bannerImageUrl?.trim() || "";
       const bannerImage = !bannerRaw
         ? undefined
         : bannerRaw.startsWith("data:")
           ? `/api/public/candidates/${c.id}/banner`
           : bannerRaw;
+      const hasPdf =
+        Boolean(c.manifestoPdfName?.trim()) ||
+        Boolean(c.manifestoPdfDataUrl?.trim());
 
       return {
         id: c.id,
@@ -476,7 +610,7 @@ export function projectUserAppData(
         bannerImage,
         manifesto: c.manifesto,
         // PDF bytes stay in DB; clients open via /api/public/candidates/:id/manifesto-pdf
-        manifestoPdfDataUrl: c.manifestoPdfDataUrl
+        manifestoPdfDataUrl: hasPdf
           ? `/api/public/candidates/${c.id}/manifesto-pdf`
           : undefined,
         manifestoPdfName: c.manifestoPdfName ?? undefined,
@@ -534,10 +668,8 @@ export function projectUserAppData(
       motto: c.motto,
       color: c.color,
       flagBearerName: c.flagBearerName,
-      logoDataUrl:
-        c.logoDataUrl && c.logoDataUrl.startsWith("data:")
-          ? `/api/public/camps/${c.id}/logo`
-          : c.logoDataUrl ?? undefined,
+      // Always use the media route — never inline logo bytes in app-data.
+      logoDataUrl: `/api/public/camps/${c.id}/logo`,
       isActive: c.isActive,
     })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,

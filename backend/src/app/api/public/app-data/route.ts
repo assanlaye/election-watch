@@ -3,18 +3,47 @@ import { NextRequest } from "next/server";
 import { clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import {
+  aggregateLiveTallies,
   findElectionForPublic,
   latestRelease,
-  loadBallots,
-  normalizeStoredCandidatePositions,
   projectUserAppData,
-  tallyBallots,
-  talliesFromRelease,
+  type Tallies,
+  type UserAppData,
 } from "@/lib/electionLogic";
 import { rateLimit } from "@/lib/rateLimit";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
+}
+
+function emptyTallies(): Tallies {
+  return {
+    votesByCandidate: {},
+    totalsByStationName: {},
+    totalsByStationId: {},
+    ballotCount: 0,
+    includedBallotIds: [],
+  };
+}
+
+function talliesFromSnapshot(raw: string | null | undefined): Tallies | null {
+  if (!raw?.trim()) return null;
+  try {
+    const snap = JSON.parse(raw) as Partial<UserAppData>;
+    const votesByCandidate: Record<string, number> = {};
+    for (const c of snap.candidates ?? []) {
+      if (c?.id) votesByCandidate[c.id] = Number(c.votes) || 0;
+    }
+    return {
+      votesByCandidate,
+      totalsByStationName: snap.approvedStationVoteTotalsByName ?? {},
+      totalsByStationId: {},
+      ballotCount: Number(snap.recordedTotalVotes) || 0,
+      includedBallotIds: [],
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function GET(req: NextRequest) {
@@ -34,10 +63,12 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
+  // Slim include: no PDF/logo blobs. Position typos are canonicalized in projection.
   const election = await findElectionForPublic({
     electionId: searchParams.get("electionId"),
     year: searchParams.get("year"),
     type: searchParams.get("type") || searchParams.get("unit"),
+    slim: true,
   });
   if (!election) {
     return withCors(
@@ -46,36 +77,41 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Heal seat typos (e.g. Logistic vs Logistics) so the ballot offers every race.
-  const healed = await normalizeStoredCandidatePositions(election.id);
-  const bundle =
-    healed > 0
-      ? await findElectionForPublic({
-          electionId: election.id,
-        })
-      : election;
-  if (!bundle) {
-    return withCors(
-      req,
-      Response.json({ error: "No election found" }, { status: 404 }),
-    );
+  const published = Boolean(election.resultsPublishedAt);
+  const revealVotes = published || election.status === "open";
+
+  let tallies = emptyTallies();
+  if (revealVotes) {
+    if (published) {
+      // Frozen publish snapshot — no need to scan Ballot rows.
+      const fromElection = talliesFromSnapshot(
+        (election as { resultsSnapshotJson?: string | null }).resultsSnapshotJson,
+      );
+      if (fromElection) {
+        tallies = fromElection;
+      } else {
+        const release = await latestRelease(election.id);
+        const fromRelease = talliesFromSnapshot(release?.snapshotJson);
+        tallies = fromRelease ?? (await aggregateLiveTallies(election.id));
+      }
+    } else {
+      // Live race: aggregate in SQL (never load every ballot into Node).
+      tallies = await aggregateLiveTallies(election.id);
+    }
   }
 
-  const published = Boolean(bundle.resultsPublishedAt);
-  // Live open races expose running tallies; drafts stay hidden until publish.
-  const revealVotes = published || bundle.status === "open";
-  const ballots = revealVotes ? await loadBallots(bundle.id) : [];
-  const tallies = published
-    ? talliesFromRelease(ballots, await latestRelease(bundle.id))
-    : tallyBallots(ballots, {
-        stationIds: null,
-        maxBallots: null,
-        perStationCaps: null,
-      });
-  const data = projectUserAppData(bundle, tallies, {
+  const data = projectUserAppData(election, tallies, {
     published,
     revealVotes,
   });
 
-  return withCors(req, Response.json({ data, source: "api" }));
+  const res = Response.json({ data, source: "api" });
+  // Short cache — cuts refresh storms without serving stale live tallies for long.
+  res.headers.set(
+    "Cache-Control",
+    published
+      ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+      : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+  );
+  return withCors(req, res);
 }
