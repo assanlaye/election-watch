@@ -5,7 +5,6 @@ import { ChevronDown } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { resolveCandidatePhoto } from "@/constants/images";
-import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 export type SelectOption = {
@@ -216,7 +215,7 @@ export function SelectField({
                           : "PlusJakartaSans_500Medium",
                         fontSize: 15,
                         color: active
-                          ? BrandColors.electionNavy
+                          ? colors.primary
                           : colors.foreground,
                       }}
                     >
