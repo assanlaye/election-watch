@@ -171,15 +171,44 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const election = parsed.data.electionId
-    ? await prisma.election.findUnique({ where: { id: parsed.data.electionId } })
-    : await prisma.election.findFirst({
-        where: {
-          status: "open",
-          ...(parsed.data.year ? { year: parsed.data.year } : {}),
-        },
-        orderBy: { updatedAt: "desc" },
-      });
+  // Load election + candidates + stations in one round-trip when id is known.
+  // Remote Postgres latency dominated the old sequential cast path (~1–2s each).
+  const electionIdIn = parsed.data.electionId?.trim() || "";
+  const [election, candidates, stations] = electionIdIn
+    ? await Promise.all([
+        prisma.election.findUnique({ where: { id: electionIdIn } }),
+        prisma.candidate.findMany({
+          where: { electionId: electionIdIn },
+          select: { id: true, position: true },
+        }),
+        prisma.pollingStation.findMany({
+          where: { electionId: electionIdIn },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, location: true, electionId: true },
+        }),
+      ])
+    : await (async () => {
+        const el = await prisma.election.findFirst({
+          where: {
+            status: "open",
+            ...(parsed.data.year ? { year: parsed.data.year } : {}),
+          },
+          orderBy: { updatedAt: "desc" },
+        });
+        if (!el) return [null, [], []] as const;
+        const [cands, stns] = await Promise.all([
+          prisma.candidate.findMany({
+            where: { electionId: el.id },
+            select: { id: true, position: true },
+          }),
+          prisma.pollingStation.findMany({
+            where: { electionId: el.id },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, location: true, electionId: true },
+          }),
+        ]);
+        return [el, cands, stns] as const;
+      })();
 
   if (!election) {
     return withCors(
@@ -221,6 +250,7 @@ export async function POST(req: NextRequest) {
   }
 
   let voterKeyHash: string;
+  let signupUserId: string | null = null;
 
   if (electionRequiresEligibleVoters(election)) {
     const identity = await requireClerkVoter(req);
@@ -260,6 +290,7 @@ export async function POST(req: NextRequest) {
     }
 
     voterKeyHash = hashVoterKey(`mat:${mat}`);
+    signupUserId = identity.userId;
   } else {
     const voterKey = parsed.data.voterKey;
     if (!voterKey || voterKey.length < 8) {
@@ -272,6 +303,8 @@ export async function POST(req: NextRequest) {
       );
     }
     voterKeyHash = hashVoterKey(voterKey);
+    // Ungated races: don't call Clerk again after cast — voterKey is enough.
+    signupUserId = `vk:${voterKeyHash.slice(0, 32)}`;
   }
 
   // Campus / association elections (e.g. ITCA) use the union code as the
@@ -284,19 +317,15 @@ export async function POST(req: NextRequest) {
     parsed.data.homeUnit?.trim() ||
     null;
 
-  let station = parsed.data.stationId
-    ? await prisma.pollingStation.findFirst({
-        where: { id: parsed.data.stationId, electionId: election.id },
-      })
-    : null;
+  let station =
+    (parsed.data.stationId
+      ? stations.find((s) => s.id === parsed.data.stationId)
+      : undefined) || null;
 
   if (!station && requestedName) {
-    station = await prisma.pollingStation.findFirst({
-      where: {
-        electionId: election.id,
-        name: { equals: requestedName, mode: "insensitive" },
-      },
-    });
+    const want = requestedName.toLowerCase();
+    station =
+      stations.find((s) => s.name.trim().toLowerCase() === want) || null;
   }
 
   // Ensure the ITCA (or other union) station exists so online cast succeeds.
@@ -315,15 +344,13 @@ export async function POST(req: NextRequest) {
           electionId: election.id,
           name: { equals: requestedName, mode: "insensitive" },
         },
+        select: { id: true, name: true, location: true, electionId: true },
       });
     }
   }
 
   if (!station) {
-    station = await prisma.pollingStation.findFirst({
-      where: { electionId: election.id },
-      orderBy: { name: "asc" },
-    });
+    station = stations[0] || null;
   }
 
   if (!station) {
@@ -333,12 +360,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const candidates = await prisma.candidate.findMany({
-    where: { electionId: election.id },
-    select: { id: true, position: true },
-  });
   // Index by canonical seat name so "Logistic" / "Logistics" both validate.
   const byPosition = new Map<string, Set<string>>();
+  const candidateById = new Map(candidates.map((c) => [c.id, c]));
   for (const c of candidates) {
     const key = canonicalizePosition(c.position).toLowerCase();
     const set = byPosition.get(key) ?? new Set<string>();
@@ -360,11 +384,12 @@ export async function POST(req: NextRequest) {
         ),
       );
     }
-    // Persist the candidate's actual DB position label so tallies stay consistent.
-    const matched = candidates.find(
-      (c) => c.id === candidateId && positionsMatch(c.position, position),
-    );
-    normalizedSelections[matched?.position ?? position] = candidateId;
+    const matched = candidateById.get(candidateId);
+    normalizedSelections[
+      matched && positionsMatch(matched.position, position)
+        ? matched.position
+        : position
+    ] = candidateId;
   }
 
   // Every contested seat with candidates must be on the ballot — no silent skips.
@@ -406,27 +431,30 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await writeAudit({
-      action: "ballot.cast",
-      entityType: "Ballot",
-      entityId: ballot.id,
-      summary: `Online ballot cast at ${station.name}`,
-      after: { stationId: station.id, electionId: election.id },
-      unitCode: election.type || election.title,
-      ip,
-    });
-
-    // First-time voters also count as registered even if signup webhook lagged.
-    let signupUserId: string | null = null;
-    const identity = await requireClerkVoter(req);
-    if (!(identity instanceof Response)) {
-      signupUserId = identity.userId;
-    }
-    await ensureAppSignupCounted({
-      electionId: election.id,
-      clerkUserId: signupUserId || `vk:${voterKeyHash.slice(0, 32)}`,
-      homeUnit: parsed.data.homeUnit || election.type || election.title,
-      ip,
+    // Respond immediately — audit + registeredVoters bump must not delay the voter.
+    const stationName = station.name;
+    const electionId = election.id;
+    const unitCode = election.type || election.title;
+    const homeUnit =
+      parsed.data.homeUnit || election.type || election.title;
+    void Promise.all([
+      writeAudit({
+        action: "ballot.cast",
+        entityType: "Ballot",
+        entityId: ballot.id,
+        summary: `Online ballot cast at ${stationName}`,
+        after: { stationId: station.id, electionId },
+        unitCode,
+        ip,
+      }),
+      ensureAppSignupCounted({
+        electionId,
+        clerkUserId: signupUserId || `vk:${voterKeyHash.slice(0, 32)}`,
+        homeUnit,
+        ip,
+      }),
+    ]).catch((err) => {
+      console.error("post-cast side effects failed:", err);
     });
 
     return withCors(
