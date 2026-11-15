@@ -8,7 +8,7 @@ import {
   type DimensionValue,
 } from "react-native";
 import { Image } from "expo-image";
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import {
   CalendarDays,
@@ -116,6 +116,7 @@ export default function HomeScreen() {
       status: electionStatus,
       closesAt,
       votingOpen,
+      electionId,
     },
     selectedYear,
     selectedUnion,
@@ -130,9 +131,21 @@ export default function HomeScreen() {
   const cast = useBallotStore((s) => s.cast);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
+  const syncCastFromServer = useBallotStore((s) => s.syncCastFromServer);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
-  const { isSignedIn, getToken } = useAuth();
+  const { isSignedIn, getToken, userId } = useAuth();
+  const { user } = useUser();
   const signupCountedRef = useRef(false);
+
+  const matNumber =
+    typeof user?.unsafeMetadata?.matNumber === "string"
+      ? String(user.unsafeMetadata.matNumber).replace(/\D/g, "")
+      : "";
+  const voterKey =
+    userId ||
+    (matNumber ? `mat:${matNumber}` : "") ||
+    user?.primaryEmailAddress?.emailAddress ||
+    "";
 
   const yearsByUnion = usePublicStore((s) => s.yearsByUnion);
   const years = useMemo(() => {
@@ -162,6 +175,31 @@ export default function HomeScreen() {
   useEffect(() => {
     void hydrateBallot();
   }, [hydrateBallot]);
+
+  // One-vote rule follows the server: wipe unlocks Vote; a real ballot keeps Review.
+  useEffect(() => {
+    if (!isOnline || !electionId || !voterKey) return;
+    void (async () => {
+      try {
+        const token = await getToken();
+        await syncCastFromServer({
+          electionId,
+          voterKey,
+          matNumber: matNumber || undefined,
+          accessToken: token,
+        });
+      } catch {
+        // Keep local state on failure.
+      }
+    })();
+  }, [
+    isOnline,
+    electionId,
+    voterKey,
+    matNumber,
+    getToken,
+    syncCastFromServer,
+  ]);
 
   // Catch signups whose post-OTP count call raced the session token.
   useEffect(() => {

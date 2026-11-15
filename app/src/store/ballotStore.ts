@@ -1,10 +1,16 @@
 import { create } from "zustand";
 
-import { castBallot, fetchEligibleElections, type EligibleElection } from "@/lib/api";
+import {
+  castBallot,
+  fetchEligibleElections,
+  fetchMyBallot,
+  type EligibleElection,
+} from "@/lib/api";
 import { getIsOnline } from "@/lib/network";
 import { syncPushHomeUnit } from "@/lib/push";
 import {
   clearBallotCast,
+  clearCastFlags,
   getBallotCast,
   getBallotSelections,
   getHomeUnit,
@@ -82,6 +88,16 @@ type BallotStore = {
     opts?: { accessToken?: string | null; matNumber?: string },
   ) => Promise<void>;
   showDone: () => void;
+  /**
+   * Reconcile local cast lock with the server. If admins wiped ballots,
+   * unlock Vote on refresh; if a ballot still exists, keep one-vote lock.
+   */
+  syncCastFromServer: (opts: {
+    electionId: string;
+    voterKey: string;
+    matNumber?: string;
+    accessToken?: string | null;
+  }) => Promise<void>;
   clearCastForTesting: () => Promise<void>;
 };
 
@@ -299,6 +315,49 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   },
 
   showDone: () => set({ phase: "done" }),
+
+  syncCastFromServer: async ({
+    electionId,
+    voterKey,
+    matNumber,
+    accessToken,
+  }) => {
+    if (!electionId || !voterKey) return;
+    try {
+      const online = await getIsOnline();
+      if (!online) return;
+
+      const mine = await fetchMyBallot({
+        electionId,
+        voterKey,
+        matNumber,
+        accessToken,
+      });
+
+      if (!mine) {
+        // Server has no ballot for this voter (e.g. wiped for retest).
+        await clearCastFlags();
+        set({
+          cast: false,
+          selections: {},
+          positionIndex: 0,
+          phase: "ballot",
+          submitError: null,
+        });
+        return;
+      }
+
+      await setBallotSelections(mine.selections);
+      await setBallotCast();
+      set({
+        cast: true,
+        selections: mine.selections,
+        phase: get().phase === "ballot" ? "review" : get().phase,
+      });
+    } catch {
+      // Keep local cast state on transient errors — never invent a vote.
+    }
+  },
 
   clearCastForTesting: async () => {
     await clearBallotCast();

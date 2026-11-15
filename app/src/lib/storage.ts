@@ -83,6 +83,15 @@ export async function setHomeUnit(code: string): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.homeUnit, code);
 }
 
+/** Clears local cast lock + saved selections (keeps home association). */
+export async function clearCastFlags(): Promise<void> {
+  await AsyncStorage.multiRemove([
+    STORAGE_KEYS.ballotCast,
+    STORAGE_KEYS.ballotStation,
+    STORAGE_KEYS.ballotSelections,
+  ]);
+}
+
 /** Clears local ballot lock so the same account can vote again (testing). */
 export async function clearBallotCast(): Promise<void> {
   await AsyncStorage.multiRemove([
