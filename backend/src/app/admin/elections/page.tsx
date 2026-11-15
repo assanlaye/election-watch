@@ -11,6 +11,7 @@ import {
   CircleStop,
   Clock3,
   PlayCircle,
+  RotateCcw,
   Upload,
   UsersRound,
 } from "lucide-react";
@@ -211,6 +212,32 @@ export default function ElectionsPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update end time");
+      setActionBusy(null);
+    }
+  }
+
+  async function resetBallots(el: Election) {
+    const label = `${el.type || el.title} ${el.year}`;
+    const ok = window.confirm(
+      `Reset ballots for ${label}?\n\nThis deletes all cast votes and published results for this election only.\nCandidates and election settings are kept.`,
+    );
+    if (!ok) return;
+    setError(null);
+    setActionBusy(`${el.id}:reset`);
+    try {
+      const res = await api<{
+        deletedBallots: number;
+        deletedReleases: number;
+        candidatesUntouched: number;
+      }>(`/api/admin/elections/${el.id}/reset-ballots`, { method: "POST" });
+      setError(null);
+      await load();
+      window.alert(
+        `Cleared ${res.deletedBallots} ballot(s). ${res.candidatesUntouched} candidate(s) untouched.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset ballots");
+    } finally {
       setActionBusy(null);
     }
   }
@@ -531,6 +558,22 @@ export default function ElectionsPage() {
                             </TooltipTrigger>
                             <TooltipContent side="top" sideOffset={8}>
                               Results
+                            </TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label="Reset ballots"
+                                disabled={actionBusy === `${el.id}:reset`}
+                                onClick={() => void resetBallots(el)}
+                                className="grid h-9 w-9 place-content-center rounded-full border border-amber-200 bg-amber-50 text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                              >
+                                <RotateCcw size={17} strokeWidth={2.1} />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={8}>
+                              Reset ballots (testing) — candidates kept
                             </TooltipContent>
                           </Tooltip>
                         </div>
