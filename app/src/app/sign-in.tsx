@@ -148,8 +148,12 @@ export default function SignInScreen() {
           if (session?.currentTask) return;
           await syncProfile();
           try {
-            const token = await getToken();
             const home = await getHomeUnit();
+            let token: string | null = null;
+            for (let i = 0; i < 6 && !token; i++) {
+              token = await getToken();
+              if (!token) await new Promise((r) => setTimeout(r, 250));
+            }
             if (token && home) {
               await recordAppSignup({ accessToken: token, homeUnit: home });
             }

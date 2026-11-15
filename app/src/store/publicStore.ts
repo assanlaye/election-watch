@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import { candidatePhotoFor } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
-import { ELECTION_TITLE, ELECTION_YEAR, type UserAppData } from "@/data/types";
+import type { UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import {
   fetchPublicAppData,
@@ -13,7 +13,12 @@ import {
   filterPositionsForUnion,
   isPositionAllowedForUnion,
 } from "@/lib/positions";
-import { getCachedAppData, setCachedAppData } from "@/lib/storage";
+import {
+  getCachedAppData,
+  getLastHomeElection,
+  setCachedAppData,
+  setLastHomeElection,
+} from "@/lib/storage";
 
 /** Snapshot key: `${type}:${year}` — unions stay isolated. */
 export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
@@ -83,9 +88,12 @@ type PublicStore = {
   cachedAt: string | null;
   /** After first API resolve, honor the user's year/union dropdown choice. */
   hasResolvedDefaultYear: boolean;
+  /** True after boot hydrate attempted (cache / empty) — gates first paint. */
+  hasBootstrapped: boolean;
   /** Live years per union from the public elections catalog. */
   yearsByUnion: Record<string, string[]>;
   electionCatalog: PublicElectionSummary[];
+  bootstrap: () => Promise<void>;
   setSelectedYear: (year: string) => void;
   setSelectedUnion: (union: string) => void;
   refresh: () => Promise<void>;
@@ -194,16 +202,46 @@ let refreshGeneration = 0;
 let refreshAbort: AbortController | null = null;
 
 export const usePublicStore = create<PublicStore>((set, get) => ({
-  selectedYear: ELECTION_YEAR,
-  selectedUnion: ELECTION_TITLE,
-  data: snapshotFor(ELECTION_TITLE, ELECTION_YEAR),
-  isLoading: false,
+  // Neutral boot — never flash hardcoded UTGSU 2026 before the open race loads.
+  selectedYear: "",
+  selectedUnion: "",
+  data: emptySnapshot("", ""),
+  isLoading: true,
   source: "dummy",
   error: null,
   cachedAt: null,
   hasResolvedDefaultYear: false,
-  yearsByUnion: { ...SEED_YEARS_BY_UNION },
+  hasBootstrapped: false,
+  yearsByUnion: {},
   electionCatalog: [],
+
+  bootstrap: async () => {
+    if (get().hasBootstrapped) return;
+    const last = await getLastHomeElection();
+    if (last) {
+      const cached = await getCachedAppData(last.union, last.year);
+      if (cached) {
+        set({
+          selectedUnion: last.union,
+          selectedYear: last.year,
+          data: mergeApiData(last.union, last.year, cached.data),
+          source: "cache",
+          cachedAt: cached.cachedAt,
+          isLoading: true,
+          // Still false so refresh() prefers the currently open election.
+          hasResolvedDefaultYear: false,
+          hasBootstrapped: true,
+          yearsByUnion: {
+            [last.union.trim().toUpperCase()]: [last.year],
+          },
+        });
+        void get().refresh();
+        return;
+      }
+    }
+    set({ hasBootstrapped: true, isLoading: true });
+    void get().refresh();
+  },
 
   setSelectedYear: (year) => {
     const union = get().selectedUnion;
@@ -354,8 +392,10 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         res.data,
       );
       const cachedAt = new Date().toISOString();
-      if (requestYear) {
-        void setCachedAppData(requestUnion, requestYear, merged);
+      const finalYear = requestYear || apiYear || get().selectedYear;
+      if (finalYear) {
+        void setCachedAppData(requestUnion, finalYear, merged);
+        void setLastHomeElection(requestUnion, finalYear);
       }
       set({
         data: merged,
@@ -364,8 +404,9 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         isLoading: false,
         error: null,
         yearsByUnion,
-        selectedYear: requestYear || apiYear || get().selectedYear,
+        selectedYear: finalYear,
         selectedUnion: requestUnion,
+        hasBootstrapped: true,
       });
     } catch (err) {
       if (signal.aborted || generation !== refreshGeneration) return;

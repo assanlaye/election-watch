@@ -8,6 +8,7 @@ import {
   type DimensionValue,
 } from "react-native";
 import { Image } from "expo-image";
+import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import {
   CalendarDays,
@@ -32,6 +33,7 @@ import { ELECTION_TITLE, ELECTION_YEAR } from "@/data/types";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { recordAppSignup } from "@/lib/api";
 import { getCandidateBarColor } from "@/lib/partyColors";
 import { getPositionRank } from "@/lib/positions";
 import { useBallotStore } from "@/store/ballotStore";
@@ -116,6 +118,8 @@ export default function HomeScreen() {
     setSelectedYear,
     setSelectedUnion,
     source,
+    awaitingElection,
+    isLoading,
   } = usePublicAppData();
   const isOnline = useIsOnline();
 
@@ -123,15 +127,20 @@ export default function HomeScreen() {
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
+  const { isSignedIn, getToken } = useAuth();
+  const signupCountedRef = useRef(false);
 
   const yearsByUnion = usePublicStore((s) => s.yearsByUnion);
   const years = useMemo(() => {
-    const list = yearsForUnion(selectedUnion || ELECTION_TITLE, yearsByUnion);
+    if (awaitingElection) {
+      return [{ value: "", label: "Loading…", disabled: true }];
+    }
+    const list = yearsForUnion(selectedUnion, yearsByUnion);
     if (list.length === 0) {
       return [{ value: "", label: "No election", disabled: true }];
     }
     return list.map((y) => ({ value: y, label: y, disabled: false }));
-  }, [selectedUnion, yearsByUnion]);
+  }, [awaitingElection, selectedUnion, yearsByUnion]);
 
   const [activeTab, setActiveTab] = useState<"overview" | "results">("overview");
   const [facultySearch, setFacultySearch] = useState("");
@@ -149,6 +158,21 @@ export default function HomeScreen() {
   useEffect(() => {
     void hydrateBallot();
   }, [hydrateBallot]);
+
+  // Catch signups whose post-OTP count call raced the session token.
+  useEffect(() => {
+    if (!isSignedIn || !homeUnitCode || signupCountedRef.current) return;
+    signupCountedRef.current = true;
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        await recordAppSignup({ accessToken: token, homeUnit: homeUnitCode });
+      } catch {
+        signupCountedRef.current = false;
+      }
+    })();
+  }, [getToken, homeUnitCode, isSignedIn]);
 
   const leaderboardPositions = useMemo(
     () =>
@@ -357,8 +381,16 @@ export default function HomeScreen() {
           <View className="flex-row items-center gap-3">
             <View className="min-w-0 flex-1">
               <SelectField
-                value={selectedUnion}
-                options={unions}
+                value={
+                  awaitingElection && !selectedUnion
+                    ? ""
+                    : selectedUnion
+                }
+                options={
+                  awaitingElection && !selectedUnion
+                    ? [{ value: "", label: "Loading…", disabled: true }]
+                    : unions
+                }
                 onChange={setSelectedUnion}
                 accessibilityLabel="Select union"
                 icon={
@@ -437,36 +469,80 @@ export default function HomeScreen() {
             <View className="mt-6" style={{ gap: 12 }}>
               <OfflineBanner showingCachedResults={source === "cache"} />
               <View className="px-4" style={{ gap: 12 }}>
-                <LiveElectionCard
-                  key={`${selectedUnion}-${selectedYear}`}
-                  union={selectedUnion || ELECTION_TITLE}
-                  year={selectedYear || "—"}
-                  status={electionStatus === "final" ? "final" : "live"}
-                  closesAt={closesAt}
-                  votingOpen={votingOpen}
-                  voted={cast}
-                  offline={!isOnline}
-                  onVote={() => {
-                    if (
-                      !isOnline ||
-                      electionStatus === "final" ||
-                      cast ||
-                      votingOpen === false
-                    ) {
-                      return;
-                    }
-                    // Ballot for the election currently filtered on Home — no chooser.
-                    setTargetElectionType(selectedUnion || ELECTION_TITLE);
-                    if (!homeUnitCode) {
-                      router.push({
-                        pathname: "/vote",
-                        params: { purpose: "vote" },
-                      });
-                      return;
-                    }
-                    router.push("/vote/ballot");
-                  }}
-                />
+                {awaitingElection && !selectedYear ? (
+                  <View
+                    style={{
+                      borderRadius: 24,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      padding: 20,
+                      gap: 14,
+                      minHeight: 132,
+                      justifyContent: "center",
+                    }}
+                  >
+                    <View
+                      style={{
+                        height: 22,
+                        width: "48%",
+                        borderRadius: 8,
+                        backgroundColor: isDark ? "#2A3344" : "#E8ECF3",
+                      }}
+                    />
+                    <View
+                      style={{
+                        height: 16,
+                        width: "32%",
+                        borderRadius: 8,
+                        backgroundColor: isDark ? "#243042" : "#F0F3F8",
+                      }}
+                    />
+                    <AppText
+                      style={{
+                        marginTop: 4,
+                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontSize: 13,
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      {isLoading
+                        ? "Loading current election…"
+                        : "Finding open election…"}
+                    </AppText>
+                  </View>
+                ) : (
+                  <LiveElectionCard
+                    key={`${selectedUnion}-${selectedYear}`}
+                    union={selectedUnion || ELECTION_TITLE}
+                    year={selectedYear || "—"}
+                    status={electionStatus === "final" ? "final" : "live"}
+                    closesAt={closesAt}
+                    votingOpen={votingOpen}
+                    voted={cast}
+                    offline={!isOnline}
+                    onVote={() => {
+                      if (
+                        !isOnline ||
+                        electionStatus === "final" ||
+                        cast ||
+                        votingOpen === false
+                      ) {
+                        return;
+                      }
+                      // Ballot for the election currently filtered on Home — no chooser.
+                      setTargetElectionType(selectedUnion || ELECTION_TITLE);
+                      if (!homeUnitCode) {
+                        router.push({
+                          pathname: "/vote",
+                          params: { purpose: "vote" },
+                        });
+                        return;
+                      }
+                      router.push("/vote/ballot");
+                    }}
+                  />
+                )}
 
                 <View className="flex-row" style={{ gap: 12 }}>
                   {stats.map((stat) => {

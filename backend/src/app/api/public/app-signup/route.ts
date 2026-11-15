@@ -2,9 +2,12 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { clientIp } from "@/lib/audit";
+import {
+  ensureAppSignupCounted,
+  findOpenElectionsForHomeUnit,
+} from "@/lib/appSignup";
 import { requireClerkVoter } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
-import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 
 const bodySchema = z.object({
@@ -18,7 +21,6 @@ export function OPTIONS(req: NextRequest) {
 /**
  * After a new student completes Clerk sign-up, bump registeredVoters on the
  * open election(s) for their home association (e.g. ITCA).
- * Idempotent via audit marker entityId = electionId:clerkUserId.
  */
 export async function POST(req: NextRequest) {
   const ip = clientIp(req.headers) || "anon";
@@ -59,58 +61,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const now = new Date();
-  const elections = await prisma.election.findMany({
-    where: {
-      status: "open",
-      OR: [
-        { type: { equals: homeUnit, mode: "insensitive" } },
-        { title: { equals: homeUnit, mode: "insensitive" } },
-      ],
-      AND: [
-        {
-          OR: [{ closesAt: null }, { closesAt: { gt: now } }],
-        },
-      ],
-    },
-    select: { id: true, type: true, title: true, year: true },
-  });
-
+  const elections = await findOpenElectionsForHomeUnit(homeUnit);
   let counted = 0;
   for (const election of elections) {
-    const markerId = `${election.id}:${identity.userId}`;
-    const already = await prisma.auditLog.findFirst({
-      where: {
-        action: "voter.app_signup",
-        entityType: "AppSignup",
-        entityId: markerId,
-      },
-      select: { id: true },
+    const applied = await ensureAppSignupCounted({
+      electionId: election.id,
+      clerkUserId: identity.userId,
+      homeUnit,
+      ip,
     });
-    if (already) continue;
-
-    await prisma.$transaction([
-      prisma.election.update({
-        where: { id: election.id },
-        data: { registeredVoters: { increment: 1 } },
-      }),
-      prisma.auditLog.create({
-        data: {
-          action: "voter.app_signup",
-          entityType: "AppSignup",
-          entityId: markerId,
-          summary: `App signup +1 registered voter (${homeUnit})`,
-          afterJson: JSON.stringify({
-            clerkUserId: identity.userId,
-            homeUnit,
-            electionId: election.id,
-          }),
-          unitCode: homeUnit,
-          ip,
-        },
-      }),
-    ]);
-    counted += 1;
+    if (applied) counted += 1;
   }
 
   return withCors(

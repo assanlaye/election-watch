@@ -102,3 +102,39 @@ export async function setCachedAppData(
     // Offline viewing is best-effort; never break the live path.
   }
 }
+
+export type LastHomeElection = {
+  union: string;
+  year: string;
+};
+
+export async function getLastHomeElection(): Promise<LastHomeElection | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.lastHomeElection);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastHomeElection>;
+    const union = typeof parsed.union === "string" ? parsed.union.trim() : "";
+    const year = typeof parsed.year === "string" ? parsed.year.trim() : "";
+    if (!union || !year) return null;
+    return { union, year };
+  } catch {
+    return null;
+  }
+}
+
+export async function setLastHomeElection(
+  union: string,
+  year: string,
+): Promise<void> {
+  const u = union.trim();
+  const y = year.trim();
+  if (!u || !y) return;
+  try {
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.lastHomeElection,
+      JSON.stringify({ union: u, year: y }),
+    );
+  } catch {
+    // Best-effort preference only.
+  }
+}

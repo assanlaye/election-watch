@@ -12,19 +12,30 @@ export function usePublicAppData() {
   const source = usePublicStore((state) => state.source);
   const cachedAt = usePublicStore((state) => state.cachedAt);
   const error = usePublicStore((state) => state.error);
+  const hasResolvedDefaultYear = usePublicStore(
+    (state) => state.hasResolvedDefaultYear,
+  );
+  const hasBootstrapped = usePublicStore((state) => state.hasBootstrapped);
+  const bootstrap = usePublicStore((state) => state.bootstrap);
   const refreshStore = usePublicStore((state) => state.refresh);
 
   useEffect(() => {
-    void refreshStore();
-  }, [refreshStore]);
+    void bootstrap();
+  }, [bootstrap]);
 
   const refresh = useCallback(async () => {
     await refreshStore();
   }, [refreshStore]);
 
+  /** True until we know which election to show (no UTGSU flash). */
+  const awaitingElection =
+    !hasResolvedDefaultYear || (!data.electionId && isLoading);
+
   return {
     data,
     isLoading,
+    awaitingElection,
+    hasBootstrapped,
     selectedYear,
     selectedUnion,
     setSelectedYear,

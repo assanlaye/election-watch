@@ -515,7 +515,10 @@ export function projectUserAppData(
     })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,
     recordedInvalidVotes: 0,
-    registeredVoters: election.registeredVoters,
+    registeredVoters: Math.max(
+      election.registeredVoters,
+      revealVotes ? tallies.ballotCount : 0,
+    ),
     approvedStationVoteTotalsByName: revealVotes
       ? tallies.totalsByStationName
       : {},

@@ -11,4 +11,6 @@ export const STORAGE_KEYS = {
   pwaInstallDismissed: "election_watch_pwa_install_dismissed_v1",
   /** Last successful public app-data payloads for offline results viewing. */
   appDataCache: "election_watch_app_data_cache_v1",
+  /** Last Home union/year that successfully loaded (avoids UTGSU flash). */
+  lastHomeElection: "election_watch_last_home_election_v1",
 } as const;

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
+import { ensureAppSignupCounted } from "@/lib/appSignup";
 import {
   requireClerkVoter,
   resolveMatNumber,
@@ -261,6 +262,19 @@ export async function POST(req: NextRequest) {
       summary: `Online ballot cast at ${station.name}`,
       after: { stationId: station.id, electionId: election.id },
       unitCode: election.type || election.title,
+      ip,
+    });
+
+    // First-time voters also count as registered even if signup webhook lagged.
+    let signupUserId: string | null = null;
+    const identity = await requireClerkVoter(req);
+    if (!(identity instanceof Response)) {
+      signupUserId = identity.userId;
+    }
+    await ensureAppSignupCounted({
+      electionId: election.id,
+      clerkUserId: signupUserId || `vk:${voterKeyHash.slice(0, 32)}`,
+      homeUnit: parsed.data.homeUnit || election.type || election.title,
       ip,
     });
 

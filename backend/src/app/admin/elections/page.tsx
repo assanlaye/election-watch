@@ -9,6 +9,7 @@ import {
   CircleDashed,
   CircleMinus,
   CircleStop,
+  Clock3,
   PlayCircle,
   Upload,
   UsersRound,
@@ -92,8 +93,17 @@ export default function ElectionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [editingClosesId, setEditingClosesId] = useState<string | null>(null);
+  const [editClosesLocal, setEditClosesLocal] = useState("");
 
   const visibleElections = useMemo(() => elections, [elections]);
+
+  function toLocalInputValue(iso: string | null) {
+    const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
+    if (Number.isNaN(d.getTime())) return defaultClosesLocal();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
 
   async function load() {
     const res = await api<{ elections: Election[]; types: string[] }>(
@@ -143,6 +153,27 @@ export default function ElectionsPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update status");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
+  async function saveClosesAt(id: string) {
+    setError(null);
+    setActionBusy(`${id}:closes`);
+    try {
+      const next = new Date(editClosesLocal);
+      if (Number.isNaN(next.getTime())) {
+        throw new Error("Enter a valid end date and time");
+      }
+      await api(`/api/admin/elections/${id}`, {
+        method: "PATCH",
+        json: { closesAt: next.toISOString() },
+      });
+      setEditingClosesId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update end time");
     } finally {
       setActionBusy(null);
     }
@@ -278,7 +309,35 @@ export default function ElectionsPage() {
                       <VotingStatus status={el.status} />
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
-                      {formatClosesAt(el.closesAt)}
+                      {editingClosesId === el.id ? (
+                        <div className="flex min-w-[220px] flex-col gap-2">
+                          <input
+                            type="datetime-local"
+                            value={editClosesLocal}
+                            onChange={(e) => setEditClosesLocal(e.target.value)}
+                            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground"
+                          />
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              disabled={actionBusy === `${el.id}:closes`}
+                              onClick={() => void saveClosesAt(el.id)}
+                              className="rounded-lg bg-election-navy px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingClosesId(null)}
+                              className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        formatClosesAt(el.closesAt)
+                      )}
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
                       {el.requiresEligibleVoters ? (
@@ -322,6 +381,24 @@ export default function ElectionsPage() {
                               </TooltipContent>
                             </Tooltip>
                           ) : null}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label="Adjust voting end time"
+                                onClick={() => {
+                                  setEditingClosesId(el.id);
+                                  setEditClosesLocal(toLocalInputValue(el.closesAt));
+                                }}
+                                className="grid h-9 w-9 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0]"
+                              >
+                                <Clock3 size={17} strokeWidth={2.1} />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={8}>
+                              Adjust voting end time
+                            </TooltipContent>
+                          </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Link

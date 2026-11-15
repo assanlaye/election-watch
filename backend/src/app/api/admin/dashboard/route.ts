@@ -81,7 +81,8 @@ export async function GET(req: NextRequest) {
         recordedTotalVotes: live.ballotCount,
         publishedVotes: release?.ballotCount ?? 0,
         recordedInvalidVotes: 0,
-        registeredVoters: full.registeredVoters,
+        // Never show votes / 0 when ballots exist — signup count can lag cast.
+        registeredVoters: Math.max(full.registeredVoters, live.ballotCount),
         pendingSubmissions: 0,
         pendingAnnouncements,
         candidateCount: projection.candidates.length,
