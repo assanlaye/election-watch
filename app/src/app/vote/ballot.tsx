@@ -22,6 +22,7 @@ import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
 import { type Candidate, type UserAppData } from "@/data/types";
 import {
+  fetchMyBallot,
   fetchPublicAppData,
   fetchVoterEligibility,
   type VoterEligibility,
@@ -32,6 +33,7 @@ import {
   isPositionAllowedForUnion,
   positionsMatch,
 } from "@/lib/positions";
+import { setBallotSelections } from "@/lib/storage";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
@@ -58,7 +60,9 @@ export default function VoteBallotScreen() {
   const selectCandidate = useBallotStore((s) => s.selectCandidate);
   const setPositionIndex = useBallotStore((s) => s.setPositionIndex);
   const goReview = useBallotStore((s) => s.goReview);
+  const openCastReview = useBallotStore((s) => s.openCastReview);
   const backToBallot = useBallotStore((s) => s.backToBallot);
+  const setSelections = useBallotStore((s) => s.setSelections);
   const submit = useBallotStore((s) => s.submit);
 
   const [ballotData, setBallotData] = useState<UserAppData | null>(null);
@@ -166,6 +170,48 @@ export default function VoteBallotScreen() {
     };
   }, [electionId, cast, matNumber]);
 
+  // Cast ballots are read-only Review only — never reopen the picker.
+  useEffect(() => {
+    if (cast && phase !== "review" && phase !== "done") {
+      openCastReview();
+    }
+  }, [cast, phase, openCastReview]);
+
+  // If local selections were lost, reload exactly what was stored on the server.
+  useEffect(() => {
+    if (!cast || !electionId || !voterKey) return;
+    if (Object.keys(selections).length > 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getToken();
+        const mine = await fetchMyBallot({
+          electionId,
+          voterKey,
+          matNumber: matNumber || undefined,
+          accessToken: token,
+        });
+        if (cancelled || !mine?.selections) return;
+        setSelections(mine.selections);
+        await setBallotSelections(mine.selections);
+      } catch {
+        // Keep empty review rather than inventing choices.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    cast,
+    electionId,
+    voterKey,
+    matNumber,
+    // Re-fetch only while local choices are missing — never invent replacements.
+    Object.keys(selections).length,
+    getToken,
+    setSelections,
+  ]);
+
   const electionType = ballotData?.electionType ?? "";
   // Use the positions that actually exist on candidates (DB labels), not only
   // the hardcoded POSITIONS spelling — e.g. "Logistic" vs "Logistics".
@@ -247,6 +293,11 @@ export default function VoteBallotScreen() {
       return;
     }
     if (phase === "review") {
+      // Already cast: Review is read-only — leave, don't re-open the ballot.
+      if (cast) {
+        router.replace("/home");
+        return;
+      }
       setPositionIndex(Math.max(0, ballotPositions.length - 1));
       backToBallot();
       return;
@@ -257,6 +308,14 @@ export default function VoteBallotScreen() {
     }
     if (router.canGoBack()) router.back();
     else router.replace("/home");
+  };
+
+  const selectionForPosition = (position: string) => {
+    if (selections[position]) return selections[position];
+    const hit = Object.entries(selections).find(([pos]) =>
+      positionsMatch(pos, position),
+    );
+    return hit?.[1];
   };
 
   const blockedAsUnregistered =
@@ -435,10 +494,27 @@ export default function VoteBallotScreen() {
           </AppText>
         </Pressable>
 
-        <Pressable onPress={() => router.replace("/home")} hitSlop={8}>
+        <Pressable
+          onPress={() => {
+            openCastReview();
+          }}
+          hitSlop={8}
+        >
           <AppText
             style={{
               marginTop: 18,
+              fontFamily: "PlusJakartaSans_700Bold",
+              color: BrandColors.electionNavy,
+            }}
+          >
+            Review your choices
+          </AppText>
+        </Pressable>
+
+        <Pressable onPress={() => router.replace("/home")} hitSlop={8}>
+          <AppText
+            style={{
+              marginTop: 14,
               fontFamily: "PlusJakartaSans_500Medium",
               color: colors.mutedForeground,
             }}
@@ -450,17 +526,21 @@ export default function VoteBallotScreen() {
     );
   }
 
-  if (phase === "review") {
+  // Once cast, only Review (or the one-time "Ballot cast" receipt) is allowed.
+  if (phase === "review" || (cast && phase !== "done")) {
     const rows = ballotPositions
       .map((position) => {
-        const id = selections[position];
-        const candidate = candidates.find((c) => c.id === id);
+        const id = selectionForPosition(position);
+        const candidate = id
+          ? candidates.find((c) => c.id === id)
+          : undefined;
         return candidate ? { position, candidate } : null;
       })
       .filter(Boolean) as {
       position: string;
       candidate: (typeof candidates)[number];
     }[];
+    const castLocked = cast;
 
     const SHEET_BG = "#F4F6FA";
     // Same glossy navy gradient as the pill arrow disc
@@ -510,7 +590,7 @@ export default function VoteBallotScreen() {
                 color: "#ffffff",
               }}
             >
-              Review your ballot
+              {castLocked ? "Your cast ballot" : "Review your ballot"}
             </AppText>
             {ballotData?.electionType || homeUnitCode ? (
               <AppText
@@ -597,7 +677,9 @@ export default function VoteBallotScreen() {
                     color: BrandColors.electionNavy,
                   }}
                 >
-                  You can only vote once
+                  {castLocked
+                    ? "Votes are final"
+                    : "You can only vote once"}
                 </AppText>
                 <AppText
                   style={{
@@ -607,11 +689,27 @@ export default function VoteBallotScreen() {
                     color: "#3D4F6F",
                   }}
                 >
-                  Review your choices carefully. After you submit, you cannot
-                  change or undo your ballot.
+                  {castLocked
+                    ? "These are the candidates you cast for. You cannot change or undo this ballot."
+                    : "Review your choices carefully. After you submit, you cannot change or undo your ballot."}
                 </AppText>
               </View>
             </View>
+
+            {castLocked && rows.length === 0 ? (
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: "#5B6475",
+                  textAlign: "center",
+                  paddingVertical: 12,
+                }}
+              >
+                Loading your cast choices…
+              </AppText>
+            ) : null}
 
             {rows.map(({ position, candidate }) => (
               <View
@@ -669,70 +767,82 @@ export default function VoteBallotScreen() {
               paddingBottom: Math.max(insets.bottom, 16) + 8,
             }}
           >
-            {submitError ? (
-              <AppText
-                style={{
-                  marginBottom: 10,
-                  fontFamily: "PlusJakartaSans_500Medium",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: "#b91c1c",
-                  textAlign: "center",
-                }}
-              >
-                {submitError}
-              </AppText>
-            ) : null}
-            {!isOnline ? (
-              <AppText
-                style={{
-                  marginBottom: 10,
-                  fontFamily: "PlusJakartaSans_500Medium",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: "#b45309",
-                  textAlign: "center",
-                }}
-              >
-                Connect to the internet to submit your ballot.
-              </AppText>
-            ) : null}
-            <PillArrowButton
-              label={
-                submitting
-                  ? "Submitting…"
-                  : !isOnline
-                    ? "You're offline"
-                    : "Submit ballot"
-              }
-              backgroundColor={BrandColors.electionNavy}
-              labelColor="#ffffff"
-              disabled={submitting || !isOnline}
-              onPress={() => {
-                if (!isOnline || submitting) return;
-                const station =
-                  ballotData?.electionType ||
-                  ballotData?.pollingStations?.[0]?.name ||
-                  pollingStation ||
-                  homeUnitCode ||
-                  undefined;
-                void (async () => {
-                  try {
-                    const token = await getToken();
-                    await submit(voterKey, station ?? undefined, {
-                      accessToken: token,
-                      matNumber: matNumber || undefined,
-                    });
-                  } catch (err) {
-                    Alert.alert(
-                      "Ballot not submitted",
-                      err instanceof Error ? err.message : "Try again",
-                    );
+            {castLocked ? (
+              <PillArrowButton
+                label="Back to home"
+                backgroundColor={BrandColors.electionNavy}
+                labelColor="#ffffff"
+                onPress={() => router.replace("/home")}
+                centerLabel
+              />
+            ) : (
+              <>
+                {submitError ? (
+                  <AppText
+                    style={{
+                      marginBottom: 10,
+                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontSize: 13,
+                      lineHeight: 18,
+                      color: "#b91c1c",
+                      textAlign: "center",
+                    }}
+                  >
+                    {submitError}
+                  </AppText>
+                ) : null}
+                {!isOnline ? (
+                  <AppText
+                    style={{
+                      marginBottom: 10,
+                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontSize: 13,
+                      lineHeight: 18,
+                      color: "#b45309",
+                      textAlign: "center",
+                    }}
+                  >
+                    Connect to the internet to submit your ballot.
+                  </AppText>
+                ) : null}
+                <PillArrowButton
+                  label={
+                    submitting
+                      ? "Submitting…"
+                      : !isOnline
+                        ? "You're offline"
+                        : "Submit ballot"
                   }
-                })();
-              }}
-              centerLabel
-            />
+                  backgroundColor={BrandColors.electionNavy}
+                  labelColor="#ffffff"
+                  disabled={submitting || !isOnline}
+                  onPress={() => {
+                    if (!isOnline || submitting) return;
+                    const station =
+                      ballotData?.electionType ||
+                      ballotData?.pollingStations?.[0]?.name ||
+                      pollingStation ||
+                      homeUnitCode ||
+                      undefined;
+                    void (async () => {
+                      try {
+                        const token = await getToken();
+                        await submit(voterKey, station ?? undefined, {
+                          accessToken: token,
+                          matNumber: matNumber || undefined,
+                        });
+                      } catch (err) {
+                        Alert.alert(
+                          "Ballot not submitted",
+                          err instanceof Error ? err.message : "Try again",
+                        );
+                      }
+                    })();
+                  }}
+                  centerLabel
+                />
+              </>
+            )}
           </View>
         </View>
       </LinearGradient>

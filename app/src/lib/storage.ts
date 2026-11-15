@@ -50,6 +50,31 @@ export async function getBallotStation(): Promise<string | null> {
   return AsyncStorage.getItem(STORAGE_KEYS.ballotStation);
 }
 
+export async function getBallotSelections(): Promise<Record<string, string>> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.ballotSelections);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object") return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === "string" && v.trim()) out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function setBallotSelections(
+  selections: Record<string, string>,
+): Promise<void> {
+  await AsyncStorage.setItem(
+    STORAGE_KEYS.ballotSelections,
+    JSON.stringify(selections),
+  );
+}
+
 export async function getHomeUnit(): Promise<string | null> {
   return AsyncStorage.getItem(STORAGE_KEYS.homeUnit);
 }
@@ -63,6 +88,7 @@ export async function clearBallotCast(): Promise<void> {
   await AsyncStorage.multiRemove([
     STORAGE_KEYS.ballotCast,
     STORAGE_KEYS.ballotStation,
+    STORAGE_KEYS.ballotSelections,
     STORAGE_KEYS.homeUnit,
   ]);
 }

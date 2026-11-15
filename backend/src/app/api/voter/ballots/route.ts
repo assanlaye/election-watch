@@ -37,6 +37,114 @@ export function OPTIONS(req: NextRequest) {
   return preflight(req);
 }
 
+/**
+ * Read-only: return this voter's own cast selections.
+ * Never invents or fills votes — only what was stored at cast time.
+ */
+export async function GET(req: NextRequest) {
+  const ip = clientIp(req.headers) || "anon";
+  const limited = rateLimit(`ballot-get:${ip}`, 60, 60_000);
+  if (!limited.ok) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Too many attempts" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limited.retryAfterSec) },
+        },
+      ),
+    );
+  }
+
+  const { searchParams } = new URL(req.url);
+  const electionId = searchParams.get("electionId")?.trim() || "";
+  const voterKey = searchParams.get("voterKey")?.trim() || "";
+  const matNumber = searchParams.get("matNumber")?.trim() || undefined;
+
+  if (!electionId) {
+    return withCors(
+      req,
+      Response.json({ error: "electionId is required" }, { status: 400 }),
+    );
+  }
+
+  const election = await prisma.election.findUnique({
+    where: { id: electionId },
+  });
+  if (!election) {
+    return withCors(
+      req,
+      Response.json({ error: "Election not found" }, { status: 404 }),
+    );
+  }
+
+  let voterKeyHash: string | null = null;
+  if (electionRequiresEligibleVoters(election)) {
+    const identity = await requireClerkVoter(req);
+    if (identity instanceof Response) return withCors(req, identity);
+    const mat = resolveMatNumber(identity, matNumber);
+    if (!mat) {
+      return withCors(
+        req,
+        Response.json(
+          { error: "Could not resolve your mat number" },
+          { status: 403 },
+        ),
+      );
+    }
+    voterKeyHash = hashVoterKey(`mat:${mat}`);
+  } else {
+    if (!voterKey || voterKey.length < 8) {
+      return withCors(
+        req,
+        Response.json({ error: "voterKey is required" }, { status: 400 }),
+      );
+    }
+    voterKeyHash = hashVoterKey(voterKey);
+  }
+
+  const ballot = await prisma.ballot.findUnique({
+    where: {
+      electionId_voterKeyHash: {
+        electionId: election.id,
+        voterKeyHash,
+      },
+    },
+  });
+  if (!ballot) {
+    return withCors(
+      req,
+      Response.json({ error: "Ballot not found" }, { status: 404 }),
+    );
+  }
+
+  let selections: Record<string, string> = {};
+  try {
+    const parsed = JSON.parse(ballot.selectionsJson) as Record<string, string>;
+    if (parsed && typeof parsed === "object") {
+      selections = Object.fromEntries(
+        Object.entries(parsed).filter(
+          ([k, v]) => typeof k === "string" && typeof v === "string" && v,
+        ),
+      );
+    }
+  } catch {
+    selections = {};
+  }
+
+  return withCors(
+    req,
+    Response.json({
+      ok: true,
+      ballotId: ballot.id,
+      electionId: ballot.electionId,
+      castAt: ballot.castAt,
+      selections,
+    }),
+  );
+}
+
 export async function POST(req: NextRequest) {
   const ip = clientIp(req.headers) || "anon";
   const limited = rateLimit(`ballot:${ip}`, 30, 60_000);

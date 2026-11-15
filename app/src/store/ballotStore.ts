@@ -6,8 +6,10 @@ import { syncPushHomeUnit } from "@/lib/push";
 import {
   clearBallotCast,
   getBallotCast,
+  getBallotSelections,
   getHomeUnit,
   setBallotCast,
+  setBallotSelections,
   setHomeUnit as persistHomeUnit,
 } from "@/lib/storage";
 import { usePublicStore } from "@/store/publicStore";
@@ -70,7 +72,10 @@ type BallotStore = {
   selectCandidate: (position: string, candidateId: string) => void;
   setPositionIndex: (index: number) => void;
   goReview: () => void;
+  /** Open read-only Review after a ballot was already cast. */
+  openCastReview: () => void;
   backToBallot: () => void;
+  setSelections: (selections: Record<string, string>) => void;
   submit: (
     voterKey: string,
     stationNameOverride?: string,
@@ -99,15 +104,18 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   submitError: null,
 
   hydrate: async () => {
-    const [cast, homeUnit] = await Promise.all([
+    const [cast, homeUnit, selections] = await Promise.all([
       getBallotCast(),
       getHomeUnit(),
+      getBallotSelections(),
     ]);
     set({
       cast,
       homeUnitCode: homeUnit,
+      selections: Object.keys(selections).length ? selections : get().selections,
       hydrated: true,
-      phase: cast ? "done" : get().phase,
+      // After cast, land on Review so voters can see who they chose.
+      phase: cast ? "review" : get().phase,
     });
   },
 
@@ -200,18 +208,42 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     }
   },
 
-  selectCandidate: (position, candidateId) =>
+  selectCandidate: (position, candidateId) => {
+    // Never alter a cast ballot — votes are final.
+    if (get().cast) return;
     set((s) => ({
       selections: { ...s.selections, [position]: candidateId },
-    })),
+    }));
+  },
+
+  setSelections: (selections) =>
+    set({
+      selections: { ...selections },
+    }),
 
   setPositionIndex: (index) => set({ positionIndex: index }),
 
   goReview: () => set({ phase: "review" }),
 
-  backToBallot: () => set({ phase: "ballot" }),
+  openCastReview: () => set({ phase: "review" }),
+
+  backToBallot: () => {
+    // Cast ballots are read-only — stay on Review.
+    if (get().cast) {
+      set({ phase: "review" });
+      return;
+    }
+    set({ phase: "ballot" });
+  },
 
   submit: async (voterKey, stationNameOverride?: string, opts) => {
+    if (get().cast) {
+      set({
+        submitError: "You have already cast a ballot for this election.",
+        phase: "review",
+      });
+      return;
+    }
     const homeUnit = get().homeUnitCode;
     const publicData = usePublicStore.getState().data;
     // Prefer union code (ITCA) so campus ballots land on that station.
@@ -241,6 +273,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const electionId = get().electionId || publicData.electionId;
     set({ submitting: true, submitError: null });
     try {
+      const selections = get().selections;
       await castBallot({
         electionId,
         year: publicData.electionYear,
@@ -249,10 +282,12 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         voterKey,
         matNumber: opts?.matNumber,
         accessToken: opts?.accessToken,
-        selections: get().selections,
+        selections,
       });
+      // Persist exactly what the voter submitted — no defaults, no fills.
+      await setBallotSelections(selections);
       await setBallotCast(stationName || homeUnit);
-      set({ cast: true, phase: "done", submitting: false });
+      set({ cast: true, selections, phase: "done", submitting: false });
     } catch (err) {
       set({
         submitting: false,

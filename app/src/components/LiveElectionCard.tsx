@@ -10,6 +10,7 @@ import Animated, {
 
 import { AppText } from "@/components/AppText";
 import { DotMatrixDisplay } from "@/components/DotMatrixDisplay";
+import { BrandColors } from "@/constants/themeColors";
 
 /**
  * Size the 5×7 LED row to reference proportions:
@@ -102,7 +103,7 @@ export function LiveElectionCard({
   status?: "live" | "final";
   /** When false, treat as closed even if status is still "live". */
   votingOpen?: boolean;
-  /** Ballot already cast on this device — grey out Vote. */
+  /** Ballot already cast — show Review (read-only), not a locked Voted state. */
   voted?: boolean;
   offline?: boolean;
   preview?: boolean;
@@ -172,8 +173,11 @@ export function LiveElectionCard({
     ? "00:00:00"
     : `${parts.hours}:${parts.minutes}:${parts.seconds}`;
   const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
-  const voteClosed = showClosed || voted || offline;
-  const voteLabel = voted ? "Voted" : offline ? "Offline" : "Vote";
+  // After casting, keep the button active as Review. Only block new votes
+  // when offline or the race is closed.
+  const voteClosed = voted ? false : showClosed || offline;
+  const voteLabel = voted ? "Review" : offline ? "Offline" : "Vote";
+  const voteTone = voted ? BrandColors.electionNavy : voteClosed ? "#C5CBD6" : VOTE_RED;
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -245,14 +249,14 @@ export function LiveElectionCard({
           </AppText>
         </View>
 
-        {!isFinal ? (
+        {!isFinal || voted ? (
           <Pressable
             onPress={voteClosed ? undefined : onVote}
             disabled={voteClosed}
             accessibilityRole="button"
             accessibilityLabel={voteLabel}
             style={{
-              backgroundColor: voteClosed ? "#C5CBD6" : VOTE_RED,
+              backgroundColor: voteTone,
               borderRadius: 999,
               paddingVertical: 10,
               paddingHorizontal: 20,
@@ -261,8 +265,8 @@ export function LiveElectionCard({
               justifyContent: "center",
               ...(!voteClosed && !preview
                 ? {
-                    shadowColor: VOTE_RED,
-                    shadowOpacity: 0.55,
+                    shadowColor: voted ? BrandColors.electionNavy : VOTE_RED,
+                    shadowOpacity: 0.45,
                     shadowRadius: 12,
                     shadowOffset: { width: 0, height: 4 },
                     ...(Platform.OS === "android" ? { elevation: 6 } : null),

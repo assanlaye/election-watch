@@ -272,3 +272,40 @@ export async function castBallot(payload: CastBallotPayload) {
     castAt: string;
   };
 }
+
+/** Read-only: return this voter's cast selections (never invents votes). */
+export async function fetchMyBallot(params: {
+  electionId: string;
+  voterKey: string;
+  matNumber?: string;
+  accessToken?: string | null;
+}) {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (params.accessToken) {
+    headers.Authorization = `Bearer ${params.accessToken}`;
+  }
+  const qs = new URLSearchParams({
+    electionId: params.electionId,
+    voterKey: params.voterKey,
+  });
+  if (params.matNumber) qs.set("matNumber", params.matNumber);
+  const res = await fetch(apiUrl(`/api/voter/ballots?${qs}`), { headers });
+  const data = await res.json().catch(() => null);
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    const message =
+      typeof data?.error === "string"
+        ? data.error
+        : `Could not load ballot (${res.status})`;
+    throw new Error(message);
+  }
+  return data as {
+    ok: true;
+    ballotId: string;
+    electionId: string;
+    castAt: string;
+    selections: Record<string, string>;
+  };
+}

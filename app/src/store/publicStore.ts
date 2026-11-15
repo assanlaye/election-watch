@@ -163,13 +163,18 @@ function mergeApiData(
 ): UserAppData {
   const seed = snapshotFor(union, year);
   const seedByName = new Map(seed.candidates.map((c) => [c.name, c]));
+  // Photos may fall back to seed assets — never seed/fake vote totals.
   const candidates = apiData.candidates
     .filter((c) => isPositionAllowedForUnion(union, c.position))
     .map((c) => {
       const seedMatch = seedByName.get(c.name);
       const local = candidatePhotoFor(c.name);
       const photo = local ?? seedMatch?.photo ?? c.photo;
-      return { ...c, photo };
+      return {
+        ...c,
+        photo,
+        votes: typeof c.votes === "number" ? c.votes : 0,
+      };
     });
   return {
     ...apiData,

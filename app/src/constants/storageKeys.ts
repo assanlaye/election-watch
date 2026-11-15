@@ -5,6 +5,8 @@ export const STORAGE_KEYS = {
   /** Local-only flag: student has submitted a ballot this device/session era */
   ballotCast: "election_watch_ballot_cast_v2",
   ballotStation: "election_watch_ballot_station_v2",
+  /** Saved cast selections (position → candidateId) for read-only Review. */
+  ballotSelections: "election_watch_ballot_selections_v1",
   /** Confirmed home association for casting (e.g. ITCA). */
   homeUnit: "election_watch_home_unit_v1",
   /** Timestamp when the user dismissed the PWA install prompt. */

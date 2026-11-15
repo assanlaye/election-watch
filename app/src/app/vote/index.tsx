@@ -83,7 +83,6 @@ export default function VoteStationScreen() {
   const reset = useBallotStore((s) => s.reset);
   const setStation = useBallotStore((s) => s.setStation);
   const { isSignedIn, getToken } = useAuth();
-  const showDone = useBallotStore((s) => s.showDone);
   const targetElectionType = useBallotStore((s) => s.targetElectionType);
 
   const [gridWidth, setGridWidth] = useState(0);
@@ -117,13 +116,15 @@ export default function VoteStationScreen() {
     return rows;
   }, [filtered]);
 
+  const openCastReview = useBallotStore((s) => s.openCastReview);
+
   useEffect(() => {
-    // Already voted — only jump to receipt when entering to cast, not during setup.
+    // Already voted — open read-only Review of their cast choices.
     if (cast && purpose === "vote") {
-      showDone();
+      openCastReview();
       router.replace("/vote/ballot");
     }
-  }, [cast, purpose, router, showDone]);
+  }, [cast, purpose, router, openCastReview]);
 
   const onGridLayout = useCallback((e: LayoutChangeEvent) => {
     const w = Math.floor(e.nativeEvent.layout.width);
