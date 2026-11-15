@@ -24,7 +24,6 @@ export default function ResultsScreen() {
       candidates,
       positions,
       pollingStations: adminPollingStations,
-      recordedTotalVotes,
       status: electionStatus,
       electionYear,
     },
