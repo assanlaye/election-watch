@@ -15,7 +15,7 @@ export function PageHeader({ title, showBack = false }: Props) {
   const { colors } = useThemeColors();
 
   return (
-    <View className="px-4 pb-4 pt-6">
+    <View className="px-4 pb-2 pt-3">
       <View className="flex-row items-center gap-3">
         {showBack ? (
           <Pressable

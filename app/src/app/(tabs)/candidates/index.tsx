@@ -66,7 +66,7 @@ export default function CandidatesScreen() {
         <ContentShell>
           <PageHeader title="Candidates" />
 
-          <View className="px-4 py-3.5">
+          <View className="px-4 pb-3 pt-1">
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View className="flex-row gap-2.5">
                 {["All", ...orderedPositions].map((pos) => {

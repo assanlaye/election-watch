@@ -155,7 +155,7 @@ export default function PartiesScreen() {
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
         <ContentShell>
-        <View className="px-4 pt-6">
+        <View className="px-4 pt-3">
           <AppText
             className="text-2xl tracking-tight"
             style={{
@@ -167,7 +167,7 @@ export default function PartiesScreen() {
           </AppText>
 
           <View
-            className="mt-4"
+            className="mt-2.5"
             style={{
               flexDirection: "row",
               alignItems: "center",

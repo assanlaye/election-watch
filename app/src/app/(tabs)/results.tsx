@@ -109,7 +109,7 @@ export default function ResultsScreen() {
 
         <OfflineBanner showingCachedResults={source === "cache"} />
 
-        <View className="gap-5 px-4 py-4">
+        <View className="gap-5 px-4 pb-4 pt-1">
           <View style={{ gap: 8 }}>
             <SelectField
               large
