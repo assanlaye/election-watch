@@ -269,11 +269,24 @@ export default function VoteBallotScreen() {
   const onVoteFor = (candidateId: string) => {
     if (!currentPosition) return;
     selectCandidate(currentPosition, candidateId);
-    if (positionIndex >= ballotPositions.length - 1) {
+    const nextSelections = {
+      ...selections,
+      [currentPosition]: candidateId,
+    };
+    const allChosen =
+      ballotPositions.length > 0 &&
+      ballotPositions.every((pos) => {
+        if (nextSelections[pos]) return true;
+        return Object.keys(nextSelections).some((k) => positionsMatch(k, pos));
+      });
+    // Only open Review when every contested seat has a choice.
+    if (allChosen) {
       goReview();
       return;
     }
-    setPositionIndex(positionIndex + 1);
+    if (positionIndex < ballotPositions.length - 1) {
+      setPositionIndex(positionIndex + 1);
+    }
   };
 
   const onShare = async () => {
@@ -818,6 +831,19 @@ export default function VoteBallotScreen() {
                   disabled={submitting || !isOnline}
                   onPress={() => {
                     if (!isOnline || submitting) return;
+                    const missing = ballotPositions.filter((pos) => {
+                      if (selections[pos]) return false;
+                      return !Object.keys(selections).some((k) =>
+                        positionsMatch(k, pos),
+                      );
+                    });
+                    if (missing.length) {
+                      Alert.alert(
+                        "Ballot incomplete",
+                        `You still need to choose: ${missing.join(", ")}`,
+                      );
+                      return;
+                    }
                     const station =
                       ballotData?.electionType ||
                       ballotData?.pollingStations?.[0]?.name ||

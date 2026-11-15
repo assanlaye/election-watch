@@ -11,6 +11,7 @@ import { preflight, withCors } from "@/lib/cors";
 import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import {
   canonicalizePosition,
+  isPositionAllowedForElection,
   positionsMatch,
 } from "@/lib/electionRules";
 import { hashVoterKey } from "@/lib/electionLogic";
@@ -364,6 +365,35 @@ export async function POST(req: NextRequest) {
       (c) => c.id === candidateId && positionsMatch(c.position, position),
     );
     normalizedSelections[matched?.position ?? position] = candidateId;
+  }
+
+  // Every contested seat with candidates must be on the ballot — no silent skips.
+  const requiredSeats = [...byPosition.keys()].filter((key) => {
+    const sample = candidates.find(
+      (c) => canonicalizePosition(c.position).toLowerCase() === key,
+    );
+    return sample
+      ? isPositionAllowedForElection(election, sample.position)
+      : false;
+  });
+  const selectedSeats = new Set(
+    Object.keys(normalizedSelections).map((p) =>
+      canonicalizePosition(p).toLowerCase(),
+    ),
+  );
+  const missingSeats = requiredSeats.filter((k) => !selectedSeats.has(k));
+  if (missingSeats.length) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: `Ballot incomplete — missing: ${missingSeats
+            .map((k) => canonicalizePosition(k))
+            .join(", ")}`,
+        },
+        { status: 400 },
+      ),
+    );
   }
 
   try {

@@ -287,9 +287,13 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     }
 
     const electionId = get().electionId || publicData.electionId;
+    const selections = get().selections;
+    if (!Object.keys(selections).length) {
+      set({ submitError: "Select a candidate for every position first." });
+      return;
+    }
     set({ submitting: true, submitError: null });
     try {
-      const selections = get().selections;
       await castBallot({
         electionId,
         year: publicData.electionYear,
