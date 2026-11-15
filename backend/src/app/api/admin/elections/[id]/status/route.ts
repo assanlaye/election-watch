@@ -11,6 +11,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const schema = z.object({
   status: z.enum(["draft", "open", "closed"]),
+  /** Optional new voting end — used when re-opening after the previous end expired. */
+  closesAt: z.string().datetime().optional(),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -45,6 +47,18 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
+  let nextClosesAt = before.closesAt;
+  if (parsed.data.closesAt) {
+    const parsedClose = new Date(parsed.data.closesAt);
+    if (Number.isNaN(parsedClose.getTime())) {
+      return withCors(
+        req,
+        Response.json({ error: "Invalid voting end time" }, { status: 400 }),
+      );
+    }
+    nextClosesAt = parsedClose;
+  }
+
   if (parsed.data.status === "open") {
     if (before._count.candidates < 1) {
       return withCors(
@@ -55,7 +69,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
-    if (!before.closesAt) {
+    if (!nextClosesAt) {
       return withCors(
         req,
         Response.json(
@@ -64,11 +78,15 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
-    if (before.closesAt.getTime() <= Date.now()) {
+    if (nextClosesAt.getTime() <= Date.now()) {
       return withCors(
         req,
         Response.json(
-          { error: "Voting end time is already past — update closesAt first" },
+          {
+            error:
+              "Voting end time is already past. Pick a new end time, then publish.",
+            code: "closes_at_past",
+          },
           { status: 400 },
         ),
       );
@@ -112,7 +130,12 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
 
   const election = await prisma.election.update({
     where: { id },
-    data: { status: parsed.data.status },
+    data: {
+      status: parsed.data.status,
+      ...(parsed.data.closesAt && nextClosesAt
+        ? { closesAt: nextClosesAt }
+        : {}),
+    },
   });
 
   await writeAudit({
@@ -122,8 +145,8 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     entityType: "Election",
     entityId: id,
     summary: `Set election status ${before.status} → ${election.status}`,
-    before: { status: before.status },
-    after: { status: election.status },
+    before: { status: before.status, closesAt: before.closesAt },
+    after: { status: election.status, closesAt: election.closesAt },
     ip: clientIp(req.headers),
   });
 
