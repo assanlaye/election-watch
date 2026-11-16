@@ -111,33 +111,54 @@ export function clientIp(headers: Headers) {
   );
 }
 
+type ScopedAuditOptions = {
+  /**
+   * Full legacy entity-id dump + afterJson contains scans.
+   * Needed for the Audit Logs page; too slow for dashboard (7+ round trips
+   * to remote Postgres + JSON table scans).
+   */
+  includeLegacyEntityScope?: boolean;
+};
+
 /**
  * Restrict audit rows to the admin's organization(s).
- * New rows use unitCode; legacy rows fall back to actor assignment + entity scope.
+ * Fast path: unitCode + unit admins. Full path also matches legacy entity rows.
  */
 export async function scopedAuditLogWhere(
   ctx: AuthContext,
+  options?: ScopedAuditOptions,
 ): Promise<Prisma.AuditLogWhereInput> {
   const codes = ctx.allowedUnitCodes;
   if (!codes.length) {
     return { id: "__none__" };
   }
 
-  const [assignments, elections] = await Promise.all([
-    prisma.adminAssignment.findMany({
-      where: {
-        isActive: true,
-        unit: { code: { in: codes, mode: "insensitive" } },
-      },
-      select: { adminId: true },
-    }),
-    prisma.election.findMany({
-      where: scopedElectionWhere(ctx),
-      select: { id: true },
-    }),
-  ]);
+  const includeLegacy = options?.includeLegacyEntityScope !== false;
 
+  const assignments = await prisma.adminAssignment.findMany({
+    where: {
+      isActive: true,
+      unit: { code: { in: codes, mode: "insensitive" } },
+    },
+    select: { adminId: true },
+  });
   const adminIds = [...new Set(assignments.map((a) => a.adminId))];
+
+  const or: Prisma.AuditLogWhereInput[] = [
+    { unitCode: { in: codes, mode: "insensitive" } },
+  ];
+  if (adminIds.length) {
+    or.push({ actorId: { in: adminIds } });
+  }
+
+  if (!includeLegacy) {
+    return { OR: or };
+  }
+
+  const elections = await prisma.election.findMany({
+    where: scopedElectionWhere(ctx),
+    select: { id: true },
+  });
   const electionIds = elections.map((e) => e.id);
 
   const [candidates, announcements, stations, camps, releases] =
@@ -166,13 +187,6 @@ export async function scopedAuditLogWhere(
         ])
       : [[], [], [], [], []];
 
-  const or: Prisma.AuditLogWhereInput[] = [
-    { unitCode: { in: codes, mode: "insensitive" } },
-  ];
-
-  if (adminIds.length) {
-    or.push({ actorId: { in: adminIds } });
-  }
   if (electionIds.length) {
     or.push({ entityType: "Election", entityId: { in: electionIds } });
     // Legacy ballot.cast rows stored electionId inside afterJson.

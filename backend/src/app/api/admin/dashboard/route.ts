@@ -48,27 +48,32 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const auditWhere = await scopedAuditLogWhere(ctx);
+  // Fast audit scope only — full legacy entity dump made localhost→Render hang.
   const [live, release, pendingAnnouncements, recentAudit] = await Promise.all([
     aggregateLiveTallies(full.id),
     latestRelease(full.id),
     prisma.announcement.count({
       where: { electionId: full.id, approvalStatus: "pending" },
     }),
-    prisma.auditLog.findMany({
-      where: auditWhere,
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: {
-        id: true,
-        action: true,
-        summary: true,
-        createdAt: true,
-        actorUsername: true,
-        entityType: true,
-        entityId: true,
-      },
-    }),
+    (async () => {
+      const auditWhere = await scopedAuditLogWhere(ctx, {
+        includeLegacyEntityScope: false,
+      });
+      return prisma.auditLog.findMany({
+        where: auditWhere,
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          action: true,
+          summary: true,
+          createdAt: true,
+          actorUsername: true,
+          entityType: true,
+          entityId: true,
+        },
+      });
+    })(),
   ]);
 
   const projection = projectUserAppData(full, live, { published: true });
