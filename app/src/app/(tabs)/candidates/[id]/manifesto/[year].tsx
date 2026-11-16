@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Share, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { fetchCandidateManifesto } from "@/lib/api";
 
 export default function CandidateManifestoScreen() {
   const { id, year } = useLocalSearchParams<{ id: string; year: string }>();
@@ -15,9 +17,25 @@ export default function CandidateManifestoScreen() {
   } = usePublicAppData();
   const { colors } = useThemeColors();
   const navClearance = useFloatingNavClearance();
+  const [manifestoText, setManifestoText] = useState<string | null>(null);
 
   const candidate = candidates.find((c) => c.id === id);
   const electionYear = Number(year);
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    void fetchCandidateManifesto(id)
+      .then((res) => {
+        if (!cancelled) setManifestoText(res.manifesto);
+      })
+      .catch(() => {
+        if (!cancelled) setManifestoText(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   if (!candidate || Number.isNaN(electionYear)) {
     return (
@@ -36,6 +54,11 @@ export default function CandidateManifestoScreen() {
   }
 
   const firstName = candidate.name.split(" ")[0] ?? "Candidate";
+  const body =
+    manifestoText?.trim() ||
+    candidate.manifesto?.trim() ||
+    candidate.shortManifesto?.trim() ||
+    "";
 
   const shareManifesto = async () => {
     const message = [
@@ -44,7 +67,7 @@ export default function CandidateManifestoScreen() {
       `Position: For ${candidate.position}`,
       `Party: ${candidate.party}`,
       "",
-      candidate.manifesto,
+      body,
     ].join("\n");
 
     try {
@@ -143,7 +166,7 @@ export default function CandidateManifestoScreen() {
               className="mt-3 text-sm leading-5"
               style={{ color: colors.mutedForeground }}
             >
-              {candidate.manifesto}
+              {body || "Loading manifesto…"}
             </AppText>
           </View>
 

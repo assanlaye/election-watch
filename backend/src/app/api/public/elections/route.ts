@@ -62,5 +62,10 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  return withCors(req, Response.json({ elections }));
+  const res = Response.json({ elections });
+  res.headers.set(
+    "Cache-Control",
+    "public, max-age=10, s-maxage=30, stale-while-revalidate=60",
+  );
+  return withCors(req, res);
 }

@@ -139,6 +139,26 @@ export type EligibleElection = {
   votingOpen: boolean;
 };
 
+/** Full manifesto text (kept off bulk app-data for payload size). */
+export async function fetchCandidateManifesto(candidateId: string) {
+  const res = await fetch(
+    apiUrl(`/api/public/candidates/${encodeURIComponent(candidateId)}/manifesto`),
+    {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Candidate manifesto failed (${res.status})`);
+  }
+  return (await res.json()) as {
+    id: string;
+    name: string;
+    manifesto: string;
+    shortManifesto: string;
+  };
+}
+
 export async function fetchEligibleElections(homeUnit: string) {
   const url = new URL(apiUrl("/api/public/eligible-elections"));
   url.searchParams.set("homeUnit", homeUnit);

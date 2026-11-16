@@ -23,9 +23,9 @@ export function OfflineBanner({ showingCachedResults = false }: Props) {
         paddingVertical: 10,
         paddingHorizontal: 14,
         borderRadius: 10,
-        backgroundColor: isDark ? "#1E293B" : "#EEF2FF",
+        backgroundColor: isDark ? colors.elevated : "#EEF2FF",
         borderWidth: 1,
-        borderColor: isDark ? "#334155" : "#C7D2FE",
+        borderColor: isDark ? colors.border : "#C7D2FE",
       }}
     >
       <AppText

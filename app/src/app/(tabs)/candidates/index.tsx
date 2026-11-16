@@ -8,7 +8,6 @@ import { ContentShell } from "@/components/ContentShell";
 import { PageHeader } from "@/components/PageHeader";
 import { PhotoPreviewModal } from "@/components/SelectField";
 import { AppText } from "@/components/AppText";
-import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { TABLET_MIN } from "@/lib/layout";
@@ -21,6 +20,7 @@ export default function CandidatesScreen() {
     data: { candidates, positions },
   } = usePublicAppData();
   const { colors } = useThemeColors();
+  const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
   const [activePosition, setActivePosition] = useState("All");
   const [preview, setPreview] = useState<{
@@ -78,7 +78,7 @@ export default function CandidatesScreen() {
                       className="shrink-0 rounded-full px-4 py-2.5"
                       style={{
                         backgroundColor: active
-                          ? BrandColors.electionNavy
+                          ? accent
                           : colors.muted,
                       }}
                     >
@@ -87,7 +87,7 @@ export default function CandidatesScreen() {
                         style={{
                           fontFamily: "PlusJakartaSans_600SemiBold",
                           color: active
-                            ? "#ffffff"
+                            ? colors.primaryForeground
                             : colors.mutedForeground,
                         }}
                       >

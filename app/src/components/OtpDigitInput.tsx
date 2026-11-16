@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Platform,
   type NativeSyntheticEvent,
   type TextInputKeyPressEventData,
   TextInput,
+  type TextStyle,
   View,
 } from "react-native";
 
-import { BrandColors } from "@/constants/themeColors";
+import { useThemeColors } from "@/hooks/useThemeColors";
 
 type Props = {
   value: string;
@@ -15,10 +17,6 @@ type Props = {
   editable?: boolean;
   autoFocus?: boolean;
 };
-
-const FIELD_BG = "#F4F6FA";
-const FIELD_BORDER = "#E2E6EE";
-const INK = "#0f1729";
 
 /**
  * Classic 6-box OTP entry — digit per box, auto-advance, backspace, paste.
@@ -30,6 +28,7 @@ export function OtpDigitInput({
   editable = true,
   autoFocus = false,
 }: Props) {
+  const { colors } = useThemeColors();
   const inputs = useRef<(TextInput | null)[]>([]);
   const [focused, setFocused] = useState<number | null>(null);
 
@@ -114,25 +113,32 @@ export function OtpDigitInput({
             maxLength={length}
             editable={editable}
             selectTextOnFocus
-            style={{
-              width: 40,
-              height: 48,
-              borderRadius: 12,
-              borderWidth: 1.5,
-              borderColor: isFocused ? BrandColors.electionNavy : FIELD_BORDER,
-              backgroundColor: FIELD_BG,
-              textAlign: "center",
-              fontSize: 18,
-              fontFamily: "PlusJakartaSans_700Bold",
-              color: INK,
-              outlineWidth: 0,
-              outlineStyle: "none",
-              outlineColor: "transparent",
-              boxShadow: "none",
-            }}
+            style={[
+              {
+                width: 40,
+                height: 48,
+                borderRadius: 12,
+                borderWidth: 1.5,
+                borderColor: isFocused ? colors.primary : colors.border,
+                backgroundColor: colors.muted,
+                textAlign: "center",
+                fontSize: 18,
+                fontFamily: "PlusJakartaSans_700Bold",
+                color: colors.foreground,
+              },
+              Platform.OS === "web" ? webInputReset : null,
+            ]}
           />
         );
       })}
     </View>
   );
 }
+
+/** RN Web-only — not in TextStyle typings. */
+const webInputReset = {
+  outlineWidth: 0,
+  outlineStyle: "none",
+  outlineColor: "transparent",
+  boxShadow: "none",
+} as TextStyle;

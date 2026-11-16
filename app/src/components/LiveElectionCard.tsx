@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, View, type LayoutChangeEvent } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import Animated, {
   Easing,
   runOnJS,
@@ -10,7 +16,7 @@ import Animated, {
 
 import { AppText } from "@/components/AppText";
 import { DotMatrixDisplay } from "@/components/DotMatrixDisplay";
-import { BrandColors } from "@/constants/themeColors";
+import { useThemeColors } from "@/hooks/useThemeColors";
 
 /**
  * Size the 5×7 LED row to reference proportions:
@@ -108,6 +114,8 @@ export function LiveElectionCard({
   offline?: boolean;
   preview?: boolean;
 }) {
+  const { colors, isDark } = useThemeColors();
+  const accent = colors.primary;
   const isFinal = status === "final";
   // Election is binary: open (ticking) or closed (zeros). Never invent a
   // live countdown on the real home card when closesAt is missing.
@@ -177,7 +185,13 @@ export function LiveElectionCard({
   // when offline or the race is closed.
   const voteClosed = voted ? false : showClosed || offline;
   const voteLabel = voted ? "Review" : offline ? "Offline" : "Vote";
-  const voteTone = voted ? BrandColors.electionNavy : voteClosed ? "#C5CBD6" : VOTE_RED;
+  const voteTone = voted
+    ? accent
+    : voteClosed
+      ? isDark
+        ? colors.border
+        : "#C5CBD6"
+      : VOTE_RED;
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -189,7 +203,7 @@ export function LiveElectionCard({
       style={{
         width: "100%",
         alignSelf: "stretch",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: colors.card,
         // Preview (onboarding) docks under the sheet — square bottom, soft top only.
         // Home card stays fully rounded.
         borderTopLeftRadius: 12,
@@ -198,10 +212,12 @@ export function LiveElectionCard({
         borderBottomRightRadius: preview ? 0 : 12,
         overflow: "hidden",
         shadowColor: "#000",
-        shadowOpacity: preview ? 0.08 : 0.12,
+        shadowOpacity: preview ? 0.08 : isDark ? 0.35 : 0.12,
         shadowRadius: preview ? 10 : 18,
         shadowOffset: { width: 0, height: preview ? 4 : 8 },
         elevation: preview ? 3 : 8,
+        borderWidth: isDark ? StyleSheet.hairlineWidth : 0,
+        borderColor: colors.border,
       }}
     >
       {/* Header only — LED below is edge-to-edge L/R/bottom */}
@@ -226,7 +242,7 @@ export function LiveElectionCard({
                 fontFamily: "PlusJakartaSans_800ExtraBold",
                 fontSize: 22,
                 lineHeight: 28,
-                color: "#0F1729",
+                color: colors.foreground,
                 letterSpacing: -0.3,
               }}
             >
@@ -238,7 +254,7 @@ export function LiveElectionCard({
             style={{
               fontFamily: "PlusJakartaSans_500Medium",
               fontSize: 16,
-              color: "#9CA3AF",
+              color: colors.mutedForeground,
             }}
           >
             {isFinal
@@ -265,7 +281,7 @@ export function LiveElectionCard({
               justifyContent: "center",
               ...(!voteClosed && !preview
                 ? {
-                    shadowColor: voted ? BrandColors.electionNavy : VOTE_RED,
+                    shadowColor: voted ? accent : VOTE_RED,
                     shadowOpacity: 0.45,
                     shadowRadius: 12,
                     shadowOffset: { width: 0, height: 4 },

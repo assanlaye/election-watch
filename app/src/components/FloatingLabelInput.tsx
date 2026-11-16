@@ -2,24 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Platform,
   StyleSheet,
   TextInput,
   View,
   type TextInputProps,
+  type TextStyle,
 } from "react-native";
 
-import { BrandColors } from "@/constants/themeColors";
+import { useThemeColors } from "@/hooks/useThemeColors";
 
 type Props = Omit<TextInputProps, "placeholder" | "placeholderTextColor"> & {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
 };
-
-const FIELD_BG = "#F4F6FA";
-const FIELD_BORDER = "#E2E6EE";
-const INK = "#0f1729";
-const MUTED = "#6b7285";
 
 /**
  * Netflix-style floating label — label sits inside the field and shrinks
@@ -35,6 +32,7 @@ export function FloatingLabelInput({
   style,
   ...rest
 }: Props) {
+  const { colors } = useThemeColors();
   const [focused, setFocused] = useState(false);
   const floated = focused || value.length > 0;
   const progress = useRef(new Animated.Value(floated ? 1 : 0)).current;
@@ -58,14 +56,21 @@ export function FloatingLabelInput({
   });
   const labelColor = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [MUTED, focused ? BrandColors.electionNavy : MUTED],
+    outputRange: [
+      colors.mutedForeground,
+      focused ? colors.primary : colors.mutedForeground,
+    ],
   });
 
   return (
     <View
       style={[
         styles.field,
-        focused && styles.fieldFocused,
+        {
+          backgroundColor: colors.muted,
+          borderColor: focused ? colors.primary : colors.border,
+          borderWidth: focused ? 1.5 : 1,
+        },
         !editable && styles.fieldDisabled,
       ]}
     >
@@ -96,26 +101,32 @@ export function FloatingLabelInput({
           onBlur?.(e);
         }}
         placeholder=""
-        style={[styles.input, style]}
+        style={[
+          styles.input,
+          { color: colors.foreground },
+          Platform.OS === "web" ? webInputReset : null,
+          style,
+        ]}
       />
     </View>
   );
 }
+
+/** RN Web-only — not in TextStyle typings. */
+const webInputReset = {
+  outlineWidth: 0,
+  outlineStyle: "none",
+  outlineColor: "transparent",
+  boxShadow: "none",
+} as TextStyle;
 
 const styles = StyleSheet.create({
   field: {
     position: "relative",
     minHeight: 56,
     borderRadius: 6,
-    backgroundColor: FIELD_BG,
-    borderWidth: 1,
-    borderColor: FIELD_BORDER,
     paddingHorizontal: 14,
     justifyContent: "flex-end",
-  },
-  fieldFocused: {
-    borderColor: BrandColors.electionNavy,
-    borderWidth: 1.5,
   },
   fieldDisabled: {
     opacity: 0.7,
@@ -131,15 +142,9 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSans_500Medium",
     fontSize: 16,
     lineHeight: 20,
-    color: INK,
     paddingTop: 22,
     paddingBottom: 10,
     paddingHorizontal: 0,
     margin: 0,
-    // RN Web: suppress native browser focus outline (we style the field wrapper).
-    outlineWidth: 0,
-    outlineStyle: "none",
-    outlineColor: "transparent",
-    boxShadow: "none",
   },
 });

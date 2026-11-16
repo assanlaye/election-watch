@@ -28,22 +28,24 @@ export async function GET(req: NextRequest) {
 
   const homeUnit = new URL(req.url).searchParams.get("homeUnit");
   const elections = await findEligibleOpenElections(homeUnit);
-  return withCors(
-    req,
-    Response.json({
-      homeUnit: homeUnit || null,
-      elections: elections.map((e) => ({
-        id: e.id,
-        title: e.title,
-        year: e.year,
-        type: e.type,
-        status: e.status,
-        closesAt: e.closesAt,
-        votingOpen:
-          e.status === "open" &&
-          (!e.closesAt || e.closesAt.getTime() > Date.now()) &&
-          !e.resultsPublishedAt,
-      })),
-    }),
+  const res = Response.json({
+    homeUnit: homeUnit || null,
+    elections: elections.map((e) => ({
+      id: e.id,
+      title: e.title,
+      year: e.year,
+      type: e.type,
+      status: e.status,
+      closesAt: e.closesAt,
+      votingOpen:
+        e.status === "open" &&
+        (!e.closesAt || e.closesAt.getTime() > Date.now()) &&
+        !e.resultsPublishedAt,
+    })),
+  });
+  res.headers.set(
+    "Cache-Control",
+    "public, max-age=10, s-maxage=30, stale-while-revalidate=60",
   );
+  return withCors(req, res);
 }

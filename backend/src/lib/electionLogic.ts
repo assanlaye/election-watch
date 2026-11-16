@@ -124,10 +124,23 @@ const electionInclude = {
 };
 
 /**
- * Public app-data include — never select PDF/logo byte columns.
- * Media is served via /api/public/... routes (and cached there).
+ * Public app-data select — never load PDF/logo blobs, full manifesto text,
+ * or resultsSnapshotJson (those are fetched only when a route needs them).
  */
-const electionIncludePublic = {
+const electionSelectPublic = {
+  id: true,
+  title: true,
+  year: true,
+  type: true,
+  organizationUnitId: true,
+  status: true,
+  resultsPublishedAt: true,
+  resultsSnapshotHash: true,
+  registeredVoters: true,
+  requiresEligibleVoters: true,
+  closesAt: true,
+  createdAt: true,
+  updatedAt: true,
   candidates: {
     orderBy: [{ position: "asc" as const }, { name: "asc" as const }],
     select: {
@@ -141,7 +154,6 @@ const electionIncludePublic = {
       independentColor: true,
       photoUrl: true,
       bannerImageUrl: true,
-      manifesto: true,
       shortManifesto: true,
       manifestoPdfName: true,
       achievementsJson: true,
@@ -203,67 +215,91 @@ export async function findElectionForPublic(params?: {
   year?: string | null;
   /** Organization / union code (UTGSU, ITCA, …). */
   type?: string | null;
-  /** Slim columns for student app-data (omit PDF/logo blobs). */
+  /** Slim columns for student app-data (omit PDF/logo blobs + snapshot). */
   slim?: boolean;
-}) {
-  const include = params?.slim ? electionIncludePublic : electionInclude;
+}): Promise<ElectionBundle | null> {
+  const slim = Boolean(params?.slim);
+  const year = params?.year?.trim() || null;
+  const type = params?.type?.trim() || null;
+
+  const whereForLookup = (): Prisma.ElectionWhereInput | undefined => {
+    if (params?.electionId) return undefined;
+    if (type) {
+      return {
+        ...(year ? { year } : {}),
+        ...unionMatchClause(type),
+      };
+    }
+    if (year) return { year, ...unionMatchClause("UTGSU") };
+    return { status: { in: ["open", "closed"] } };
+  };
+
+  const pickDefault = <T extends { status: Election["status"]; resultsPublishedAt: Date | null; closesAt: Date | null }>(
+    recent: T[],
+  ): T | null => {
+    const now = new Date();
+    const votingOpen = recent.find(
+      (e) =>
+        e.status === "open" &&
+        !e.resultsPublishedAt &&
+        e.closesAt != null &&
+        e.closesAt.getTime() > now.getTime(),
+    );
+    if (votingOpen) return votingOpen;
+    const anyOpen = recent.find((e) => e.status === "open");
+    if (anyOpen) return anyOpen;
+    return recent[0] ?? null;
+  };
+
+  if (slim) {
+    if (params?.electionId) {
+      return prisma.election.findUnique({
+        where: { id: params.electionId },
+        select: electionSelectPublic,
+      }) as Promise<ElectionBundle | null>;
+    }
+    const where = whereForLookup()!;
+    if (type || year) {
+      return prisma.election.findFirst({
+        where,
+        orderBy: type
+          ? [{ year: "desc" }, { updatedAt: "desc" }]
+          : [{ updatedAt: "desc" }],
+        select: electionSelectPublic,
+      }) as Promise<ElectionBundle | null>;
+    }
+    const recent = await prisma.election.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
+      take: 40,
+      select: electionSelectPublic,
+    });
+    return pickDefault(recent) as ElectionBundle | null;
+  }
 
   if (params?.electionId) {
     return prisma.election.findUnique({
       where: { id: params.electionId },
-      include,
-    });
+      include: electionInclude,
+    }) as Promise<ElectionBundle | null>;
   }
-
-  const year = params?.year?.trim() || null;
-  const type = params?.type?.trim() || null;
-
-  // Typed lookup: never return another union's election for the same year.
-  if (type) {
+  const where = whereForLookup()!;
+  if (type || year) {
     return prisma.election.findFirst({
-      where: {
-        ...(year ? { year } : {}),
-        ...unionMatchClause(type),
-      },
-      orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
-      include,
-    });
+      where,
+      orderBy: type
+        ? [{ year: "desc" }, { updatedAt: "desc" }]
+        : [{ updatedAt: "desc" }],
+      include: electionInclude,
+    }) as Promise<ElectionBundle | null>;
   }
-
-  // Year-only: UTGSU only — do not fall back to ITCA/other unions.
-  if (year) {
-    return prisma.election.findFirst({
-      where: { year, ...unionMatchClause("UTGSU") },
-      orderBy: [{ updatedAt: "desc" }],
-      include,
-    });
-  }
-
-  // Default (no params): prefer any currently open race, then latest closed.
-  const now = new Date();
-  const votingOpen = await prisma.election.findFirst({
-    where: {
-      status: "open",
-      resultsPublishedAt: null,
-      closesAt: { gt: now },
-    },
+  const recent = await prisma.election.findMany({
+    where,
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
-    include,
+    take: 40,
+    include: electionInclude,
   });
-  if (votingOpen) return votingOpen;
-
-  const anyOpen = await prisma.election.findFirst({
-    where: { status: "open" },
-    orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
-    include,
-  });
-  if (anyOpen) return anyOpen;
-
-  return prisma.election.findFirst({
-    where: { status: { in: ["open", "closed"] } },
-    orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
-    include,
-  });
+  return pickDefault(recent) as ElectionBundle | null;
 }
 
 /** Open elections a voter may cast in: UTGSU + optional home association. */
@@ -288,7 +324,15 @@ export async function findEligibleOpenElections(homeUnit?: string | null) {
       ],
     },
     orderBy: [{ type: "asc" }, { year: "desc" }],
-    include: electionInclude,
+    select: {
+      id: true,
+      title: true,
+      year: true,
+      type: true,
+      status: true,
+      closesAt: true,
+      resultsPublishedAt: true,
+    },
   });
 }
 
@@ -536,12 +580,13 @@ type SlimCandidate = Pick<
   | "independentColor"
   | "photoUrl"
   | "bannerImageUrl"
-  | "manifesto"
   | "shortManifesto"
   | "manifestoPdfName"
   | "achievementsJson"
   | "yearLevel"
 > & {
+  /** Full text omitted on slim app-data; detail fetches /api/public/candidates/:id/manifesto */
+  manifesto?: string | null;
   manifestoPdfDataUrl?: string | null;
 };
 
@@ -552,9 +597,25 @@ type SlimCamp = Pick<
   logoDataUrl?: string | null;
 };
 
-type ElectionBundle = Election & {
+type ElectionBundle = Omit<Election, "resultsSnapshotJson"> & {
+  /** Omitted on slim public loads; publish/admin full includes may still set it. */
+  resultsSnapshotJson?: string | null;
   candidates: SlimCandidate[];
-  announcements: Announcement[];
+  announcements: Array<
+    Pick<
+      Announcement,
+      | "id"
+      | "title"
+      | "body"
+      | "date"
+      | "type"
+      | "approvalStatus"
+      | "createdByRole"
+      | "createdByUsername"
+      | "approvedAt"
+      | "approvedBy"
+    >
+  >;
   stations: Pick<PollingStation, "id" | "name" | "location">[];
   partyCamps: SlimCamp[];
 };
@@ -608,7 +669,8 @@ export function projectUserAppData(
         independentColor: c.independentColor ?? undefined,
         photo,
         bannerImage,
-        manifesto: c.manifesto,
+        // Slim loads omit full manifesto — use short blurb; detail page fetches full text.
+        manifesto: c.manifesto?.trim() || c.shortManifesto || "",
         // PDF bytes stay in DB; clients open via /api/public/candidates/:id/manifesto-pdf
         manifestoPdfDataUrl: hasPdf
           ? `/api/public/candidates/${c.id}/manifesto-pdf`

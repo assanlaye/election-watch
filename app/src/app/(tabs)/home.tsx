@@ -105,6 +105,10 @@ export default function HomeScreen() {
   const router = useRouter();
   const { colors, isDark } = useThemeColors();
   const accent = colors.primary;
+  // Filter/chrome icons: crisp on dark elevated pills (avoid soft blue wash).
+  const filterIconColor = isDark ? colors.foreground : BrandColors.electionNavy;
+  // Stat glyphs: brand accent so they don't look disabled in dark.
+  const statIconColor = isDark ? accent : BrandColors.electionNavy;
   const navClearance = useFloatingNavClearance();
   const {
     data: {
@@ -447,8 +451,8 @@ export default function HomeScreen() {
                 icon={
                   <Landmark
                     size={18}
-                    color={accent}
-                    strokeWidth={2.1}
+                    color={filterIconColor}
+                    strokeWidth={2.25}
                   />
                 }
               />
@@ -462,8 +466,8 @@ export default function HomeScreen() {
                 icon={
                   <CalendarDays
                     size={18}
-                    color={accent}
-                    strokeWidth={2.1}
+                    color={filterIconColor}
+                    strokeWidth={2.25}
                   />
                 }
               />
@@ -599,9 +603,7 @@ export default function HomeScreen() {
                 <View className="flex-row" style={{ gap: 12 }}>
                   {stats.map((stat) => {
                     const Icon = stat.icon;
-                    const iconColor = isDark
-                      ? colors.mutedForeground
-                      : BrandColors.electionNavy;
+                    const iconColor = statIconColor;
                     const iconSize = 36;
                     return (
                       <View
@@ -991,8 +993,8 @@ export default function HomeScreen() {
                   size={18}
                   color={
                     facultySearchFocused
-                      ? accent
-                      : "#8B93A7"
+                      ? filterIconColor
+                      : colors.mutedForeground
                   }
                   strokeWidth={2.25}
                 />
@@ -1002,7 +1004,7 @@ export default function HomeScreen() {
                   onFocus={() => setFacultySearchFocused(true)}
                   onBlur={() => setFacultySearchFocused(false)}
                   placeholder="Search..."
-                  placeholderTextColor="#8B93A7"
+                  placeholderTextColor={colors.mutedForeground}
                   autoCorrect={false}
                   returnKeyType="search"
                   style={{
@@ -1025,10 +1027,10 @@ export default function HomeScreen() {
                       borderRadius: 18,
                       alignItems: "center",
                       justifyContent: "center",
-                      backgroundColor: isDark ? colors.card : "#FFFFFF",
+                      backgroundColor: isDark ? colors.elevated : "#FFFFFF",
                     }}
                   >
-                    <X size={16} color="#8B93A7" strokeWidth={2.5} />
+                    <X size={16} color={colors.mutedForeground} strokeWidth={2.5} />
                   </Pressable>
                 ) : null}
               </View>

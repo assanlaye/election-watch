@@ -45,10 +45,11 @@ export function SelectField({
   );
 
   const height = large ? 48 : compact ? 42 : 48;
-  const faceBg = isDark ? colors.card : "#FFFFFF";
+  // Elevated face so pills lift off the card/header surface in dark mode.
+  const faceBg = isDark ? colors.elevated : "#FFFFFF";
   const borderIdle = isDark ? colors.border : "#E4E7EE";
   const borderFocus = isDark
-    ? "rgba(91,140,255,0.55)"
+    ? "rgba(107,154,255,0.55)"
     : "rgba(22,43,90,0.28)";
   const glow = isDark
     ? "transparent"
@@ -81,8 +82,8 @@ export function SelectField({
           backgroundColor: faceBg,
           borderWidth: 1.5,
           borderColor: open ? borderFocus : borderIdle,
-          shadowColor: "#162B5A",
-          shadowOpacity: open ? 0.12 : 0.06,
+          shadowColor: isDark ? "#000000" : "#162B5A",
+          shadowOpacity: open ? (isDark ? 0.35 : 0.12) : isDark ? 0.2 : 0.06,
           shadowRadius: open ? 10 : 6,
           shadowOffset: { width: 0, height: 2 },
           elevation: open ? 3 : 1,
@@ -139,7 +140,7 @@ export function SelectField({
         <View style={{ flexShrink: 0 }}>
           <ChevronDown
             size={compact ? 16 : 18}
-            color={colors.mutedForeground}
+            color={isDark ? colors.foreground : colors.mutedForeground}
             strokeWidth={2.25}
           />
         </View>
@@ -168,7 +169,7 @@ export function SelectField({
               paddingHorizontal: 12,
               paddingTop: 12,
               paddingBottom: 28,
-              backgroundColor: colors.card,
+              backgroundColor: isDark ? colors.elevated : colors.card,
               borderTopWidth: 1,
               borderTopColor: colors.border,
             }}
@@ -203,7 +204,7 @@ export function SelectField({
                       marginBottom: 4,
                       backgroundColor: active
                         ? isDark
-                          ? "rgba(91,140,255,0.14)"
+                          ? "rgba(107,154,255,0.14)"
                           : "rgba(22,43,90,0.08)"
                         : "transparent",
                     }}

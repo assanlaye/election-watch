@@ -160,6 +160,7 @@ export default function PartyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { colors, isDark } = useThemeColors();
+  const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates, partyCamps },
@@ -258,7 +259,7 @@ export default function PartyDetailScreen() {
     height: 4,
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
-    backgroundColor: BrandColors.electionNavy,
+    backgroundColor: accent,
   });
 
   if (!party) {
@@ -414,11 +415,7 @@ export default function PartyDetailScreen() {
                   className="text-base"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
-                    color: active
-                      ? isDark
-                        ? colors.mutedForeground
-                        : BrandColors.electionNavy
-                      : colors.mutedForeground,
+                    color: active ? accent : colors.mutedForeground,
                   }}
                 >
                   {label}
@@ -595,11 +592,7 @@ export default function PartyDetailScreen() {
             >
               {party.contacts.map((contact, index) => {
                 const iconColor =
-                  contact.icon === "whatsapp"
-                    ? "#25D366"
-                    : isDark
-                      ? colors.mutedForeground
-                      : BrandColors.electionNavy;
+                  contact.icon === "whatsapp" ? "#25D366" : accent;
                 const iconBg =
                   contact.icon === "whatsapp"
                     ? withAlpha("#25D366", 0.12)

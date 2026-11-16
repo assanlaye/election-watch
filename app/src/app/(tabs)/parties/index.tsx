@@ -186,14 +186,14 @@ export default function PartiesScreen() {
                   : "#EEF0F4",
               borderWidth: 1.5,
               borderColor: searchFocused
-                ? BrandColors.electionNavy
+                ? colors.primary
                 : "transparent",
             }}
           >
             <Search
               size={18}
               color={
-                searchFocused ? BrandColors.electionNavy : "#8B93A7"
+                searchFocused ? colors.primary : colors.mutedForeground
               }
               strokeWidth={2.25}
             />
@@ -203,7 +203,7 @@ export default function PartiesScreen() {
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
               placeholder="Search political parties"
-              placeholderTextColor="#8B93A7"
+              placeholderTextColor={colors.mutedForeground}
               autoCorrect={false}
               returnKeyType="search"
               style={{
@@ -226,10 +226,10 @@ export default function PartiesScreen() {
                   borderRadius: 18,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: isDark ? colors.card : "#FFFFFF",
+                  backgroundColor: isDark ? colors.elevated : "#FFFFFF",
                 }}
               >
-                <X size={16} color="#8B93A7" strokeWidth={2.5} />
+                <X size={16} color={colors.mutedForeground} strokeWidth={2.5} />
               </Pressable>
             ) : null}
           </View>

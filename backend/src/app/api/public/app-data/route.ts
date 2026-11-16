@@ -10,6 +10,7 @@ import {
   type Tallies,
   type UserAppData,
 } from "@/lib/electionLogic";
+import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 
 export function OPTIONS(req: NextRequest) {
@@ -83,10 +84,12 @@ export async function GET(req: NextRequest) {
   let tallies = emptyTallies();
   if (revealVotes) {
     if (published) {
-      // Frozen publish snapshot — no need to scan Ballot rows.
-      const fromElection = talliesFromSnapshot(
-        (election as { resultsSnapshotJson?: string | null }).resultsSnapshotJson,
-      );
+      // Slim election load omits snapshot — fetch only that scalar when published.
+      const snapRow = await prisma.election.findUnique({
+        where: { id: election.id },
+        select: { resultsSnapshotJson: true },
+      });
+      const fromElection = talliesFromSnapshot(snapRow?.resultsSnapshotJson);
       if (fromElection) {
         tallies = fromElection;
       } else {

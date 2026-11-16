@@ -41,7 +41,10 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const election = await findElectionForPublic({ electionId: scoped.id });
+  const election = await findElectionForPublic({
+    electionId: scoped.id,
+    slim: true,
+  });
   if (!election) {
     return withCors(
       req,
@@ -60,6 +63,7 @@ export async function GET(req: NextRequest) {
     aggregateLiveTallies(election.id),
     latestRelease(election.id),
   ]);
+  // Station filter needs its own SQL pass (candidate votes differ by station).
   const live =
     stationId != null
       ? await aggregateLiveTallies(election.id, { stationId })

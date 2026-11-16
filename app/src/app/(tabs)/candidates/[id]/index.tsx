@@ -37,6 +37,7 @@ export default function CandidateDetailScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { colors, isDark } = useThemeColors();
+  const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates },
@@ -233,11 +234,7 @@ export default function CandidateDetailScreen() {
                     className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: active
-                        ? isDark
-                          ? colors.mutedForeground
-                          : BrandColors.electionNavy
-                        : colors.mutedForeground,
+                      color: active ? accent : colors.mutedForeground,
                     }}
                   >
                     {tab.label}
@@ -253,7 +250,7 @@ export default function CandidateDetailScreen() {
                         height: 4,
                         borderTopLeftRadius: 999,
                         borderTopRightRadius: 999,
-                        backgroundColor: BrandColors.electionNavy,
+                        backgroundColor: accent,
                       }}
                     />
                   ) : null}
@@ -352,9 +349,7 @@ export default function CandidateDetailScreen() {
                     className="text-lg"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: isDark
-                        ? colors.foreground
-                        : BrandColors.electionNavy,
+                      color: accent,
                     }}
                   >
                     View

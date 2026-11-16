@@ -26,23 +26,8 @@ const links = [
 export default function DeveloperPage() {
   return (
     <div className="relative min-h-svh overflow-hidden bg-navy text-white">
-      <Image
-        src="/brand/alassan-saine.jpg"
-        alt=""
-        fill
-        priority
-        className="object-cover object-[center_20%] opacity-40 lg:hidden"
-        sizes="100vw"
-      />
       <div
-        className="absolute inset-0 lg:hidden"
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(8,14,40,0.92) 0%, rgba(22,43,90,0.88) 45%, rgba(10,16,36,0.96) 100%)",
-        }}
-      />
-      <div
-        className="absolute inset-0 hidden lg:block"
+        className="absolute inset-0"
         style={{
           background:
             "linear-gradient(115deg, #0a1028 0%, #162b5a 48%, #0f1729 100%)",
@@ -74,20 +59,33 @@ export default function DeveloperPage() {
           </div>
         </header>
 
-        <main className="mx-auto grid max-w-6xl items-end gap-10 px-5 pb-16 pt-10 sm:px-8 sm:pb-20 sm:pt-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-24 lg:pt-8">
-          <div className="reveal max-w-xl">
+        <main className="mx-auto grid max-w-6xl gap-8 px-5 pb-16 pt-6 sm:gap-10 sm:px-8 sm:pb-20 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-24 lg:pt-8">
+          <div className="order-1 mx-auto w-full max-w-sm lg:order-2 lg:mx-0 lg:max-w-none">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-[1.75rem] sm:rounded-[2rem]">
+              <Image
+                src="/screenshots/developerpic2.jpeg"
+                alt="Alassan Saine, developer of Election Watch"
+                fill
+                priority
+                className="object-cover object-[78%_center]"
+                sizes="(max-width: 1024px) 90vw, 480px"
+              />
+            </div>
+          </div>
+
+          <div className="order-2 max-w-xl lg:order-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
               Developer
             </p>
-            <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
+            <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.1] tracking-tight text-white sm:mt-5 sm:text-5xl lg:text-[3.25rem]">
               Alassan Saine
             </h1>
-            <p className="mt-6 text-base leading-8 text-white/75 sm:text-lg sm:leading-9">
-              Final-year Computer Science student at the University of The
+            <p className="mt-5 text-base leading-8 text-white/75 sm:mt-6 sm:text-lg sm:leading-9">
+              Mechanical Engineer and Final-year Computer Science student at the University of The
               Gambia, and the builder behind Election Watch.
             </p>
 
-            <div className="mt-10 space-y-8 text-[15px] leading-8 text-white/70 sm:text-base sm:leading-9">
+            <div className="mt-8 space-y-8 text-[15px] leading-8 text-white/70 sm:mt-10 sm:text-base sm:leading-9">
               <p>
                 Election Watch began as a results-viewing idea for campus
                 elections. After presenting it to his supervisor, Alassan was
@@ -96,7 +94,7 @@ export default function DeveloperPage() {
                 live standings in one place.
               </p>
               <p>
-                Beyond this project, Alassan is a seasoned software developer
+                Beyond this project, Alassan is a Mechanical Engineer and a seasoned freelancesoftware developer
                 and engineer. He has shipped work across several Gambian
                 products, most notably{" "}
                 <a
@@ -131,19 +129,6 @@ export default function DeveloperPage() {
                   {link.label}
                 </a>
               ))}
-            </div>
-          </div>
-
-          <div className="reveal reveal-delay-1 relative mx-auto hidden w-full max-w-md lg:mx-0 lg:block lg:max-w-none">
-            <div className="relative aspect-[3/4] overflow-hidden rounded-[2rem]">
-              <Image
-                src="/brand/alassan-saine.jpg"
-                alt="Alassan Saine, developer of Election Watch"
-                fill
-                priority
-                className="object-cover object-[center_18%]"
-                sizes="(max-width: 1024px) 100vw, 480px"
-              />
             </div>
           </div>
         </main>
