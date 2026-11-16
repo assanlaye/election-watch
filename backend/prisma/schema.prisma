@@ -278,3 +278,23 @@ model DevicePushToken {
   @@index([isActive, homeUnit])
   @@index([clerkUserId])
 }
+
+/// Browser Web Push subscriptions (VAPID) for the student PWA.
+model WebPushSubscription {
+  id          String   @id @default(cuid())
+  /// Push service endpoint URL (unique per browser subscription)
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  /// Confirmed home association (e.g. ITCA); UTGSU pushes go to all
+  homeUnit    String?
+  clerkUserId String?
+  userAgent   String   @default("")
+  lastSeenAt  DateTime @default(now())
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, homeUnit])
+  @@index([clerkUserId])
+}
