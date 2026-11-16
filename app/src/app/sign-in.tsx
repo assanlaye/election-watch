@@ -27,13 +27,17 @@ import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import {
   buildUtgEmail,
+  CLERK_TEST_OTP,
   clampMatNumberInput,
+  isClerkDevEmailLimitError,
+  isClerkTestInstance,
   isUtgEmail,
   isValidMatNumber,
   MAT_NUMBER_LENGTH,
   normalizeEmail,
   normalizeMatNumber,
   parseStudentName,
+  toClerkTestEmail,
   UTG_EMAIL_DOMAIN,
 } from "@/lib/auth";
 import { recordAppSignup } from "@/lib/api";
@@ -62,6 +66,7 @@ export default function SignInScreen() {
   const [derivedEmail, setDerivedEmail] = useState("");
   const [code, setCode] = useState("");
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
+  const [usingTestInbox, setUsingTestInbox] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const lastAutoVerified = useRef("");
@@ -232,6 +237,57 @@ export default function SignInScreen() {
         signUpErrors?.fields?.firstName?.message ||
         signUpErrors?.fields?.lastName?.message;
 
+  const openCodeStep = (nextMode: "signIn" | "signUp", testInbox: boolean) => {
+    setMode(nextMode);
+    setUsingTestInbox(testInbox);
+    setStep("code");
+    if (testInbox) {
+      lastAutoVerified.current = "";
+      setCode(CLERK_TEST_OTP);
+      return;
+    }
+    setCode("");
+  };
+
+  const attemptWithAddress = async (
+    address: string,
+    parsed: { firstName: string; lastName: string },
+    mat: string,
+  ) => {
+    const { error } = await signIn.emailCode.sendCode({
+      emailAddress: address,
+    });
+
+    if (!error) return { ok: true as const, mode: "signIn" as const };
+
+    const codeName =
+      (error as { errors?: { code?: string }[]; code?: string })?.errors?.[0]
+        ?.code || (error as { code?: string }).code;
+    const shouldSignUp =
+      codeName === "form_identifier_not_found" ||
+      /not found|couldn't find|could not find/i.test(error.message || "");
+
+    if (!shouldSignUp) {
+      return { ok: false as const, error };
+    }
+
+    const { error: createErr } = await signUp.create({
+      emailAddress: address,
+      firstName: parsed.firstName,
+      lastName: parsed.lastName,
+      unsafeMetadata: { matNumber: mat },
+    });
+    if (createErr) {
+      return { ok: false as const, error: createErr };
+    }
+
+    const { error: sendErr } = await signUp.verifications.sendEmailCode();
+    if (sendErr) {
+      return { ok: false as const, error: sendErr };
+    }
+    return { ok: true as const, mode: "signUp" as const };
+  };
+
   const sendCode = async () => {
     setLocalError(null);
     const parsed = parseStudentName(fullName);
@@ -256,56 +312,63 @@ export default function SignInScreen() {
     }
 
     setDerivedEmail(address);
+    setUsingTestInbox(false);
 
-    const { error } = await signIn.emailCode.sendCode({
-      emailAddress: address,
-    });
-
-    if (error) {
-      const codeName =
-        (error as { errors?: { code?: string }[]; code?: string })?.errors?.[0]
-          ?.code || (error as { code?: string }).code;
-      const shouldSignUp =
-        codeName === "form_identifier_not_found" ||
-        /not found|couldn't find|could not find/i.test(error.message || "");
-
-      if (shouldSignUp) {
-        const { error: createErr } = await signUp.create({
-          emailAddress: address,
-          firstName: parsed.firstName,
-          lastName: parsed.lastName,
-          unsafeMetadata: { matNumber: mat },
-        });
-        if (createErr) {
-          setLocalError(
-            createErr.message || error.message || "Could not start sign-up.",
-          );
-          return;
-        }
-        const { error: sendErr } = await signUp.verifications.sendEmailCode();
-        if (sendErr) {
-          setLocalError(sendErr.message || "Could not send code.");
-          return;
-        }
-        setMode("signUp");
-        setStep("code");
-        return;
-      }
-      setLocalError(error.message || "Could not send code.");
+    const first = await attemptWithAddress(address, parsed, mat);
+    if (first.ok) {
+      openCodeStep(first.mode, false);
       return;
     }
 
-    setMode("signIn");
-    setStep("code");
+    // Dev instances can only send 100 emails/month. Test addresses skip delivery.
+    if (isClerkTestInstance() && isClerkDevEmailLimitError(first.error)) {
+      const testAddress = toClerkTestEmail(address);
+      setDerivedEmail(testAddress);
+      const second = await attemptWithAddress(testAddress, parsed, mat);
+      if (second.ok) {
+        openCodeStep(second.mode, true);
+        return;
+      }
+      setLocalError(
+        second.error.message ||
+          "Could not continue with a Clerk test email. Use code 424242.",
+      );
+      return;
+    }
+
+    setLocalError(first.error.message || "Could not send code.");
   };
 
   const resend = async () => {
     setLocalError(null);
-    if (mode === "signIn") {
-      await signIn.emailCode.sendCode();
-      return;
+    const result =
+      mode === "signIn"
+        ? await signIn.emailCode.sendCode()
+        : await signUp.verifications.sendEmailCode();
+    if (!result.error) return;
+
+    if (
+      !usingTestInbox &&
+      isClerkTestInstance() &&
+      isClerkDevEmailLimitError(result.error)
+    ) {
+      const parsed = parseStudentName(fullName);
+      const mat = normalizeMatNumber(matNumber);
+      const address = normalizeEmail(email);
+      if (parsed && isValidMatNumber(mat) && address) {
+        const testAddress = toClerkTestEmail(address);
+        setDerivedEmail(testAddress);
+        const second = await attemptWithAddress(testAddress, parsed, mat);
+        if (second.ok) {
+          openCodeStep(second.mode, true);
+          return;
+        }
+        setLocalError(second.error.message || "Could not resend code.");
+        return;
+      }
     }
-    await signUp.verifications.sendEmailCode();
+
+    setLocalError(result.error.message || "Could not resend code.");
   };
 
   return (
@@ -382,7 +445,9 @@ export default function SignInScreen() {
             >
               {step === "details"
                 ? "Use your full name and mat number. We’ll send a one-time code to your UTG email."
-                : `We sent a code to ${derivedEmail}.`}
+                : usingTestInbox
+                  ? "Development email limit reached, so no message was sent. Your code is 424242."
+                  : `We sent a code to ${derivedEmail}.`}
             </AppText>
 
             {step === "details" ? (
@@ -494,6 +559,7 @@ export default function SignInScreen() {
                     setCode("");
                     setLocalError(null);
                     setMode("signIn");
+                    setUsingTestInbox(false);
                   }}
                   hitSlop={8}
                 >

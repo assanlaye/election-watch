@@ -11,12 +11,15 @@ export function isValidMatNumber(matNumber: string): boolean {
   return new RegExp(`^\\d{${MAT_LEN}}$`).test(normalizeMatNumber(matNumber));
 }
 
-/** Pull 8-digit mat from utg email like as222629@utg.edu.gm */
+/**
+ * Pull 8-digit mat from a UTG email.
+ * Accepts Clerk dev test addresses: as222629+clerk_test@utg.edu.gm
+ */
 export function matFromUtgEmail(email: string): string | null {
   const m = email
     .trim()
     .toLowerCase()
-    .match(/^([a-z]{2})(\d{8})@utg\.edu\.gm$/);
+    .match(/^([a-z]{2})(\d{8})(?:\+clerk_test)?@utg\.edu\.gm$/);
   return m?.[2] ?? null;
 }
 

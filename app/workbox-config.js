@@ -12,8 +12,12 @@ module.exports = {
     "index.html",
     "**/*.{js,css,ico,json,png,jpg,jpeg,svg,webp,woff,woff2,ttf}",
   ],
-  globIgnores: ["**/*.map", "sw.js", "workbox-*.js"],
+  // Keep push-sw.js out of precache list, but load it into the controlling SW.
+  globIgnores: ["**/*.map", "sw.js", "workbox-*.js", "push-sw.js"],
   swDest: "dist/sw.js",
+  // Critical: without this, live PWA is controlled by Workbox with NO push listeners
+  // even though /push-sw.js exists as a static file.
+  importScripts: ["push-sw.js"],
   maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
   cleanupOutdatedCaches: true,
   skipWaiting: true,

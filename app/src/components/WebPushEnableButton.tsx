@@ -49,7 +49,16 @@ export function WebPushEnableButton() {
   );
 
   if (Platform.OS !== "web") return null;
-  if (status === "unsupported" || status === "loading") return null;
+  if (status === "loading") return null;
+
+  if (status === "unsupported") {
+    return (
+      <AppText className="text-xs" style={{ color: colors.mutedForeground }}>
+        Push alerts need Chrome/Edge on the live PWA — Expo’s web simulator
+        blocks service workers. For local testing run: npm run web:push
+      </AppText>
+    );
+  }
 
   const subscribed = status === "subscribed";
   const denied = status === "denied";

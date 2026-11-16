@@ -3,7 +3,8 @@ import { Platform } from "react-native";
 import { apiBaseUrl } from "@/lib/api";
 import { getHomeUnit } from "@/lib/storage";
 
-const SW_PATH = "/push-sw.js";
+const PUSH_SW_PATH = "/push-sw.js";
+const WORKBOX_SW_PATH = "/sw.js";
 
 export type WebPushStatus =
   | "unsupported"
@@ -40,11 +41,26 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 export function isWebPushSupported(): boolean {
   if (Platform.OS !== "web") return false;
   if (typeof window === "undefined") return false;
+  if (!window.isSecureContext && location.hostname !== "localhost") {
+    return false;
+  }
   return (
     "serviceWorker" in navigator &&
     "PushManager" in window &&
     "Notification" in window
   );
+}
+
+function friendlySwError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err ?? "");
+  if (/simulator|disabled|not supported|securityerror|aborterror/i.test(message)) {
+    return (
+      "Push needs Chrome/Edge on the live site (or a production web build). " +
+      "Expo’s web simulator / in-app preview blocks service workers — " +
+      "run: npm run export:web && npx serve dist"
+    );
+  }
+  return message || "Web Push setup failed";
 }
 
 async function fetchVapidPublicKey(): Promise<string> {
@@ -62,16 +78,53 @@ async function fetchVapidPublicKey(): Promise<string> {
   return json.publicKey;
 }
 
-/** Prefer the active registration — do not pass the SW script path to getRegistration(). */
+/**
+ * Production uses Workbox `/sw.js` which must `importScripts('push-sw.js')`.
+ * Always re-register that SW (or push-sw fallback) with updateViaCache: 'none'
+ * so a freshly deployed worker with push handlers actually activates.
+ */
 async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration();
-  if (existing) {
-    await navigator.serviceWorker.ready;
-    return existing;
+  const activeUrl = existing?.active?.scriptURL || "";
+
+  // Prefer Workbox when present (PWA host); it should include push via importScripts.
+  // Fall back to dedicated push-sw.js (older deploys / first paint before sw.js).
+  const preferWorkbox = activeUrl.includes("/sw.js") || activeUrl === "";
+  const primary = preferWorkbox ? WORKBOX_SW_PATH : PUSH_SW_PATH;
+  const secondary = primary === WORKBOX_SW_PATH ? PUSH_SW_PATH : WORKBOX_SW_PATH;
+
+  let lastError: unknown;
+  for (const path of [primary, secondary]) {
+    try {
+      const probe = await fetch(path, { method: "GET", cache: "no-store" });
+      if (!probe.ok) continue;
+      const contentType = probe.headers.get("content-type") || "";
+      if (contentType.includes("text/html")) continue;
+
+      const registered = await navigator.serviceWorker.register(path, {
+        scope: "/",
+        updateViaCache: "none",
+      });
+      // Pull the newly deployed script (with push handlers) if one is waiting.
+      try {
+        await registered.update();
+      } catch {
+        /* ignore */
+      }
+      await navigator.serviceWorker.ready;
+
+      if (registered.waiting) {
+        registered.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+      return registered;
+    } catch (err) {
+      lastError = err;
+    }
   }
-  const registered = await navigator.serviceWorker.register(SW_PATH);
-  await navigator.serviceWorker.ready;
-  return registered;
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Service worker registration failed");
 }
 
 async function saveSubscription(
@@ -114,6 +167,12 @@ async function subscribeWithVapid(
   registration: ServiceWorkerRegistration,
   publicKey: string,
 ): Promise<PushSubscription> {
+  if (!registration.pushManager) {
+    throw new Error(
+      "PushManager missing on this service worker (open in Chrome/Edge, not a simulator preview)",
+    );
+  }
+
   const existing = await registration.pushManager.getSubscription();
   if (existing) return existing;
 
@@ -123,11 +182,9 @@ async function subscribeWithVapid(
       applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
     });
   } catch (err) {
-    // Another tab/prompt may have finished subscribing; reuse it.
     const raced = await registration.pushManager.getSubscription();
     if (raced) return raced;
 
-    // Stale / conflicting subscription state — clear and retry once.
     const stale = await registration.pushManager.getSubscription();
     if (stale) await stale.unsubscribe();
 
@@ -146,7 +203,7 @@ export async function getWebPushStatus(): Promise<WebPushStatus> {
   try {
     const reg = await navigator.serviceWorker.getRegistration();
     const ready = reg ? await navigator.serviceWorker.ready : null;
-    const sub = await (ready ?? reg)?.pushManager.getSubscription();
+    const sub = await (ready ?? reg)?.pushManager?.getSubscription();
     if (sub) return "subscribed";
   } catch {
     /* ignore */
@@ -165,7 +222,11 @@ export async function enableWebPushAlerts(opts?: {
   clerkUserId?: string | null;
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!isWebPushSupported()) {
-    return { ok: false, reason: "Web Push is not supported in this browser" };
+    return {
+      ok: false,
+      reason:
+        "Web Push needs Chrome/Edge on the deployed PWA (or a local production build). Not available in Expo’s web simulator.",
+    };
   }
 
   try {
@@ -181,7 +242,7 @@ export async function enableWebPushAlerts(opts?: {
     emitWebPushStatusChange();
     return { ok: true };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Web Push setup failed";
+    const message = friendlySwError(err);
     console.warn("[web-push]", message);
     emitWebPushStatusChange();
     return { ok: false, reason: message };
@@ -197,13 +258,12 @@ export async function disableWebPushAlerts(): Promise<
   }
   try {
     const reg = await getPushRegistration();
-    const sub = await reg.pushManager.getSubscription();
+    const sub = await reg.pushManager?.getSubscription();
     if (sub) await sub.unsubscribe();
     emitWebPushStatusChange();
     return { ok: true };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to disable Web Push";
+    const message = friendlySwError(err);
     console.warn("[web-push]", message);
     emitWebPushStatusChange();
     return { ok: false, reason: message };
@@ -217,7 +277,7 @@ export async function syncWebPushHomeUnit(homeUnit: string) {
     const reg = await navigator.serviceWorker.getRegistration();
     if (!reg) return;
     await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
+    const sub = await reg.pushManager?.getSubscription();
     if (!sub) return;
     await saveSubscription(sub, { homeUnit });
   } catch (err) {
