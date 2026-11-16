@@ -18,6 +18,8 @@ import {
   setBallotSelections,
   setHomeUnit as persistHomeUnit,
 } from "@/lib/storage";
+import { notifyVoteRecorded } from "@/lib/voteNotification";
+import { syncWebPushHomeUnit } from "@/lib/webPush";
 import { usePublicStore } from "@/store/publicStore";
 
 export type BallotPhase = "ballot" | "review" | "done";
@@ -149,6 +151,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   setStation: (station, homeUnit) => {
     void persistHomeUnit(homeUnit);
     void syncPushHomeUnit(homeUnit);
+    void syncWebPushHomeUnit(homeUnit);
     set({
       pollingStation: station,
       homeUnitCode: homeUnit,
@@ -295,6 +298,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       // Persist exactly what the voter submitted — no defaults, no fills.
       await setBallotSelections(selections);
       await setBallotCast(stationName || homeUnit);
+      void notifyVoteRecorded();
       set({ cast: true, selections, phase: "done", submitting: false });
     } catch (err) {
       set({

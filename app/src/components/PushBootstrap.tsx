@@ -4,10 +4,11 @@ import { useRouter } from "expo-router";
 import * as Notifications from "expo-notifications";
 
 import { registerForPushNotifications } from "@/lib/push";
+import { usePublicStore } from "@/store/publicStore";
 
 /**
- * Registers Expo push token with the backend and deep-links
- * announcement taps to the in-app announcements screen.
+ * Registers Expo push only when permission is already granted
+ * (soft prompt handles first-time enable). Deep-links announcement taps.
  */
 export function PushBootstrap() {
   const router = useRouter();
@@ -16,7 +17,26 @@ export function PushBootstrap() {
   useEffect(() => {
     if (Platform.OS === "web") return;
 
-    void registerForPushNotifications();
+    void (async () => {
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status === "granted") {
+        await registerForPushNotifications();
+      }
+    })();
+
+    const goAnnouncements = () => {
+      void usePublicStore.getState().refresh();
+      router.push("/announcements");
+    };
+
+    const received = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        const data = notification.request.content.data as { type?: string };
+        if (data?.type === "announcement") {
+          void usePublicStore.getState().refresh();
+        }
+      },
+    );
 
     const sub = Notifications.addNotificationResponseReceivedListener(
       (response) => {
@@ -24,7 +44,7 @@ export function PushBootstrap() {
           type?: string;
         };
         if (data?.type === "announcement") {
-          router.push("/announcements");
+          goAnnouncements();
         }
       },
     );
@@ -36,11 +56,12 @@ export function PushBootstrap() {
         type?: string;
       };
       if (data?.type === "announcement") {
-        router.push("/announcements");
+        goAnnouncements();
       }
     });
 
     return () => {
+      received.remove();
       sub.remove();
     };
   }, [router]);

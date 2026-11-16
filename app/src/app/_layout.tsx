@@ -20,8 +20,10 @@ import {
   SafeAreaProvider,
 } from "react-native-safe-area-context";
 
+import { NotificationEnablePrompt } from "@/components/NotificationEnablePrompt";
 import { PushBootstrap } from "@/components/PushBootstrap";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { WebPushRefreshListener } from "@/components/WebPushRefreshListener";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useThemeStore } from "@/store/themeStore";
 
@@ -48,6 +50,8 @@ function RootNavigator() {
       <StatusBar style={isDark ? "light" : "dark"} hidden={false} />
       <PushBootstrap />
       <PwaInstallPrompt />
+      <WebPushRefreshListener />
+      <NotificationEnablePrompt />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />

@@ -6,6 +6,7 @@ import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
 import { PageHeader } from "@/components/PageHeader";
+import { WebPushEnableButton } from "@/components/WebPushEnableButton";
 import { BrandColors } from "@/constants/themeColors";
 import type { Announcement } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
@@ -145,6 +146,9 @@ export default function AnnouncementsScreen() {
       >
         <ContentShell>
         <PageHeader title="Announcements" />
+        <View style={{ paddingHorizontal: 16, marginBottom: 16 }}>
+          <WebPushEnableButton />
+        </View>
 
         <View style={{ paddingHorizontal: 16, gap: 12 }}>
           {sorted.length === 0 ? (
