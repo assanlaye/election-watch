@@ -4,9 +4,13 @@ import { clientIp } from "@/lib/audit";
 import {
   requireClerkVoter,
   resolveMatNumber,
+  resolveVerifiedUtgEmail,
 } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
-import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
+import {
+  electionRequiresEligibleVoters,
+  TEMP_ALLOW_ANY_UTG_EMAIL,
+} from "@/lib/eligibleVoterPolicy";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 
@@ -51,6 +55,32 @@ export async function GET(req: NextRequest) {
     return withCors(
       req,
       Response.json({ error: "Election not found" }, { status: 404 }),
+    );
+  }
+
+  if (TEMP_ALLOW_ANY_UTG_EMAIL) {
+    const identity = await requireClerkVoter(req);
+    if (identity instanceof Response) return withCors(req, identity);
+    const email = await resolveVerifiedUtgEmail(identity);
+    if (!email) {
+      return withCors(
+        req,
+        Response.json({
+          electionId,
+          required: true,
+          registered: false,
+          error: "not_utg_email",
+          message: "Sign in with your @utg.edu.gm email to vote.",
+        }),
+      );
+    }
+    return withCors(
+      req,
+      Response.json({
+        electionId,
+        required: false,
+        registered: true,
+      }),
     );
   }
 

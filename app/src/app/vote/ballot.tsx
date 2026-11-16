@@ -315,7 +315,7 @@ export default function VoteBallotScreen() {
             textAlign: "center",
           }}
         >
-          Not a registered voter
+          Can't vote with this account
         </AppText>
         <AppText
           style={{
@@ -327,7 +327,7 @@ export default function VoteBallotScreen() {
           }}
         >
           {eligibility?.message ||
-            "You are signed in with a UTG email, but you are not on the IEC eligible voter list for this election."}
+            "Sign in with your @utg.edu.gm email to vote."}
         </AppText>
         <Pressable
           onPress={() => router.replace("/home")}

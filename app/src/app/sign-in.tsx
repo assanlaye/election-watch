@@ -322,6 +322,7 @@ export default function SignInScreen() {
 
     // Dev instances can only send 100 emails/month. Test addresses skip delivery.
     if (isClerkTestInstance() && isClerkDevEmailLimitError(first.error)) {
+      await signUp.reset();
       const testAddress = toClerkTestEmail(address);
       setDerivedEmail(testAddress);
       const second = await attemptWithAddress(testAddress, parsed, mat);
@@ -356,6 +357,7 @@ export default function SignInScreen() {
       const mat = normalizeMatNumber(matNumber);
       const address = normalizeEmail(email);
       if (parsed && isValidMatNumber(mat) && address) {
+        await signUp.reset();
         const testAddress = toClerkTestEmail(address);
         setDerivedEmail(testAddress);
         const second = await attemptWithAddress(testAddress, parsed, mat);

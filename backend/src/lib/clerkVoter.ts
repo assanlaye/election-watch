@@ -1,5 +1,7 @@
-import { verifyToken } from "@clerk/backend";
+import { createClerkClient, verifyToken } from "@clerk/backend";
 import { NextRequest } from "next/server";
+
+const UTG_EMAIL_DOMAIN = "utg.edu.gm";
 
 const MAT_LEN = 8;
 
@@ -21,6 +23,65 @@ export function matFromUtgEmail(email: string): string | null {
     .toLowerCase()
     .match(/^([a-z]{2})(\d{8})(?:\+clerk_test)?@utg\.edu\.gm$/);
   return m?.[2] ?? null;
+}
+
+export function isUtgEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  const at = normalized.lastIndexOf("@");
+  if (at < 1) return false;
+  return normalized.slice(at + 1) === UTG_EMAIL_DOMAIN;
+}
+
+/**
+ * One-ballot identity for the temporary UTG-email gate.
+ * Student addresses keep `mat:` so a later roster restore still matches.
+ */
+export function utgVoterKey(email: string): string {
+  const mat = matFromUtgEmail(email);
+  if (mat) return `mat:${mat}`;
+  return `email:${email.trim().toLowerCase()}`;
+}
+
+let clerk: ReturnType<typeof createClerkClient> | null = null;
+
+function clerkApi() {
+  const secretKey = process.env.CLERK_SECRET_KEY?.trim();
+  if (!secretKey) return null;
+  if (!clerk) clerk = createClerkClient({ secretKey });
+  return clerk;
+}
+
+/**
+ * Verified @utg.edu.gm address on the Clerk user.
+ * Prefers the primary address. Falls back to an email claim on the session
+ * token only when the Clerk user lookup fails.
+ */
+export async function resolveVerifiedUtgEmail(
+  identity: ClerkVoterIdentity,
+): Promise<string | null> {
+  const client = clerkApi();
+  if (client) {
+    try {
+      const user = await client.users.getUser(identity.userId);
+      const verified = user.emailAddresses.filter(
+        (entry) =>
+          entry.verification?.status === "verified" &&
+          isUtgEmail(entry.emailAddress),
+      );
+      const primary =
+        verified.find((entry) => entry.id === user.primaryEmailAddressId) ??
+        verified[0];
+      if (primary) return primary.emailAddress.trim().toLowerCase();
+      return null;
+    } catch {
+      // Session claim below, if the token actually carries an email.
+    }
+  }
+
+  if (identity.email && isUtgEmail(identity.email)) {
+    return identity.email.trim().toLowerCase();
+  }
+  return null;
 }
 
 export type ClerkVoterIdentity = {

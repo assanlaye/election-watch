@@ -6,9 +6,14 @@ import { ensureAppSignupCounted } from "@/lib/appSignup";
 import {
   requireClerkVoter,
   resolveMatNumber,
+  resolveVerifiedUtgEmail,
+  utgVoterKey,
 } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
-import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
+import {
+  electionRequiresEligibleVoters,
+  TEMP_ALLOW_ANY_UTG_EMAIL,
+} from "@/lib/eligibleVoterPolicy";
 import {
   canonicalizePosition,
   isPositionAllowedForElection,
@@ -81,7 +86,30 @@ export async function GET(req: NextRequest) {
   }
 
   let voterKeyHash: string | null = null;
-  if (electionRequiresEligibleVoters(election)) {
+  let voterKeyHashes: string[] | null = null;
+  if (TEMP_ALLOW_ANY_UTG_EMAIL) {
+    const identity = await requireClerkVoter(req);
+    if (identity instanceof Response) return withCors(req, identity);
+    const email = await resolveVerifiedUtgEmail(identity);
+    if (!email) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: "not_utg_email",
+            message: "Sign in with your @utg.edu.gm email to vote.",
+          },
+          { status: 403 },
+        ),
+      );
+    }
+    const hashes = [hashVoterKey(utgVoterKey(email))];
+    if (voterKey && voterKey.length >= 8) {
+      const legacy = hashVoterKey(voterKey);
+      if (!hashes.includes(legacy)) hashes.push(legacy);
+    }
+    voterKeyHashes = hashes;
+  } else if (electionRequiresEligibleVoters(election)) {
     const identity = await requireClerkVoter(req);
     if (identity instanceof Response) return withCors(req, identity);
     const mat = resolveMatNumber(identity, matNumber);
@@ -105,14 +133,21 @@ export async function GET(req: NextRequest) {
     voterKeyHash = hashVoterKey(voterKey);
   }
 
-  const ballot = await prisma.ballot.findUnique({
-    where: {
-      electionId_voterKeyHash: {
-        electionId: election.id,
-        voterKeyHash,
-      },
-    },
-  });
+  const ballot = voterKeyHashes
+    ? await prisma.ballot.findFirst({
+        where: {
+          electionId: election.id,
+          voterKeyHash: { in: voterKeyHashes },
+        },
+      })
+    : await prisma.ballot.findUnique({
+        where: {
+          electionId_voterKeyHash: {
+            electionId: election.id,
+            voterKeyHash: voterKeyHash!,
+          },
+        },
+      });
   if (!ballot) {
     return withCors(
       req,
@@ -252,7 +287,51 @@ export async function POST(req: NextRequest) {
   let voterKeyHash: string;
   let signupUserId: string | null = null;
 
-  if (electionRequiresEligibleVoters(election)) {
+  if (TEMP_ALLOW_ANY_UTG_EMAIL) {
+    const identity = await requireClerkVoter(req);
+    if (identity instanceof Response) return withCors(req, identity);
+    const email = await resolveVerifiedUtgEmail(identity);
+    if (!email) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: "not_utg_email",
+            message: "Sign in with your @utg.edu.gm email to vote.",
+          },
+          { status: 403 },
+        ),
+      );
+    }
+
+    voterKeyHash = hashVoterKey(utgVoterKey(email));
+    signupUserId = identity.userId;
+
+    const legacyKey = parsed.data.voterKey;
+    if (legacyKey && legacyKey.length >= 8) {
+      const legacyHash = hashVoterKey(legacyKey);
+      if (legacyHash !== voterKeyHash) {
+        const prior = await prisma.ballot.findUnique({
+          where: {
+            electionId_voterKeyHash: {
+              electionId: election.id,
+              voterKeyHash: legacyHash,
+            },
+          },
+          select: { id: true },
+        });
+        if (prior) {
+          return withCors(
+            req,
+            Response.json(
+              { error: "You have already cast a ballot for this election" },
+              { status: 409 },
+            ),
+          );
+        }
+      }
+    }
+  } else if (electionRequiresEligibleVoters(election)) {
     const identity = await requireClerkVoter(req);
     if (identity instanceof Response) return withCors(req, identity);
 
