@@ -78,8 +78,6 @@ type BallotStore = {
   selectCandidate: (position: string, candidateId: string) => void;
   setPositionIndex: (index: number) => void;
   goReview: () => void;
-  /** Open read-only Review after a ballot was already cast. */
-  openCastReview: () => void;
   backToBallot: () => void;
   setSelections: (selections: Record<string, string>) => void;
   submit: (
@@ -130,8 +128,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       homeUnitCode: homeUnit,
       selections: Object.keys(selections).length ? selections : get().selections,
       hydrated: true,
-      // After cast, land on Review so voters can see who they chose.
-      phase: cast ? "review" : get().phase,
+      phase: cast ? "done" : get().phase,
     });
   },
 
@@ -241,22 +238,13 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   goReview: () => set({ phase: "review" }),
 
-  openCastReview: () => set({ phase: "review" }),
-
-  backToBallot: () => {
-    // Cast ballots are read-only — stay on Review.
-    if (get().cast) {
-      set({ phase: "review" });
-      return;
-    }
-    set({ phase: "ballot" });
-  },
+  backToBallot: () => set({ phase: "ballot" }),
 
   submit: async (voterKey, stationNameOverride?: string, opts) => {
     if (get().cast) {
       set({
         submitError: "You have already cast a ballot for this election.",
-        phase: "review",
+        phase: "done",
       });
       return;
     }
@@ -356,7 +344,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       set({
         cast: true,
         selections: mine.selections,
-        phase: get().phase === "ballot" ? "review" : get().phase,
+        phase: "done",
       });
     } catch {
       // Keep local cast state on transient errors — never invent a vote.

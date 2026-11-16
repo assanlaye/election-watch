@@ -22,7 +22,6 @@ import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
 import { type Candidate, type UserAppData } from "@/data/types";
 import {
-  fetchMyBallot,
   fetchPublicAppData,
   fetchVoterEligibility,
   type VoterEligibility,
@@ -33,7 +32,6 @@ import {
   isPositionAllowedForUnion,
   positionsMatch,
 } from "@/lib/positions";
-import { setBallotSelections } from "@/lib/storage";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
@@ -60,9 +58,7 @@ export default function VoteBallotScreen() {
   const selectCandidate = useBallotStore((s) => s.selectCandidate);
   const setPositionIndex = useBallotStore((s) => s.setPositionIndex);
   const goReview = useBallotStore((s) => s.goReview);
-  const openCastReview = useBallotStore((s) => s.openCastReview);
   const backToBallot = useBallotStore((s) => s.backToBallot);
-  const setSelections = useBallotStore((s) => s.setSelections);
   const submit = useBallotStore((s) => s.submit);
 
   const [ballotData, setBallotData] = useState<UserAppData | null>(null);
@@ -170,47 +166,12 @@ export default function VoteBallotScreen() {
     };
   }, [electionId, cast, matNumber]);
 
-  // Cast ballots are read-only Review only — never reopen the picker.
+  // Already cast — stay on the receipt, never reopen Review/picker.
   useEffect(() => {
-    if (cast && phase !== "review" && phase !== "done") {
-      openCastReview();
+    if (cast && phase !== "done") {
+      useBallotStore.getState().showDone();
     }
-  }, [cast, phase, openCastReview]);
-
-  // If local selections were lost, reload exactly what was stored on the server.
-  useEffect(() => {
-    if (!cast || !electionId || !voterKey) return;
-    if (Object.keys(selections).length > 0) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const token = await getToken();
-        const mine = await fetchMyBallot({
-          electionId,
-          voterKey,
-          matNumber: matNumber || undefined,
-          accessToken: token,
-        });
-        if (cancelled || !mine?.selections) return;
-        setSelections(mine.selections);
-        await setBallotSelections(mine.selections);
-      } catch {
-        // Keep empty review rather than inventing choices.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    cast,
-    electionId,
-    voterKey,
-    matNumber,
-    // Re-fetch only while local choices are missing — never invent replacements.
-    Object.keys(selections).length,
-    getToken,
-    setSelections,
-  ]);
+  }, [cast, phase]);
 
   const electionType = ballotData?.electionType ?? "";
   // Use the positions that actually exist on candidates (DB labels), not only
@@ -306,11 +267,6 @@ export default function VoteBallotScreen() {
       return;
     }
     if (phase === "review") {
-      // Already cast: Review is read-only — leave, don't re-open the ballot.
-      if (cast) {
-        router.replace("/home");
-        return;
-      }
       setPositionIndex(Math.max(0, ballotPositions.length - 1));
       backToBallot();
       return;
@@ -507,27 +463,10 @@ export default function VoteBallotScreen() {
           </AppText>
         </Pressable>
 
-        <Pressable
-          onPress={() => {
-            openCastReview();
-          }}
-          hitSlop={8}
-        >
-          <AppText
-            style={{
-              marginTop: 18,
-              fontFamily: "PlusJakartaSans_700Bold",
-              color: BrandColors.electionNavy,
-            }}
-          >
-            Review your choices
-          </AppText>
-        </Pressable>
-
         <Pressable onPress={() => router.replace("/home")} hitSlop={8}>
           <AppText
             style={{
-              marginTop: 14,
+              marginTop: 18,
               fontFamily: "PlusJakartaSans_500Medium",
               color: colors.mutedForeground,
             }}
@@ -539,8 +478,8 @@ export default function VoteBallotScreen() {
     );
   }
 
-  // Once cast, only Review (or the one-time "Ballot cast" receipt) is allowed.
-  if (phase === "review" || (cast && phase !== "done")) {
+  // Pre-submit review only — cast ballots never reopen this screen.
+  if (phase === "review") {
     const rows = ballotPositions
       .map((position) => {
         const id = selectionForPosition(position);
@@ -553,7 +492,6 @@ export default function VoteBallotScreen() {
       position: string;
       candidate: (typeof candidates)[number];
     }[];
-    const castLocked = cast;
 
     const SHEET_BG = "#F4F6FA";
     // Same glossy navy gradient as the pill arrow disc
@@ -603,7 +541,7 @@ export default function VoteBallotScreen() {
                 color: "#ffffff",
               }}
             >
-              {castLocked ? "Your cast ballot" : "Review your ballot"}
+              Review your ballot
             </AppText>
             {ballotData?.electionType || homeUnitCode ? (
               <AppText
@@ -690,9 +628,7 @@ export default function VoteBallotScreen() {
                     color: BrandColors.electionNavy,
                   }}
                 >
-                  {castLocked
-                    ? "Votes are final"
-                    : "You can only vote once"}
+                  You can only vote once
                 </AppText>
                 <AppText
                   style={{
@@ -702,27 +638,11 @@ export default function VoteBallotScreen() {
                     color: "#3D4F6F",
                   }}
                 >
-                  {castLocked
-                    ? "These are the candidates you cast for. You cannot change or undo this ballot."
-                    : "Review your choices carefully. After you submit, you cannot change or undo your ballot."}
+                  Review your choices carefully. After you submit, you cannot
+                  change or undo your ballot.
                 </AppText>
               </View>
             </View>
-
-            {castLocked && rows.length === 0 ? (
-              <AppText
-                style={{
-                  fontFamily: "PlusJakartaSans_500Medium",
-                  fontSize: 14,
-                  lineHeight: 20,
-                  color: "#5B6475",
-                  textAlign: "center",
-                  paddingVertical: 12,
-                }}
-              >
-                Loading your cast choices…
-              </AppText>
-            ) : null}
 
             {rows.map(({ position, candidate }) => (
               <View
@@ -780,16 +700,7 @@ export default function VoteBallotScreen() {
               paddingBottom: Math.max(insets.bottom, 16) + 8,
             }}
           >
-            {castLocked ? (
-              <PillArrowButton
-                label="Back to home"
-                backgroundColor={BrandColors.electionNavy}
-                labelColor="#ffffff"
-                onPress={() => router.replace("/home")}
-                centerLabel
-              />
-            ) : (
-              <>
+            <>
                 {submitError ? (
                   <AppText
                     style={{
@@ -867,8 +778,7 @@ export default function VoteBallotScreen() {
                   }}
                   centerLabel
                 />
-              </>
-            )}
+            </>
           </View>
         </View>
       </LinearGradient>

@@ -116,15 +116,15 @@ export default function VoteStationScreen() {
     return rows;
   }, [filtered]);
 
-  const openCastReview = useBallotStore((s) => s.openCastReview);
+  const showDone = useBallotStore((s) => s.showDone);
 
   useEffect(() => {
-    // Already voted — open read-only Review of their cast choices.
+    // Already voted — show the cast receipt, not a re-openable Review.
     if (cast && purpose === "vote") {
-      openCastReview();
-      router.replace("/vote/ballot");
+      showDone();
+      router.replace("/home");
     }
-  }, [cast, purpose, router, openCastReview]);
+  }, [cast, purpose, router, showDone]);
 
   const onGridLayout = useCallback((e: LayoutChangeEvent) => {
     const w = Math.floor(e.nativeEvent.layout.width);

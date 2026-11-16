@@ -181,7 +181,7 @@ export default function HomeScreen() {
     void hydrateBallot();
   }, [hydrateBallot]);
 
-  // One-vote rule follows the server: wipe unlocks Vote; a real ballot keeps Review.
+  // One-vote rule follows the server: wipe unlocks Vote; a real ballot stays Voted.
   useEffect(() => {
     if (!isOnline || !electionId || !voterKey) return;
     void (async () => {
@@ -573,15 +573,10 @@ export default function HomeScreen() {
                     voted={cast}
                     offline={!isOnline}
                     onVote={() => {
-                      // Already cast: open read-only Review of their choices.
-                      if (cast) {
-                        useBallotStore.getState().openCastReview();
-                        router.push("/vote/ballot");
-                        return;
-                      }
                       if (
                         !isOnline ||
                         electionStatus === "final" ||
+                        cast ||
                         votingOpen === false
                       ) {
                         return;

@@ -109,13 +109,12 @@ export function LiveElectionCard({
   status?: "live" | "final";
   /** When false, treat as closed even if status is still "live". */
   votingOpen?: boolean;
-  /** Ballot already cast — show Review (read-only), not a locked Voted state. */
+  /** Ballot already cast on this device — grey out Vote. */
   voted?: boolean;
   offline?: boolean;
   preview?: boolean;
 }) {
   const { colors, isDark } = useThemeColors();
-  const accent = colors.primary;
   const isFinal = status === "final";
   // Election is binary: open (ticking) or closed (zeros). Never invent a
   // live countdown on the real home card when closesAt is missing.
@@ -181,17 +180,13 @@ export function LiveElectionCard({
     ? "00:00:00"
     : `${parts.hours}:${parts.minutes}:${parts.seconds}`;
   const metrics = useMemo(() => ledMetrics(panelW), [panelW]);
-  // After casting, keep the button active as Review. Only block new votes
-  // when offline or the race is closed.
-  const voteClosed = voted ? false : showClosed || offline;
-  const voteLabel = voted ? "Review" : offline ? "Offline" : "Vote";
-  const voteTone = voted
-    ? accent
-    : voteClosed
-      ? isDark
-        ? colors.border
-        : "#C5CBD6"
-      : VOTE_RED;
+  const voteClosed = showClosed || voted || offline;
+  const voteLabel = voted ? "Voted" : offline ? "Offline" : "Vote";
+  const voteTone = voteClosed
+    ? isDark
+      ? colors.border
+      : "#C5CBD6"
+    : VOTE_RED;
 
   const onLedLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -265,7 +260,7 @@ export function LiveElectionCard({
           </AppText>
         </View>
 
-        {!isFinal || voted ? (
+        {!isFinal ? (
           <Pressable
             onPress={voteClosed ? undefined : onVote}
             disabled={voteClosed}
@@ -281,8 +276,8 @@ export function LiveElectionCard({
               justifyContent: "center",
               ...(!voteClosed && !preview
                 ? {
-                    shadowColor: voted ? accent : VOTE_RED,
-                    shadowOpacity: 0.45,
+                    shadowColor: VOTE_RED,
+                    shadowOpacity: 0.55,
                     shadowRadius: 12,
                     shadowOffset: { width: 0, height: 4 },
                     ...(Platform.OS === "android" ? { elevation: 6 } : null),
