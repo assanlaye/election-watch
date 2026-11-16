@@ -10,6 +10,7 @@ import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { getPartyColor } from "@/lib/partyColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 type PartyLogo = number | { uri: string };
@@ -82,7 +83,9 @@ export default function PartiesScreen() {
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates, partyCamps, electionType },
+    refresh,
   } = usePublicAppData();
+  const { refreshControl } = usePullToRefresh(refresh);
 
   const parties = useMemo(() => {
     const map = new Map<string, PartyItem>();
@@ -153,7 +156,10 @@ export default function PartiesScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: navClearance }}
+        refreshControl={refreshControl}
+      >
         <ContentShell>
         <View className="px-4 pt-3">
           <AppText

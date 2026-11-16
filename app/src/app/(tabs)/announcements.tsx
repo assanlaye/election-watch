@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { BrandColors } from "@/constants/themeColors";
 import type { Announcement } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 const typeConfig = {
@@ -117,9 +118,11 @@ function AnnouncementCard({ item }: { item: Announcement }) {
 export default function AnnouncementsScreen() {
   const {
     data: { announcements },
+    refresh,
   } = usePublicAppData();
   const { colors } = useThemeColors();
   const navClearance = useFloatingNavClearance();
+  const { refreshControl } = usePullToRefresh(refresh);
 
   const sorted = useMemo(
     () =>
@@ -138,6 +141,7 @@ export default function AnnouncementsScreen() {
           gap: 12,
         }}
         showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
       >
         <ContentShell>
         <PageHeader title="Announcements" />

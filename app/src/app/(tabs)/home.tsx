@@ -32,6 +32,7 @@ import { BrandColors } from "@/constants/themeColors";
 import { ELECTION_TITLE, ELECTION_YEAR } from "@/data/types";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { recordAppSignup } from "@/lib/api";
 import { getCandidateBarColor } from "@/lib/partyColors";
@@ -130,6 +131,7 @@ export default function HomeScreen() {
     source,
     awaitingElection,
     isLoading,
+    refresh,
   } = usePublicAppData();
   const isOnline = useIsOnline();
 
@@ -151,6 +153,31 @@ export default function HomeScreen() {
     (matNumber ? `mat:${matNumber}` : "") ||
     user?.primaryEmailAddress?.emailAddress ||
     "";
+
+  const pullRefresh = useCallback(async () => {
+    await refresh();
+    if (!isOnline || !electionId || !voterKey) return;
+    try {
+      const token = await getToken();
+      await syncCastFromServer({
+        electionId,
+        voterKey,
+        matNumber: matNumber || undefined,
+        accessToken: token,
+      });
+    } catch {
+      // Keep local cast state on failure.
+    }
+  }, [
+    refresh,
+    isOnline,
+    electionId,
+    voterKey,
+    matNumber,
+    getToken,
+    syncCastFromServer,
+  ]);
+  const { refreshControl } = usePullToRefresh(pullRefresh);
 
   const yearsByUnion = usePublicStore((s) => s.yearsByUnion);
   const years = useMemo(() => {
@@ -423,7 +450,10 @@ export default function HomeScreen() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: navClearance }}
+        refreshControl={refreshControl}
+      >
         <ContentShell>
         <View
           className="border-b px-4 py-3"

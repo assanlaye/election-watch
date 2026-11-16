@@ -8,6 +8,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { PageHeader } from "@/components/PageHeader";
 import { SelectField } from "@/components/SelectField";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
 import { getPositionRank, positionsMatch } from "@/lib/positions";
@@ -29,9 +30,11 @@ export default function ResultsScreen() {
     },
     selectedYear,
     source,
+    refresh,
   } = usePublicAppData();
   const { colors } = useThemeColors();
   const navClearance = useFloatingNavClearance();
+  const { refreshControl } = usePullToRefresh(refresh);
   const [selectedPosition, setSelectedPosition] = useState("all");
   const [selectedStation, setSelectedStation] = useState("all");
   const [barsReady, setBarsReady] = useState(false);
@@ -97,7 +100,10 @@ export default function ResultsScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: navClearance }}
+        refreshControl={refreshControl}
+      >
         <ContentShell>
         <PageHeader
           title={

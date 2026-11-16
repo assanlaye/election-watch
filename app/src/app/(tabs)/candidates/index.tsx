@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PhotoPreviewModal } from "@/components/SelectField";
 import { AppText } from "@/components/AppText";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { TABLET_MIN } from "@/lib/layout";
 import { getPositionRank, positionsMatch } from "@/lib/positions";
@@ -18,10 +19,12 @@ export default function CandidatesScreen() {
   const { width } = useWindowDimensions();
   const {
     data: { candidates, positions },
+    refresh,
   } = usePublicAppData();
   const { colors } = useThemeColors();
   const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
+  const { refreshControl } = usePullToRefresh(refresh);
   const [activePosition, setActivePosition] = useState("All");
   const [preview, setPreview] = useState<{
     src: string | number | { uri?: string };
@@ -62,7 +65,10 @@ export default function CandidatesScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: navClearance }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: navClearance }}
+        refreshControl={refreshControl}
+      >
         <ContentShell>
           <PageHeader title="Candidates" />
 
