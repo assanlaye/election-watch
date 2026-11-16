@@ -117,17 +117,58 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
   const { ctx } = access;
   const before = access.election;
 
-  await prisma.election.delete({ where: { id } });
+  const counts = await prisma.election.findUnique({
+    where: { id },
+    select: {
+      _count: {
+        select: {
+          candidates: true,
+          ballots: true,
+          announcements: true,
+          stations: true,
+        },
+      },
+    },
+  });
+  if (!counts) {
+    return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
+  }
+
+  try {
+    await prisma.election.delete({ where: { id } });
+  } catch (err) {
+    console.error("DELETE /api/admin/elections/[id] failed:", err);
+    return withCors(
+      req,
+      Response.json(
+        { error: "Could not delete election. Try again." },
+        { status: 500 },
+      ),
+    );
+  }
+
   await writeAudit({
     actorId: ctx.userId,
     actorUsername: ctx.session.username,
     action: "election.delete",
     entityType: "Election",
     entityId: id,
-    summary: `Deleted election ${before.title} ${before.year}`,
+    summary: `Deleted election ${before.title} ${before.year} (${counts._count.ballots} ballots, ${counts._count.candidates} candidates)`,
     before,
+    unitCode: before.type || before.title,
     ip: clientIp(req.headers),
   });
 
-  return withCors(req, Response.json({ ok: true }));
+  return withCors(
+    req,
+    Response.json({
+      ok: true,
+      deleted: {
+        id,
+        title: before.title,
+        year: before.year,
+        ...counts._count,
+      },
+    }),
+  );
 }

@@ -131,7 +131,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center gap-3 px-4 pb-4 pt-4">
+        <div className="flex items-center gap-3 px-4 pb-2 pt-4">
           <div className="grid h-11 w-11 place-content-center overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
@@ -146,10 +146,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-hidden pb-4">
+        <nav className="flex-1 space-y-4 overflow-hidden pb-4 pt-1">
           {NAV_GROUPS.map((group) => (
             <div key={group.label}>
-              <p className="mb-2 px-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA3B2]">
+              <p className="mb-1.5 px-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA3B2]">
                 {group.label}
               </p>
               <ul className="space-y-1">

@@ -12,6 +12,7 @@ import {
   Clock3,
   PlayCircle,
   RotateCcw,
+  Trash2,
   Upload,
   UsersRound,
 } from "lucide-react";
@@ -263,6 +264,25 @@ export default function ElectionsPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Voter list upload failed");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
+  async function deleteElection(el: Election) {
+    const ok = window.confirm(
+      `Delete ${el.title} ${el.year}?\n\nThis permanently removes candidates, stations, announcements, eligible voters, and all ballots for this election. This cannot be undone.`,
+    );
+    if (!ok) return;
+
+    setError(null);
+    setActionBusy(`${el.id}:delete`);
+    try {
+      await api(`/api/admin/elections/${el.id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete election");
+      await load().catch(() => undefined);
     } finally {
       setActionBusy(null);
     }
@@ -573,7 +593,23 @@ export default function ElectionsPage() {
                               </button>
                             </TooltipTrigger>
                             <TooltipContent side="top" sideOffset={8}>
-                              Reset ballots (testing) — candidates kept
+                              Reset ballots (testing) - candidates kept
+                            </TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label="Delete election"
+                                disabled={actionBusy === `${el.id}:delete`}
+                                onClick={() => void deleteElection(el)}
+                                className="grid h-9 w-9 place-content-center rounded-full border border-destructive/20 bg-[#FEECEC] text-destructive transition hover:bg-[#FCDADA] disabled:opacity-50"
+                              >
+                                <Trash2 size={17} strokeWidth={2.1} />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={8}>
+                              Delete election
                             </TooltipContent>
                           </Tooltip>
                         </div>
