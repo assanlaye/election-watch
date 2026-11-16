@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { ArrowLeft } from "lucide-react-native";
 import { useRouter } from "expo-router";
@@ -8,9 +9,11 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 type Props = {
   title: string;
   showBack?: boolean;
+  /** Optional control opposite the title (e.g. chart view toggle). */
+  right?: ReactNode;
 };
 
-export function PageHeader({ title, showBack = false }: Props) {
+export function PageHeader({ title, showBack = false, right }: Props) {
   const router = useRouter();
   const { colors } = useThemeColors();
 
@@ -28,7 +31,8 @@ export function PageHeader({ title, showBack = false }: Props) {
           </Pressable>
         ) : null}
         <AppText
-          className="text-2xl tracking-tight"
+          className="min-w-0 flex-1 text-2xl tracking-tight"
+          numberOfLines={1}
           style={{
             fontFamily: "PlusJakartaSans_700Bold",
             color: colors.foreground,
@@ -36,6 +40,7 @@ export function PageHeader({ title, showBack = false }: Props) {
         >
           {title}
         </AppText>
+        {right ? <View className="shrink-0">{right}</View> : null}
       </View>
     </View>
   );

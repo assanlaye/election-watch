@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Platform, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 
 import { AppText } from "@/components/AppText";
 import { IosToggle } from "@/components/IosToggle";
@@ -9,6 +10,7 @@ import {
   enableWebPushAlerts,
   getWebPushStatus,
   isWebPushSupported,
+  onWebPushStatusChange,
   type WebPushStatus,
 } from "@/lib/webPush";
 
@@ -33,7 +35,18 @@ export function WebPushEnableButton() {
   useEffect(() => {
     if (Platform.OS !== "web") return;
     void refresh();
+    return onWebPushStatusChange(() => {
+      setHint(null);
+      void refresh();
+    });
   }, [refresh]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "web") return;
+      void refresh();
+    }, [refresh]),
+  );
 
   if (Platform.OS !== "web") return null;
   if (status === "unsupported" || status === "loading") return null;
@@ -64,9 +77,16 @@ export function WebPushEnableButton() {
     setBusy(false);
     if (result.ok) {
       setStatus("subscribed");
+      setHint(null);
     } else {
-      setHint(result.reason);
-      await refresh();
+      // Soft prompt may have finished meanwhile — resync before showing error.
+      const latest = await getWebPushStatus();
+      setStatus(latest);
+      if (latest === "subscribed") {
+        setHint(null);
+      } else {
+        setHint(result.reason);
+      }
     }
   };
 

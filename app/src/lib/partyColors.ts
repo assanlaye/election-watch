@@ -92,3 +92,24 @@ export function getCandidateBarColor(
     Math.max(0, independentIndex) % INDEPENDENT_COLORS.length
   ];
 }
+
+/**
+ * Admin-style soft tip: solid → 55% → near-transparent along the fill.
+ * Use with expo-linear-gradient (start left → end right).
+ */
+export function getCandidateBarFadeColors(hex: string): [string, string, string] {
+  const n = hex.replace("#", "");
+  const full =
+    n.length === 3
+      ? n
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : n;
+  const r = parseInt(full.slice(0, 2), 16) || 0;
+  const g = parseInt(full.slice(2, 4), 16) || 0;
+  const b = parseInt(full.slice(4, 6), 16) || 0;
+  return [hex, `rgba(${r},${g},${b},0.55)`, `rgba(${r},${g},${b},0.08)`];
+}
+
+export const BAR_FADE_LOCATIONS: [number, number, number] = [0, 0.55, 1];

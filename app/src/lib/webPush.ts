@@ -12,6 +12,20 @@ export type WebPushStatus =
   | "subscribed"
   | "unsubscribed";
 
+type StatusListener = () => void;
+const statusListeners = new Set<StatusListener>();
+
+export function onWebPushStatusChange(listener: StatusListener) {
+  statusListeners.add(listener);
+  return () => {
+    statusListeners.delete(listener);
+  };
+}
+
+function emitWebPushStatusChange() {
+  statusListeners.forEach((listener) => listener());
+}
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -48,8 +62,16 @@ async function fetchVapidPublicKey(): Promise<string> {
   return json.publicKey;
 }
 
-async function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
-  return navigator.serviceWorker.register(SW_PATH);
+/** Prefer the active registration — do not pass the SW script path to getRegistration(). */
+async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing) {
+    await navigator.serviceWorker.ready;
+    return existing;
+  }
+  const registered = await navigator.serviceWorker.register(SW_PATH);
+  await navigator.serviceWorker.ready;
+  return registered;
 }
 
 async function saveSubscription(
@@ -88,21 +110,55 @@ async function saveSubscription(
   }
 }
 
+async function subscribeWithVapid(
+  registration: ServiceWorkerRegistration,
+  publicKey: string,
+): Promise<PushSubscription> {
+  const existing = await registration.pushManager.getSubscription();
+  if (existing) return existing;
+
+  try {
+    return await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+    });
+  } catch (err) {
+    // Another tab/prompt may have finished subscribing; reuse it.
+    const raced = await registration.pushManager.getSubscription();
+    if (raced) return raced;
+
+    // Stale / conflicting subscription state — clear and retry once.
+    const stale = await registration.pushManager.getSubscription();
+    if (stale) await stale.unsubscribe();
+
+    return registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+    });
+  }
+}
+
 export async function getWebPushStatus(): Promise<WebPushStatus> {
   if (!isWebPushSupported()) return "unsupported";
   const permission = Notification.permission;
   if (permission === "denied") return "denied";
 
-  const reg = await navigator.serviceWorker.getRegistration(SW_PATH);
-  const sub = await reg?.pushManager.getSubscription();
-  if (sub) return "subscribed";
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const ready = reg ? await navigator.serviceWorker.ready : null;
+    const sub = await (ready ?? reg)?.pushManager.getSubscription();
+    if (sub) return "subscribed";
+  } catch {
+    /* ignore */
+  }
+
   if (permission === "granted") return "unsubscribed";
   return "default";
 }
 
 /**
  * Request permission, subscribe with VAPID, and register with the backend.
- * Must be called from a user gesture (button click).
+ * Must be called from a user gesture (button / toggle).
  */
 export async function enableWebPushAlerts(opts?: {
   homeUnit?: string | null;
@@ -119,24 +175,15 @@ export async function enableWebPushAlerts(opts?: {
     }
 
     const publicKey = await fetchVapidPublicKey();
-    const registration = await registerServiceWorker();
-    await navigator.serviceWorker.ready;
-
-    let subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(
-          publicKey,
-        ) as BufferSource,
-      });
-    }
-
+    const registration = await getPushRegistration();
+    const subscription = await subscribeWithVapid(registration, publicKey);
     await saveSubscription(subscription, opts);
+    emitWebPushStatusChange();
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Web Push setup failed";
     console.warn("[web-push]", message);
+    emitWebPushStatusChange();
     return { ok: false, reason: message };
   }
 }
@@ -149,14 +196,16 @@ export async function disableWebPushAlerts(): Promise<
     return { ok: false, reason: "Web Push is not supported in this browser" };
   }
   try {
-    const reg = await navigator.serviceWorker.getRegistration(SW_PATH);
-    const sub = await reg?.pushManager.getSubscription();
+    const reg = await getPushRegistration();
+    const sub = await reg.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
+    emitWebPushStatusChange();
     return { ok: true };
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to disable Web Push";
     console.warn("[web-push]", message);
+    emitWebPushStatusChange();
     return { ok: false, reason: message };
   }
 }
@@ -164,10 +213,12 @@ export async function disableWebPushAlerts(): Promise<
 /** Re-save subscription with an updated home unit (e.g. after vote picker). */
 export async function syncWebPushHomeUnit(homeUnit: string) {
   if (!isWebPushSupported()) return;
-  const reg = await navigator.serviceWorker.getRegistration(SW_PATH);
-  const sub = await reg?.pushManager.getSubscription();
-  if (!sub) return;
   try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
     await saveSubscription(sub, { homeUnit });
   } catch (err) {
     console.warn("[web-push] Failed to sync home unit:", err);

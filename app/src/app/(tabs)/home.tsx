@@ -8,6 +8,7 @@ import {
   type DimensionValue,
 } from "react-native";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useAuth, useUser } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import {
@@ -35,7 +36,11 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { recordAppSignup } from "@/lib/api";
-import { getCandidateBarColor } from "@/lib/partyColors";
+import {
+  BAR_FADE_LOCATIONS,
+  getCandidateBarColor,
+  getCandidateBarFadeColors,
+} from "@/lib/partyColors";
 import {
   canonicalizePosition,
   getPositionRank,
@@ -320,7 +325,10 @@ export default function HomeScreen() {
   const positionCandidates = [...candidates]
     .filter((c) => positionsMatch(c.position, currentPosition ?? ""))
     .sort((a, b) => b.votes - a.votes);
-  const maxVotes = positionCandidates[0]?.votes || 1;
+  const positionTotalVotes = positionCandidates.reduce(
+    (sum, c) => sum + c.votes,
+    0,
+  );
 
   useEffect(() => {
     if (activeTab !== "results") return;
@@ -836,8 +844,11 @@ export default function HomeScreen() {
                   const animatedVotes = Math.round(
                     candidate.votes * displayProgress,
                   );
+                  // Fill matches vote share of the race (not leader = full bar).
                   const finalBarWidth =
-                    maxVotes > 0 ? (candidate.votes / maxVotes) * 100 : 0;
+                    positionTotalVotes > 0
+                      ? (candidate.votes / positionTotalVotes) * 100
+                      : 0;
                   const barColor = getCandidateBarColor(
                     candidate,
                     positionCandidates,
@@ -845,10 +856,6 @@ export default function HomeScreen() {
                   const width = (
                     barsReady ? `${finalBarWidth}%` : "0%"
                   ) as DimensionValue;
-                  const useDarkTextOnBar =
-                    barColor === "#facc15" || barColor === "#9ca3af";
-                  const labelOnBar =
-                    barsReady && candidate.votes > 0 && finalBarWidth >= 36;
 
                   return (
                     <Pressable
@@ -889,54 +896,41 @@ export default function HomeScreen() {
                           overflow: "hidden",
                         }}
                       >
-                        <View
-                          className="h-full flex-row items-center justify-end"
+                        <LinearGradient
+                          colors={getCandidateBarFadeColors(barColor)}
+                          locations={BAR_FADE_LOCATIONS}
+                          start={{ x: 0, y: 0.5 }}
+                          end={{ x: 1, y: 0.5 }}
                           style={{
+                            height: "100%",
                             width,
                             minWidth: barsReady && finalBarWidth > 0 ? 2 : 0,
-                            backgroundColor: barColor,
-                            paddingHorizontal: labelOnBar ? 10 : 0,
+                          }}
+                        />
+                        {/* Always party color — tip fades to white. */}
+                        <View
+                          pointerEvents="none"
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            paddingHorizontal: 10,
+                            justifyContent: "center",
+                            alignItems: "flex-end",
                           }}
                         >
-                          {labelOnBar ? (
-                            <AppText
-                              className="text-xs leading-none"
-                              style={{
-                                fontFamily: "PlusJakartaSans_700Bold",
-                                color: useDarkTextOnBar
-                                  ? "#111111"
-                                  : "#ffffff",
-                              }}
-                            >
-                              {animatedVotes.toLocaleString()}
-                            </AppText>
-                          ) : null}
-                        </View>
-                        {!labelOnBar ? (
-                          <View
-                            pointerEvents="none"
+                          <AppText
+                            className="text-xs leading-none"
                             style={{
-                              position: "absolute",
-                              left: 0,
-                              right: 0,
-                              top: 0,
-                              bottom: 0,
-                              paddingHorizontal: 10,
-                              justifyContent: "center",
-                              alignItems: "flex-end",
+                              fontFamily: "PlusJakartaSans_700Bold",
+                              color: barColor,
                             }}
                           >
-                            <AppText
-                              className="text-xs leading-none"
-                              style={{
-                                fontFamily: "PlusJakartaSans_700Bold",
-                                color: barColor,
-                              }}
-                            >
-                              {animatedVotes.toLocaleString()}
-                            </AppText>
-                          </View>
-                        ) : null}
+                            {animatedVotes.toLocaleString()}
+                          </AppText>
+                        </View>
                       </View>
                     </Pressable>
                   );
