@@ -12,17 +12,22 @@ export function SiteHeader() {
   return (
     <header className="motion-header absolute inset-x-0 top-0 z-50">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
-          <Image
-            src="/brand/marble-utg-logo.png"
-            alt=""
-            width={36}
-            height={36}
-            className="h-9 w-9 object-contain"
-            priority
-          />
-          <span className="font-display text-lg font-semibold tracking-tight text-white sm:text-xl">
-            Election Watch
+        <Link href="/" className="flex flex-col leading-none">
+          <span className="flex items-center gap-2.5">
+            <Image
+              src="/brand/marble-utg-logo.png"
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 object-contain"
+              priority
+            />
+            <span className="font-display text-lg font-semibold tracking-tight text-white sm:text-xl">
+              Election Watch
+            </span>
+          </span>
+          <span className="mt-0.5 pl-[2.875rem] text-[10px] font-medium tracking-wide text-white/60 sm:text-[11px]">
+            By Alassan Saine
           </span>
         </Link>
 
