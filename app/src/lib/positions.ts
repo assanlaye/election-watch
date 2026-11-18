@@ -21,23 +21,31 @@ const POSITION_RANK: Record<string, number> = {
   "Justice Minister": 14,
 };
 
-/** Seats contested in UTGSU but not in ITCA. */
-export const ITCA_EXCLUDED_POSITIONS = [
+/** Seats contested in UTGSU but not in ITCA/ECOMANSA-style associations. */
+export const ASSOCIATION_EXCLUDED_POSITIONS = [
   "Welfare & Culture Minister",
   "Agriculture & Environment Minister",
   "Justice Minister",
 ] as const;
 
-/** Seats contested in ITCA only (not UTGSU). */
-export const ITCA_EXTRA_POSITIONS = ["Project Director"] as const;
+/** Seats contested in ITCA/ECOMANSA-style associations only (not UTGSU). */
+export const ASSOCIATION_EXTRA_POSITIONS = ["Project Director"] as const;
 
-const ITCA_EXCLUDED_POSITION_SET = new Set<string>(
-  ITCA_EXCLUDED_POSITIONS.map((p) => p.trim().toLowerCase()),
+/** @deprecated Prefer ASSOCIATION_* */
+export const ITCA_EXCLUDED_POSITIONS = ASSOCIATION_EXCLUDED_POSITIONS;
+/** @deprecated Prefer ASSOCIATION_* */
+export const ITCA_EXTRA_POSITIONS = ASSOCIATION_EXTRA_POSITIONS;
+
+const ASSOCIATION_EXCLUDED_SET = new Set(
+  ASSOCIATION_EXCLUDED_POSITIONS.map((p) => p.trim().toLowerCase()),
 );
 
-const ITCA_EXTRA_POSITION_SET = new Set<string>(
-  ITCA_EXTRA_POSITIONS.map((p) => p.trim().toLowerCase()),
+const ASSOCIATION_EXTRA_SET = new Set(
+  ASSOCIATION_EXTRA_POSITIONS.map((p) => p.trim().toLowerCase()),
 );
+
+/** Unions that use the ITCA-style seat set (Team Red/Blue associations). */
+const ASSOCIATION_UNIONS = new Set(["ITCA", "ECOMANSA"]);
 
 export const getPositionRank = (position: string) =>
   POSITION_RANK[position] ??
@@ -69,8 +77,16 @@ export function positionsMatch(a: string, b: string): boolean {
   );
 }
 
+export function isAssociationUnion(union: string | null | undefined) {
+  return ASSOCIATION_UNIONS.has((union || "").trim().toUpperCase());
+}
+
 export function isItcaUnion(union: string | null | undefined) {
   return (union || "").trim().toUpperCase() === "ITCA";
+}
+
+export function isEcomansaUnion(union: string | null | undefined) {
+  return (union || "").trim().toUpperCase() === "ECOMANSA";
 }
 
 export function isPositionAllowedForUnion(
@@ -78,10 +94,10 @@ export function isPositionAllowedForUnion(
   position: string,
 ) {
   const key = canonicalizePosition(position).toLowerCase();
-  if (isItcaUnion(union)) {
-    return !ITCA_EXCLUDED_POSITION_SET.has(key);
+  if (isAssociationUnion(union)) {
+    return !ASSOCIATION_EXCLUDED_SET.has(key);
   }
-  return !ITCA_EXTRA_POSITION_SET.has(key);
+  return !ASSOCIATION_EXTRA_SET.has(key);
 }
 
 export function filterPositionsForUnion(
@@ -89,8 +105,8 @@ export function filterPositionsForUnion(
   positions: readonly string[],
 ) {
   const base = positions.filter((p) => isPositionAllowedForUnion(union, p));
-  if (!isItcaUnion(union)) return base;
-  const extras = ITCA_EXTRA_POSITIONS.filter(
+  if (!isAssociationUnion(union)) return base;
+  const extras = ASSOCIATION_EXTRA_POSITIONS.filter(
     (p) => !base.some((b) => b.trim().toLowerCase() === p.trim().toLowerCase()),
   );
   return [...base, ...extras];

@@ -22,12 +22,13 @@ import {
   resolveCandidatePhotoUrl,
 } from "@/lib/candidatePhotos";
 import {
-  ITCA_ALLOWED_FACULTY,
-  ITCA_PARTIES,
-  UTGSU_PARTIES,
-  isItcaElection,
+  ASSOCIATION_PARTIES,
+  associationConfigFor,
+  facultiesForElection,
+  isAssociationElection,
   partiesForElection,
   positionsForElection,
+  UTGSU_PARTIES,
 } from "@/lib/electionRules";
 import { PARTY_PREVIEW_COLORS } from "@/marble-admin/admin/candidateFormUtils";
 
@@ -176,7 +177,9 @@ export default function CandidatesPage() {
     [elections, electionId],
   );
 
-  const itcaElection = isItcaElection(selectedElection ?? {});
+  const associationElection = isAssociationElection(selectedElection ?? {});
+  const associationConfig = associationConfigFor(selectedElection ?? {});
+  const lockedFaculty = associationConfig?.allowedFaculty ?? null;
   const allowedParties = useMemo(
     () => partiesForElection(selectedElection ?? {}),
     [selectedElection],
@@ -189,10 +192,10 @@ export default function CandidatesPage() {
       })),
     [allowedParties],
   );
-  const facultyOptions = useMemo(
-    () => (itcaElection ? [ITCA_ALLOWED_FACULTY] : ALL_FACULTIES),
-    [itcaElection],
-  );
+  const facultyOptions = useMemo(() => {
+    const locked = facultiesForElection(selectedElection ?? {});
+    return locked ?? ALL_FACULTIES;
+  }, [selectedElection]);
 
   useEffect(() => {
     if (!selectedElection) return;
@@ -200,12 +203,10 @@ export default function CandidatesPage() {
     if (!nextParties.includes(party)) {
       setParty(nextParties[0] ?? "");
     }
-    if (isItcaElection(selectedElection)) {
-      setFaculty(ITCA_ALLOWED_FACULTY);
-      if (
-        department &&
-        !getFacultyMajors(ITCA_ALLOWED_FACULTY).includes(department)
-      ) {
+    const locked = facultiesForElection(selectedElection)?.[0];
+    if (locked) {
+      setFaculty(locked);
+      if (department && !getFacultyMajors(locked).includes(department)) {
         setDepartment("");
       }
     }
@@ -219,10 +220,10 @@ export default function CandidatesPage() {
     () =>
       faculty
         ? getFacultyMajors(faculty)
-        : itcaElection
-          ? getFacultyMajors(ITCA_ALLOWED_FACULTY)
+        : lockedFaculty
+          ? getFacultyMajors(lockedFaculty)
           : getAllMajors(),
-    [faculty, itcaElection],
+    [faculty, lockedFaculty],
   );
 
   const filtered = useMemo(() => {
@@ -256,10 +257,10 @@ export default function CandidatesPage() {
       v.includes("innovation") ||
       v.includes("excellence")
     ) {
-      return ITCA_PARTIES[1];
+      return ASSOCIATION_PARTIES[1];
     }
     if (v.includes("red") || v.includes("dynamic") || v.includes("alliance")) {
-      return ITCA_PARTIES[0];
+      return ASSOCIATION_PARTIES[0];
     }
     return allowedParties[0] ?? "Alliance";
   }
@@ -348,7 +349,7 @@ export default function CandidatesPage() {
     setEditingId(null);
     setFormStep(1);
     setName("");
-    setFaculty(itcaElection ? ITCA_ALLOWED_FACULTY : "");
+    setFaculty(lockedFaculty ?? "");
     setDepartment("");
     setYearLevel(YEAR_LEVELS[0]);
     setGender("");
@@ -399,7 +400,7 @@ export default function CandidatesPage() {
       c.gender === "Female" || c.gender === "Male" ? c.gender : "",
     );
     setParty(normParty(c.party));
-    if (itcaElection) setFaculty(ITCA_ALLOWED_FACULTY);
+    if (lockedFaculty) setFaculty(lockedFaculty);
     setManifesto(c.manifesto || "");
     setShortManifesto(c.shortManifesto || "");
     setPhotoUrl(resolveCandidatePhotoUrl(c.name, c.photoUrl));
@@ -522,7 +523,7 @@ export default function CandidatesPage() {
         electionId,
         name,
         position,
-        faculty: itcaElection ? ITCA_ALLOWED_FACULTY : faculty,
+        faculty: lockedFaculty ?? faculty,
         department,
         party,
         gender,
@@ -827,8 +828,8 @@ export default function CandidatesPage() {
                     label="Select Faculty"
                     value={faculty}
                     onChange={(next) => {
-                      if (itcaElection) {
-                        setFaculty(ITCA_ALLOWED_FACULTY);
+                      if (lockedFaculty) {
+                        setFaculty(lockedFaculty);
                         return;
                       }
                       setFaculty(next);
@@ -841,16 +842,16 @@ export default function CandidatesPage() {
                       }
                     }}
                     placeholder="Select Faculty"
-                    disabled={itcaElection}
+                    disabled={associationElection}
                     options={facultyOptions.map((f) => ({
                       value: f,
                       label: f,
                     }))}
                   />
-                  {itcaElection ? (
+                  {associationConfig ? (
                     <p className="text-xs text-muted-foreground">
-                      ITCA candidates must be from School of Information,
-                      Technology & Communications only.
+                      {associationConfig.code} candidates must be from{" "}
+                      {associationConfig.allowedFaculty} only.
                     </p>
                   ) : null}
                 </div>
@@ -859,8 +860,8 @@ export default function CandidatesPage() {
                   value={department}
                   onChange={(major) => {
                     setDepartment(major);
-                    if (itcaElection) {
-                      setFaculty(ITCA_ALLOWED_FACULTY);
+                    if (lockedFaculty) {
+                      setFaculty(lockedFaculty);
                       return;
                     }
                     if (!faculty && major) setFaculty(getMajorFaculty(major));

@@ -45,7 +45,7 @@ export type PublicElectionSummary = {
 };
 
 /** Unions we probe when `/api/public/elections` is missing on an older deploy. */
-const CATALOG_PROBE_UNIONS = ["UTGSU", "ITCA"] as const;
+const CATALOG_PROBE_UNIONS = ["UTGSU", "ITCA", "ECOMANSA"] as const;
 
 async function discoverElectionsViaAppData(
   signal?: AbortSignal,

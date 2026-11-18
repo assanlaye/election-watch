@@ -2,6 +2,8 @@ import { create } from "zustand";
 
 import { candidatePhotoFor } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
+import { ecomansa2026Data } from "@/data/ecomansa-2026";
+import { itca2026Data } from "@/data/itca-2026";
 import type { UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import {
@@ -24,6 +26,8 @@ import {
 export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
   "UTGSU:2026": dummyUserAppData,
   "UTGSU:2025": utgsu2025Data,
+  "ITCA:2026": itca2026Data,
+  "ECOMANSA:2026": ecomansa2026Data,
   "2026": dummyUserAppData,
   "2025": utgsu2025Data,
 };
@@ -33,6 +37,8 @@ export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
  */
 const SEED_YEARS_BY_UNION: Record<string, string[]> = {
   UTGSU: ["2026", "2025"],
+  ITCA: ["2026"],
+  ECOMANSA: ["2026"],
 };
 
 function mergeYearLists(...lists: string[][]): string[] {

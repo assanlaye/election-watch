@@ -393,21 +393,23 @@ async function seedElection2025(
   return { election, ballotCount: ballotRows.length };
 }
 
-async function seedElectionITCA2026(
-  _itcaUsername: string,
-  organizationUnitId: string,
-) {
-  // Empty ITCA shell — admins add parties, candidates, and roster themselves.
+async function seedAssociationDraft2026(opts: {
+  code: string;
+  organizationUnitId: string;
+  redMotto: string;
+  blueMotto: string;
+}) {
+  // Empty association shell — admins add candidates and roster themselves.
   const closesAt = new Date();
   closesAt.setDate(closesAt.getDate() + 7);
   closesAt.setHours(18, 0, 0, 0);
 
   const election = await prisma.election.create({
     data: {
-      title: "ITCA",
+      title: opts.code,
       year: "2026",
-      type: "ITCA",
-      organizationUnitId,
+      type: opts.code,
+      organizationUnitId: opts.organizationUnitId,
       status: "draft",
       registeredVoters: 0,
       requiresEligibleVoters: false,
@@ -421,7 +423,7 @@ async function seedElectionITCA2026(
         electionId: election.id,
         name: "Team Red",
         shortName: "RED",
-        motto: "ITCA Team Red",
+        motto: opts.redMotto,
         color: "#d50000",
         isActive: true,
       },
@@ -429,7 +431,7 @@ async function seedElectionITCA2026(
         electionId: election.id,
         name: "Team Blue",
         shortName: "BLUE",
-        motto: "ITCA Team Blue",
+        motto: opts.blueMotto,
         color: "#1565c0",
         isActive: true,
       },
@@ -437,6 +439,30 @@ async function seedElectionITCA2026(
   });
 
   return { election, ballotCount: 0 };
+}
+
+async function seedElectionITCA2026(
+  _itcaUsername: string,
+  organizationUnitId: string,
+) {
+  return seedAssociationDraft2026({
+    code: "ITCA",
+    organizationUnitId,
+    redMotto: "ITCA Team Red",
+    blueMotto: "ITCA Team Blue",
+  });
+}
+
+async function seedElectionECOMANSA2026(
+  _ecomansaUsername: string,
+  organizationUnitId: string,
+) {
+  return seedAssociationDraft2026({
+    code: "ECOMANSA",
+    organizationUnitId,
+    redMotto: "ECOMANSA Team Red",
+    blueMotto: "ECOMANSA Team Blue",
+  });
 }
 
 async function main() {
@@ -471,6 +497,13 @@ async function main() {
       kind: "association",
     },
   });
+  const ecomansaUnit = await prisma.organizationUnit.create({
+    data: {
+      code: "ECOMANSA",
+      name: "Economics, Management & Social Sciences Association",
+      kind: "association",
+    },
+  });
 
   const chairman = await prisma.adminUser.create({
     data: {
@@ -480,7 +513,7 @@ async function main() {
     },
   });
 
-  // UTGSU admin is scoped to UTGSU only — cannot manage ITCA elections.
+  // UTGSU admin is scoped to UTGSU only — cannot manage association elections.
   await prisma.adminAssignment.create({
     data: {
       adminId: chairman.id,
@@ -498,11 +531,29 @@ async function main() {
     },
   });
 
-  // ITCA admin is scoped to ITCA only — cannot manage UTGSU elections.
+  // ITCA admin is scoped to ITCA only — cannot manage UTGSU / ECOMANSA.
   await prisma.adminAssignment.create({
     data: {
       adminId: itcaAdmin.id,
       unitId: itcaUnit.id,
+      role: "unit_admin",
+      isActive: true,
+    },
+  });
+
+  const ecomansaAdmin = await prisma.adminUser.create({
+    data: {
+      username: "ecomansa",
+      passwordHash: await bcrypt.hash("ecomansa123", 10),
+      role: "unit_admin",
+    },
+  });
+
+  // ECOMANSA admin is scoped to ECOMANSA only — cannot manage UTGSU / ITCA.
+  await prisma.adminAssignment.create({
+    data: {
+      adminId: ecomansaAdmin.id,
+      unitId: ecomansaUnit.id,
       role: "unit_admin",
       isActive: true,
     },
@@ -515,10 +566,15 @@ async function main() {
     utgsuUnit.id,
   );
   const itca2026 = await seedElectionITCA2026(itcaAdmin.username, itcaUnit.id);
+  const ecomansa2026 = await seedElectionECOMANSA2026(
+    ecomansaAdmin.username,
+    ecomansaUnit.id,
+  );
 
   console.log("Seed complete — aligned with app snapshots.");
   console.log(`  Chairman: ${chairmanUser} / ${chairmanPass}`);
   console.log(`  ITCA admin: itca / itca123`);
+  console.log(`  ECOMANSA admin: ecomansa / ecomansa123`);
   console.log(
     `  UTGSU 2026: ${y2026.election.title} (${y2026.ballotCount} ballots, open/live)`,
   );
@@ -527,6 +583,9 @@ async function main() {
   );
   console.log(
     `  ITCA 2026: ${itca2026.election.title} (empty draft — no seeded slate)`,
+  );
+  console.log(
+    `  ECOMANSA 2026: ${ecomansa2026.election.title} (empty draft — SBPA only)`,
   );
 }
 

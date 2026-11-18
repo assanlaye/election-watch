@@ -1,30 +1,125 @@
 import { normalizeFacultyName } from "@/marble-admin/admin/faculty";
 
-/** Only SITC students may contest ITCA elections. */
-export const ITCA_ALLOWED_FACULTY =
-  "School of Information, Technology & Communications";
-
-export const ITCA_PARTIES = ["Team Red", "Team Blue"] as const;
+/** Shared camp slate used by ITCA-style associations (Team Red / Team Blue). */
+export const ASSOCIATION_PARTIES = ["Team Red", "Team Blue"] as const;
 
 export const UTGSU_PARTIES = ["Alliance", "Coalition"] as const;
 
-/** Seats that exist in UTGSU but are not contested in ITCA. */
-export const ITCA_EXCLUDED_POSITIONS = [
+/** Seats that exist in UTGSU but are not contested in ITCA-style associations. */
+export const ASSOCIATION_EXCLUDED_POSITIONS = [
   "Welfare & Culture Minister",
   "Agriculture & Environment Minister",
   "Justice Minister",
 ] as const;
 
-/** Seats contested in ITCA only (not UTGSU). */
-export const ITCA_EXTRA_POSITIONS = ["Project Director"] as const;
+/** Seats contested in ITCA-style associations only (not UTGSU). */
+export const ASSOCIATION_EXTRA_POSITIONS = ["Project Director"] as const;
 
-const ITCA_EXCLUDED_POSITION_SET = new Set<string>(
-  ITCA_EXCLUDED_POSITIONS.map((p) => p.trim().toLowerCase()),
+/** @deprecated Prefer ASSOCIATION_* — kept for existing ITCA imports. */
+export const ITCA_ALLOWED_FACULTY =
+  "School of Information, Technology & Communications";
+/** @deprecated Prefer ASSOCIATION_PARTIES */
+export const ITCA_PARTIES = ASSOCIATION_PARTIES;
+/** @deprecated Prefer ASSOCIATION_EXCLUDED_POSITIONS */
+export const ITCA_EXCLUDED_POSITIONS = ASSOCIATION_EXCLUDED_POSITIONS;
+/** @deprecated Prefer ASSOCIATION_EXTRA_POSITIONS */
+export const ITCA_EXTRA_POSITIONS = ASSOCIATION_EXTRA_POSITIONS;
+
+export const ECOMANSA_ALLOWED_FACULTY =
+  "School of Business & Public Administration";
+
+type AssociationConfig = {
+  code: string;
+  allowedFaculty: string;
+  parties: readonly string[];
+  excludedPositions: readonly string[];
+  extraPositions: readonly string[];
+  /** Loose faculty match for admin typos / acronyms. */
+  facultyMatches: (normalizedFaculty: string) => boolean;
+};
+
+const ASSOCIATION_EXCLUDED_SET = new Set(
+  ASSOCIATION_EXCLUDED_POSITIONS.map((p) => p.trim().toLowerCase()),
+);
+const ASSOCIATION_EXTRA_SET = new Set(
+  ASSOCIATION_EXTRA_POSITIONS.map((p) => p.trim().toLowerCase()),
 );
 
-const ITCA_EXTRA_POSITION_SET = new Set<string>(
-  ITCA_EXTRA_POSITIONS.map((p) => p.trim().toLowerCase()),
-);
+function isSitcFacultyName(faculty: string): boolean {
+  const normalized = normalizeFacultyName(faculty.trim());
+  if (!normalized) return false;
+  if (normalized === ITCA_ALLOWED_FACULTY) return true;
+  const lower = normalized.toLowerCase();
+  if (lower === "sitc") return true;
+  return (
+    lower.includes("information") &&
+    (lower.includes("technology") || lower.includes("communication"))
+  );
+}
+
+function isSbpaFacultyName(faculty: string): boolean {
+  const normalized = normalizeFacultyName(faculty.trim());
+  if (!normalized) return false;
+  if (normalized === ECOMANSA_ALLOWED_FACULTY) return true;
+  const lower = normalized.toLowerCase();
+  if (lower === "sbpa") return true;
+  return (
+    lower.includes("business") &&
+    (lower.includes("public administration") || lower.includes("administration"))
+  );
+}
+
+const ASSOCIATION_CONFIGS: Record<string, AssociationConfig> = {
+  ITCA: {
+    code: "ITCA",
+    allowedFaculty: ITCA_ALLOWED_FACULTY,
+    parties: ASSOCIATION_PARTIES,
+    excludedPositions: ASSOCIATION_EXCLUDED_POSITIONS,
+    extraPositions: ASSOCIATION_EXTRA_POSITIONS,
+    facultyMatches: isSitcFacultyName,
+  },
+  ECOMANSA: {
+    code: "ECOMANSA",
+    allowedFaculty: ECOMANSA_ALLOWED_FACULTY,
+    parties: ASSOCIATION_PARTIES,
+    excludedPositions: ASSOCIATION_EXCLUDED_POSITIONS,
+    extraPositions: ASSOCIATION_EXTRA_POSITIONS,
+    facultyMatches: isSbpaFacultyName,
+  },
+};
+
+export type ElectionRef = {
+  type?: string | null;
+  title?: string | null;
+};
+
+function electionCode(election: ElectionRef): string {
+  const type = (election.type || "").trim().toUpperCase();
+  if (type && ASSOCIATION_CONFIGS[type]) return type;
+  const title = (election.title || "").trim().toUpperCase();
+  if (title && ASSOCIATION_CONFIGS[title]) return title;
+  return type || title || "";
+}
+
+/** Config for ITCA / ECOMANSA-style associations; null for UTGSU and others. */
+export function associationConfigFor(
+  election: ElectionRef,
+): AssociationConfig | null {
+  const code = electionCode(election);
+  return ASSOCIATION_CONFIGS[code] ?? null;
+}
+
+export function isAssociationElection(election: ElectionRef): boolean {
+  return associationConfigFor(election) != null;
+}
+
+export function isItcaElection(election: ElectionRef) {
+  return electionCode(election) === "ITCA";
+}
+
+export function isEcomansaElection(election: ElectionRef) {
+  return electionCode(election) === "ECOMANSA";
+}
 
 /** Collapse common admin typos so ballot seats match the POSITIONS catalog. */
 export function canonicalizePosition(position: string): string {
@@ -51,43 +146,36 @@ export function positionsMatch(a: string, b: string): boolean {
   );
 }
 
-export function isItcaElection(election: {
-  type?: string | null;
-  title?: string | null;
-}) {
-  const type = (election.type || "").trim().toUpperCase();
-  const title = (election.title || "").trim().toUpperCase();
-  return type === "ITCA" || title === "ITCA";
-}
-
 export function isPositionAllowedForElection(
-  election: { type?: string | null; title?: string | null },
+  election: ElectionRef,
   position: string,
 ) {
   const key = canonicalizePosition(position).toLowerCase();
-  if (isItcaElection(election)) {
-    return !ITCA_EXCLUDED_POSITION_SET.has(key);
+  const config = associationConfigFor(election);
+  if (config) {
+    return !ASSOCIATION_EXCLUDED_SET.has(key);
   }
-  // UTGSU (and other non-ITCA): ITCA-only seats are not available.
-  return !ITCA_EXTRA_POSITION_SET.has(key);
+  // UTGSU (and other non-association): association-only seats are not available.
+  return !ASSOCIATION_EXTRA_SET.has(key);
 }
 
 export function positionsForElection(
-  election: { type?: string | null; title?: string | null },
+  election: ElectionRef,
   allPositions: readonly string[],
 ) {
   const base = allPositions.filter((p) =>
     isPositionAllowedForElection(election, p),
   );
-  if (!isItcaElection(election)) return base;
-  const extras = ITCA_EXTRA_POSITIONS.filter(
+  const config = associationConfigFor(election);
+  if (!config) return base;
+  const extras = config.extraPositions.filter(
     (p) => !base.some((b) => b.trim().toLowerCase() === p.trim().toLowerCase()),
   );
   return [...base, ...extras];
 }
 
 export function resolvePositionForElection(
-  election: { type?: string | null; title?: string | null },
+  election: ElectionRef,
   positionInput: string | null | undefined,
 ): { position: string; error?: string } {
   const position = canonicalizePosition(positionInput || "");
@@ -95,43 +183,26 @@ export function resolvePositionForElection(
     return { position: "", error: "Position is required." };
   }
   if (!isPositionAllowedForElection(election, position)) {
+    const config = associationConfigFor(election);
     return {
       position,
-      error: isItcaElection(election)
-        ? `${position} is not a contested seat in ITCA elections.`
-        : `${position} is only available in ITCA elections.`,
+      error: config
+        ? `${position} is not a contested seat in ${config.code} elections.`
+        : `${position} is only available in association elections (ITCA / ECOMANSA).`,
     };
   }
   return { position };
 }
 
-export function partiesForElection(election: {
-  type?: string | null;
-  title?: string | null;
-}): string[] {
-  return isItcaElection(election)
-    ? [...ITCA_PARTIES]
-    : [...UTGSU_PARTIES];
+export function partiesForElection(election: ElectionRef): string[] {
+  const config = associationConfigFor(election);
+  return config ? [...config.parties] : [...UTGSU_PARTIES];
 }
 
-export function facultiesForElection(election: {
-  type?: string | null;
-  title?: string | null;
-}) {
-  if (isItcaElection(election)) return [ITCA_ALLOWED_FACULTY];
+export function facultiesForElection(election: ElectionRef) {
+  const config = associationConfigFor(election);
+  if (config) return [config.allowedFaculty];
   return null; // null = all faculties allowed
-}
-
-function isSitcFacultyName(faculty: string): boolean {
-  const normalized = normalizeFacultyName(faculty.trim());
-  if (!normalized) return false;
-  if (normalized === ITCA_ALLOWED_FACULTY) return true;
-  const lower = normalized.toLowerCase();
-  if (lower === "sitc") return true;
-  return (
-    lower.includes("information") &&
-    (lower.includes("technology") || lower.includes("communication"))
-  );
 }
 
 /**
@@ -139,19 +210,19 @@ function isSitcFacultyName(faculty: string): boolean {
  * Also returns the normalized faculty that should be stored.
  */
 export function resolveFacultyForElection(
-  election: { type?: string | null; title?: string | null },
+  election: ElectionRef,
   facultyInput: string | null | undefined,
 ): { faculty: string; error?: string } {
   const raw = (facultyInput || "").trim();
-  if (isItcaElection(election)) {
-    if (raw && !isSitcFacultyName(raw)) {
+  const config = associationConfigFor(election);
+  if (config) {
+    if (raw && !config.facultyMatches(raw)) {
       return {
-        faculty: ITCA_ALLOWED_FACULTY,
-        error:
-          "ITCA candidates must belong to School of Information, Technology & Communications. No other school may contest.",
+        faculty: config.allowedFaculty,
+        error: `${config.code} candidates must belong to ${config.allowedFaculty}. No other school may contest.`,
       };
     }
-    return { faculty: ITCA_ALLOWED_FACULTY };
+    return { faculty: config.allowedFaculty };
   }
   return { faculty: normalizeFacultyName(raw) };
 }

@@ -95,7 +95,7 @@ const unions = [
   { value: "ITCA", label: "ITCA", disabled: false },
   { value: "AESSA", label: "AESSA (Coming Soon)", disabled: true },
   { value: "AESA", label: "AESA (Coming Soon)", disabled: true },
-  { value: "ECOMANSA", label: "ECOMANSA (Coming Soon)", disabled: true },
+  { value: "ECOMANSA", label: "ECOMANSA", disabled: false },
   { value: "EDUSA", label: "EDUSA (Coming Soon)", disabled: true },
   { value: "JSA", label: "JSA (Coming Soon)", disabled: true },
   { value: "LSA", label: "LSA (Coming Soon)", disabled: true },
