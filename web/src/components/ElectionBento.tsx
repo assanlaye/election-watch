@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import { Reveal } from "@/components/Reveal";
+import { PWA_APP_URL } from "@/lib/social";
 
 /** Same palette as the app vote station / association grid. */
 const ASSOC_TILES = [
@@ -232,26 +233,28 @@ export function ElectionBento() {
           </article>
           </Reveal>
 
-          {/* Pilot waitlist CTA */}
+          {/* iPhone / PWA CTA */}
           <Reveal className="col-span-2 md:col-span-2" delay={260} variant="scale">
           <article className="relative flex h-full flex-col justify-between overflow-hidden rounded-[1.75rem] bg-navy p-5 text-white shadow-bento-lg sm:p-6">
             <div className="relative z-10 max-w-[58%]">
               <p className="text-xs font-semibold tracking-tight text-gold">
-                Pilot access
+                Safari web app
               </p>
               <h3 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
-                Join the waitlist
+                Use Election Watch on iPhone
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-white/70">
-                Get invited when the Election Watch pilot opens so you can test
-                the app before the full campus release.
+                Open in Safari, then tap Share → Add to Home Screen for a full
+                app-like experience.
               </p>
             </div>
             <a
-              href="/waitlist"
+              href={PWA_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="motion-cta relative z-10 mt-6 inline-flex w-full items-center justify-center rounded-full px-5 py-3.5 text-sm font-bold text-navy-ink shadow-soft sm:w-auto"
             >
-              Join the waitlist
+              Open on iPhone
             </a>
             <Image
               src="/screenshots/vote.png"

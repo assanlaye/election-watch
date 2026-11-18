@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Reveal } from "@/components/Reveal";
-import { WHATSAPP_CHANNEL_URL } from "@/lib/social";
+import { PWA_APP_URL, WHATSAPP_CHANNEL_URL } from "@/lib/social";
 
 export function SiteFooter() {
   return (
@@ -33,8 +33,18 @@ export function SiteFooter() {
           </p>
           <ul className="mt-4 space-y-2 text-sm text-white/75">
             <li>
-              <a href="/waitlist" className="hover:text-white">
-                Join the waitlist
+              <a href="/download" className="hover:text-white">
+                Download for Android
+              </a>
+            </li>
+            <li>
+              <a
+                href={PWA_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white"
+              >
+                Open on iPhone
               </a>
             </li>
             <li>

@@ -1,5 +1,8 @@
 import Image from "next/image";
 
+import { DownloadAndroidButton } from "@/components/DownloadAndroidButton";
+import { PWA_APP_URL } from "@/lib/social";
+
 export function Hero() {
   return (
     <section className="relative z-0 overflow-hidden bg-navy text-white">
@@ -46,12 +49,17 @@ export function Hero() {
           <p className="reveal reveal-delay-2 mt-3 max-w-[17.5rem] text-[13px] leading-relaxed text-white/70">
             The campus race, clear from slate to standings.
           </p>
-          <a
-            href="/waitlist"
-            className="motion-cta reveal reveal-delay-3 mt-6 inline-flex w-full max-w-xs items-center justify-center rounded-full px-5 py-3.5 text-sm font-bold text-navy-ink"
-          >
-            Join the waitlist
-          </a>
+          <div className="reveal reveal-delay-3 mt-6 flex w-full max-w-xs flex-col items-stretch gap-3">
+            <DownloadAndroidButton fullWidth />
+            <a
+              href={PWA_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center rounded-full border border-white/35 px-5 py-3.5 text-sm font-semibold text-white transition duration-300 hover:border-white/70 hover:bg-white/10"
+            >
+              Open on iPhone
+            </a>
+          </div>
         </div>
 
         <div className="reveal reveal-delay-4 relative mx-auto mt-8 w-[min(82%,300px)] overflow-hidden rounded-t-[1.75rem]">
@@ -91,11 +99,14 @@ export function Hero() {
             anywhere with a connection.
           </p>
           <div className="reveal reveal-delay-3 mt-8 flex flex-wrap items-center gap-3">
+            <DownloadAndroidButton />
             <a
-              href="/waitlist"
-              className="motion-cta inline-flex items-center justify-center rounded-md px-5 py-3 text-sm font-bold text-navy-ink"
+              href={PWA_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center rounded-md border border-white/35 px-5 py-3 text-sm font-semibold text-white transition duration-300 hover:border-white/70 hover:bg-white/10"
             >
-              Join the waitlist
+              Open on iPhone
             </a>
             <a
               href="#features"
