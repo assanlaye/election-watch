@@ -63,11 +63,21 @@ export async function POST(req: NextRequest) {
 
   const election = await findElectionForPublic({
     electionId: parsed.data.electionId,
+    requireCandidates: false,
   });
   if (!election) {
     return withCors(
       req,
       Response.json({ error: "Election not found" }, { status: 404 }),
+    );
+  }
+  if (election.candidates.length < 1) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Add candidates before publishing results" },
+        { status: 400 },
+      ),
     );
   }
 

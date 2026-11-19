@@ -822,6 +822,7 @@ export default function ResultsScreen() {
       pollingStations: adminPollingStations,
       status: electionStatus,
       electionYear,
+      electionType,
     },
     selectedYear,
     source,
@@ -913,10 +914,11 @@ export default function ResultsScreen() {
       counts.set(party, (counts.get(party) || 0) + c.votes);
     }
     const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    const preferred = [
-      ["Alliance", "Coalition"],
-      ["Team Red", "Team Blue"],
-    ] as const;
+    const union = (electionType || "").trim().toUpperCase();
+    const preferred =
+      union === "UTGSU"
+        ? ([["Alliance", "Coalition"]] as const)
+        : ([["Team Red", "Team Blue"]] as const);
     for (const [a, b] of preferred) {
       if (counts.has(a) && counts.has(b)) {
         return {
@@ -927,15 +929,17 @@ export default function ResultsScreen() {
         };
       }
     }
-    const left = ranked[0]?.[0] || "Alliance";
-    const right = ranked[1]?.[0] || "Coalition";
+    const fallbackLeft = union === "UTGSU" ? "Alliance" : "Team Red";
+    const fallbackRight = union === "UTGSU" ? "Coalition" : "Team Blue";
+    const left = ranked[0]?.[0] || fallbackLeft;
+    const right = ranked[1]?.[0] || fallbackRight;
     return {
       left,
       right,
       leftColor: getPartyColor(left) || TEAM_RED,
       rightColor: getPartyColor(right) || TEAM_BLUE,
     };
-  }, [filteredCandidates]);
+  }, [electionType, filteredCandidates]);
 
   const compareData = useMemo(() => {
     return orderedPositions

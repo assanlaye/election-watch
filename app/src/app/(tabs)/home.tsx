@@ -38,6 +38,10 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { recordAppSignup } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
+  backfillHomeUnitToClerk,
+  homeUnitFromClerkMetadata,
+} from "@/lib/homeUnit";
+import {
   BAR_FADE_LOCATIONS,
   getCandidateBarColor,
   getCandidateBarFadeColors,
@@ -100,7 +104,7 @@ const unions = [
   { value: "EDUSA", label: "EDUSA (Coming Soon)", disabled: true },
   { value: "JSA", label: "JSA (Coming Soon)", disabled: true },
   { value: "LSA", label: "LSA (Coming Soon)", disabled: true },
-  { value: "SoSHSA", label: "SoSHSA (Coming Soon)", disabled: true },
+  { value: "SoSHSA", label: "SoSHSA", disabled: false },
   { value: "SAPEH", label: "SAPEH (Coming Soon)", disabled: true },
   { value: "UTG-DA", label: "UTG-DA (Coming Soon)", disabled: true },
   { value: "UNIGAMSA", label: "UNIGAMSA (Coming Soon)", disabled: true },
@@ -143,6 +147,7 @@ export default function HomeScreen() {
 
   const cast = useBallotStore((s) => s.cast);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
+  const ballotHydrated = useBallotStore((s) => s.hydrated);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const syncCastFromServer = useBallotStore((s) => s.syncCastFromServer);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
@@ -216,8 +221,13 @@ export default function HomeScreen() {
   const touchStart = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    void hydrateBallot();
-  }, [hydrateBallot]);
+    const clerkHome = homeUnitFromClerkMetadata(
+      user?.unsafeMetadata as Record<string, unknown> | undefined,
+    );
+    void hydrateBallot(clerkHome).then(() => {
+      if (user) void backfillHomeUnitToClerk(user);
+    });
+  }, [hydrateBallot, user]);
 
   // One-vote rule follows the server: wipe unlocks Vote; a real ballot stays Voted.
   useEffect(() => {
@@ -629,6 +639,8 @@ export default function HomeScreen() {
                       }
                       // Ballot for the election currently filtered on Home — no chooser.
                       setTargetElectionType(selectedUnion || ELECTION_TITLE);
+                      // Wait for hydrate so a known association isn't treated as missing.
+                      if (!ballotHydrated) return;
                       if (!homeUnitCode) {
                         router.push({
                           pathname: "/vote",

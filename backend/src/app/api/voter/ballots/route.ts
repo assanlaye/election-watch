@@ -257,6 +257,15 @@ export async function POST(req: NextRequest) {
       Response.json({ error: "Election is not open for voting" }, { status: 403 }),
     );
   }
+  if (candidates.length < 1) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Election has no candidates and cannot accept votes" },
+        { status: 400 },
+      ),
+    );
+  }
   if (
     !canCastForElectionType(
       election.type || election.title,

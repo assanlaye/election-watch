@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo } from "react";
 
 import type { UserAppData } from "@/data/types";
+import {
+  filterCampsForUnion,
+  filterCandidatesForUnion,
+} from "@/lib/electionIsolation";
 import { usePublicStore } from "@/store/publicStore";
 
 function emptyFor(union: string, year: string): UserAppData {
@@ -50,12 +54,19 @@ export function usePublicAppData() {
   }, [refreshStore]);
 
   // Never surface another union's slate under the selected association.
+  // Missing electionType is a reject — blank used to leak UTGSU Alliance/Coalition.
   const scopedData = useMemo(() => {
     const want = selectedUnion.trim().toUpperCase();
     if (!want) return data;
     const got = String(data.electionType || "").trim().toUpperCase();
-    if (!got || got === want) return data;
-    return emptyFor(selectedUnion, selectedYear);
+    if (!got || got !== want) {
+      return emptyFor(selectedUnion, selectedYear);
+    }
+    return {
+      ...data,
+      partyCamps: filterCampsForUnion(want, data.partyCamps ?? []),
+      candidates: filterCandidatesForUnion(want, data.candidates ?? []),
+    };
   }, [data, selectedUnion, selectedYear]);
 
   /** True until we know which election to show (no UTGSU flash). */

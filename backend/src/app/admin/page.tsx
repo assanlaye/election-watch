@@ -332,10 +332,29 @@ export default function DashboardPage() {
   }, [data?.topCandidates, positionFilter]);
 
   if (error) {
+    const noElection = /no election/i.test(error);
     return (
-      <p className="rounded-2xl border border-destructive/20 bg-card p-4 text-sm font-semibold text-destructive shadow-card">
-        {error}
-      </p>
+      <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-card">
+        <p className="text-sm font-semibold text-foreground">
+          {noElection
+            ? "No election yet for this organization."
+            : error}
+        </p>
+        {noElection ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Create an election, then add candidates before opening voting or
+            publishing results.
+          </p>
+        ) : null}
+        {noElection ? (
+          <Link
+            href="/admin/elections"
+            className="mt-4 inline-flex rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-white"
+          >
+            Create election
+          </Link>
+        ) : null}
+      </div>
     );
   }
   if (!data) {
@@ -467,12 +486,21 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
-              <Link
-                href="/admin/publish"
-                className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:brightness-110"
-              >
-                Publish results
-              </Link>
+              {data.metrics.candidateCount > 0 ? (
+                <Link
+                  href="/admin/publish"
+                  className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:brightness-110"
+                >
+                  Publish results
+                </Link>
+              ) : (
+                <Link
+                  href="/admin/candidates"
+                  className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:brightness-110"
+                >
+                  Add candidates
+                </Link>
+              )}
               <Link
                 href="/admin/elections"
                 className="rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"

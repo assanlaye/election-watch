@@ -35,13 +35,45 @@ export async function GET(req: NextRequest) {
     if (access instanceof Response) return withCors(req, access);
   }
 
+  // List without PDF/photo/banner blobs — those are served via media routes.
   const candidates = await prisma.candidate.findMany({
     where: electionId
       ? { electionId }
       : { election: scopedElectionWhere(ctx) },
     orderBy: [{ position: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      electionId: true,
+      name: true,
+      position: true,
+      department: true,
+      faculty: true,
+      party: true,
+      gender: true,
+      independentColor: true,
+      shortManifesto: true,
+      manifesto: true,
+      manifestoPdfName: true,
+      achievementsJson: true,
+      yearLevel: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
-  return withCors(req, Response.json({ candidates }));
+  return withCors(
+    req,
+    Response.json({
+      candidates: candidates.map((c) => ({
+        ...c,
+        // Media URLs keep the admin table/edit form light.
+        photoUrl: `/api/public/candidates/${c.id}/photo`,
+        bannerImageUrl: `/api/public/candidates/${c.id}/banner`,
+        manifestoPdfDataUrl: c.manifestoPdfName
+          ? `/api/public/candidates/${c.id}/manifesto-pdf`
+          : null,
+      })),
+    }),
+  );
 }
 
 const GENDERS = ["Male", "Female"] as const;
@@ -194,6 +226,13 @@ export async function POST(req: NextRequest) {
       pickRandomIndependentColor().hex
     : null;
 
+  // Accept data: uploads; ignore media-route placeholders from the admin list.
+  const keepUpload = (v: string | null | undefined) =>
+    v?.startsWith("data:") ? v : null;
+  const photoUrl = keepUpload(parsed.data.photoUrl);
+  const bannerImageUrl = keepUpload(parsed.data.bannerImageUrl);
+  const manifestoPdfDataUrl = keepUpload(parsed.data.manifestoPdfDataUrl);
+
   const candidate = await prisma.candidate.create({
     data: {
       electionId: parsed.data.electionId,
@@ -204,12 +243,14 @@ export async function POST(req: NextRequest) {
       party,
       gender: parsed.data.gender,
       independentColor,
-      photoUrl: parsed.data.photoUrl ?? null,
-      bannerImageUrl: parsed.data.bannerImageUrl ?? null,
+      photoUrl,
+      bannerImageUrl,
       manifesto: parsed.data.manifesto ?? "",
       shortManifesto: parsed.data.shortManifesto ?? "",
-      manifestoPdfDataUrl: parsed.data.manifestoPdfDataUrl ?? null,
-      manifestoPdfName: parsed.data.manifestoPdfName ?? null,
+      manifestoPdfDataUrl,
+      manifestoPdfName: manifestoPdfDataUrl
+        ? (parsed.data.manifestoPdfName ?? null)
+        : null,
       yearLevel: formatYearLevel(parsed.data.yearLevel ?? ""),
       achievementsJson: parsed.data.achievementsJson ?? "[]",
     },

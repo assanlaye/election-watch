@@ -42,12 +42,24 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  const election = await findElectionForPublic({ electionId: id });
+  const election = await findElectionForPublic({
+    electionId: id,
+    requireCandidates: false,
+  });
   if (!election) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
 
   if (parsed.data.publish) {
+    if (election.candidates.length < 1) {
+      return withCors(
+        req,
+        Response.json(
+          { error: "Add candidates before publishing results" },
+          { status: 400 },
+        ),
+      );
+    }
     const stationIds = election.stations.map((s) => s.id);
     const ballots = await loadBallots(election.id);
     const tallies = tallyBallots(ballots, { stationIds });

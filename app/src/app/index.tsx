@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 
 import { AppText } from "@/components/AppText";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
-import { getHomeUnit, getOnboardingDone } from "@/lib/storage";
+import {
+  backfillHomeUnitToClerk,
+  homeUnitFromClerkMetadata,
+  resolveAndCacheHomeUnit,
+} from "@/lib/homeUnit";
+import { getOnboardingDone } from "@/lib/storage";
 
 export default function SplashGate() {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
+  const { user, isLoaded: userLoaded } = useUser();
   const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
@@ -20,10 +26,12 @@ export default function SplashGate() {
 
   useEffect(() => {
     if (!splashDone || !isLoaded) return;
+    // Wait for Clerk user when signed in so we can restore homeUnit from profile.
+    if (isSignedIn && !userLoaded) return;
 
     let cancelled = false;
     void (async () => {
-      // Funnel: onboarding → association → sign-in → home.
+      // Funnel: onboarding → association (once) → sign-in → home.
       const onboardingDone = await getOnboardingDone();
       if (cancelled) return;
 
@@ -31,8 +39,18 @@ export default function SplashGate() {
         router.replace("/onboarding");
         return;
       }
-      const home = await getHomeUnit();
+
+      const clerkHome = homeUnitFromClerkMetadata(
+        user?.unsafeMetadata as Record<string, unknown> | undefined,
+      );
+      const home = await resolveAndCacheHomeUnit({ clerkHome });
       if (cancelled) return;
+
+      // Device had home but Clerk did not — stick it on the user profile.
+      if (home && isSignedIn && user) {
+        void backfillHomeUnitToClerk(user);
+      }
+
       if (!home) {
         router.replace({ pathname: "/vote", params: { purpose: "setup" } });
         return;
@@ -47,7 +65,7 @@ export default function SplashGate() {
     return () => {
       cancelled = true;
     };
-  }, [splashDone, isLoaded, isSignedIn, router]);
+  }, [splashDone, isLoaded, isSignedIn, userLoaded, user, router]);
 
   return (
     <View className="flex-1 bg-white">

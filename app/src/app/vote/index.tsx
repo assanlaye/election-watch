@@ -24,7 +24,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 
 import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
@@ -33,6 +33,11 @@ import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { recordAppSignup } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
+import {
+  homeUnitFromClerkMetadata,
+  resolveAndCacheHomeUnit,
+  saveHomeUnit,
+} from "@/lib/homeUnit";
 import { useBallotStore } from "@/store/ballotStore";
 
 /** One tile color per association (same palette as the original 9 stations). */
@@ -83,7 +88,9 @@ export default function VoteStationScreen() {
   const cast = useBallotStore((s) => s.cast);
   const reset = useBallotStore((s) => s.reset);
   const setStation = useBallotStore((s) => s.setStation);
+  const hydrate = useBallotStore((s) => s.hydrate);
   const { isSignedIn, getToken } = useAuth();
+  const { user } = useUser();
   const targetElectionType = useBallotStore((s) => s.targetElectionType);
 
   const [gridWidth, setGridWidth] = useState(0);
@@ -126,6 +133,42 @@ export default function VoteStationScreen() {
       router.replace("/home");
     }
   }, [cast, purpose, router, showDone]);
+
+  // Association is one-time: restore from Clerk/device and skip the chooser.
+  const skipChecked = useRef(false);
+  useEffect(() => {
+    if (skipChecked.current) return;
+    let cancelled = false;
+    void (async () => {
+      const clerkHome = homeUnitFromClerkMetadata(
+        user?.unsafeMetadata as Record<string, unknown> | undefined,
+      );
+      await hydrate(clerkHome);
+      if (cancelled) return;
+      const home =
+        useBallotStore.getState().homeUnitCode ||
+        (await resolveAndCacheHomeUnit({ clerkHome }));
+      if (cancelled || !home) return;
+      skipChecked.current = true;
+
+      if (purpose === "setup") {
+        router.replace(isSignedIn ? "/home" : "/sign-in");
+        return;
+      }
+      if (purpose === "vote" || targetElectionType) {
+        const target = targetElectionType || "UTGSU";
+        if (!canCastForElectionType(target, home)) {
+          useBallotStore.getState().setTargetElectionType(null);
+          router.replace("/home");
+          return;
+        }
+        router.replace("/vote/ballot");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrate, isSignedIn, purpose, router, targetElectionType, user]);
 
   const onGridLayout = useCallback((e: LayoutChangeEvent) => {
     const w = Math.floor(e.nativeEvent.layout.width);
@@ -179,33 +222,34 @@ export default function VoteStationScreen() {
     if (!pendingStation) return;
     const station = pendingStation;
     closeAlert(() => {
-      reset();
-      setStation(station, station);
-      // Already signed-in users who confirm association later still count once.
-      if (isSignedIn) {
-        void (async () => {
+      void (async () => {
+        reset();
+        // Persist once on device + Clerk profile — never ask again.
+        await saveHomeUnit(station, user);
+        setStation(station, station);
+        if (isSignedIn) {
           try {
             const token = await getToken();
             if (token) {
               await recordAppSignup({ accessToken: token, homeUnit: station });
             }
           } catch {
-            // Non-blocking — association still saved locally.
+            // Non-blocking — association still saved on the user.
           }
-        })();
-      }
-      // From Vote without association → ballot only if this home may cast that race.
-      if (purpose === "vote" || targetElectionType) {
-        const target = targetElectionType || "UTGSU";
-        if (!canCastForElectionType(target, station)) {
-          useBallotStore.getState().setTargetElectionType(null);
-          router.replace("/home");
+        }
+        // From Vote without association → ballot only if this home may cast that race.
+        if (purpose === "vote" || targetElectionType) {
+          const target = targetElectionType || "UTGSU";
+          if (!canCastForElectionType(target, station)) {
+            useBallotStore.getState().setTargetElectionType(null);
+            router.replace("/home");
+            return;
+          }
+          router.replace("/vote/ballot");
           return;
         }
-        router.replace("/vote/ballot");
-        return;
-      }
-      router.replace("/sign-in");
+        router.replace("/sign-in");
+      })();
     });
   };
 

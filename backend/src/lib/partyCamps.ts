@@ -1,15 +1,16 @@
 import {
   ASSOCIATION_PARTIES,
   INDEPENDENT_PARTY,
-  isAssociationElection,
+  isForeignPartyCamp,
   isIndependentParty,
+  isUtgsuElection,
   partiesForElection,
   UTGSU_PARTIES,
   type ElectionRef,
 } from "@/lib/electionRules";
 import { prisma } from "@/lib/prisma";
 
-export { INDEPENDENT_PARTY, isIndependentParty };
+export { INDEPENDENT_PARTY, isIndependentParty, isForeignPartyCamp };
 
 export type DefaultCampSeed = {
   name: string;
@@ -18,51 +19,40 @@ export type DefaultCampSeed = {
   color: string;
 };
 
-export type PartyCampRow = {
-  id: string;
-  electionId: string;
-  name: string;
-  shortName: string;
-  motto: string;
-  color: string;
-  flagBearerName: string;
-  logoDataUrl: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
-/** Default camps created with a new election — SU gets Alliance/Coalition only. */
+/**
+ * Default camps for a new election.
+ * UTGSU → Alliance/Coalition only. Every other union → Team Red/Team Blue only.
+ */
 export function defaultCampsForElectionType(
   election: ElectionRef,
 ): DefaultCampSeed[] {
-  if (isAssociationElection(election)) {
+  if (isUtgsuElection(election)) {
     return [
       {
-        name: ASSOCIATION_PARTIES[0],
-        shortName: "RED",
-        motto: `${election.type || election.title || "Association"} Team Red`,
+        name: UTGSU_PARTIES[0],
+        shortName: "ALLIANCE",
+        motto: "Unity and progress",
         color: "#d50000",
       },
       {
-        name: ASSOCIATION_PARTIES[1],
-        shortName: "BLUE",
-        motto: `${election.type || election.title || "Association"} Team Blue`,
+        name: UTGSU_PARTIES[1],
+        shortName: "COALITION",
+        motto: "Progress with purpose",
         color: "#1565c0",
       },
     ];
   }
   return [
     {
-      name: UTGSU_PARTIES[0],
-      shortName: "ALLIANCE",
-      motto: "Unity and progress",
+      name: ASSOCIATION_PARTIES[0],
+      shortName: "RED",
+      motto: `${election.type || election.title || "Association"} Team Red`,
       color: "#d50000",
     },
     {
-      name: UTGSU_PARTIES[1],
-      shortName: "COALITION",
-      motto: "Progress with purpose",
+      name: ASSOCIATION_PARTIES[1],
+      shortName: "BLUE",
+      motto: `${election.type || election.title || "Association"} Team Blue`,
       color: "#1565c0",
     },
   ];
@@ -86,44 +76,93 @@ function missingDefaultCamps(
   });
 }
 
+/** Camp columns for admin lists — never include logoDataUrl (base64). */
+const campListSelect = {
+  id: true,
+  electionId: true,
+  name: true,
+  shortName: true,
+  motto: true,
+  color: true,
+  flagBearerName: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export type PartyCampListRow = {
+  id: string;
+  electionId: string;
+  name: string;
+  shortName: string;
+  motto: string;
+  color: string;
+  flagBearerName: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  /** Media route — bytes stay in DB. */
+  logoDataUrl: string | null;
+};
+
 /**
- * Ensure Alliance/Coalition (or Team Red/Blue) exist, and return all camps
- * for the election in one round-trip when nothing was missing.
+ * Ensure the correct default camps exist for this election family, purge any
+ * cross-family camps (Alliance on SoSHSA, etc.), and return camps without logos.
  */
 export async function ensureAndListPartyCamps(
   electionId: string,
-): Promise<PartyCampRow[]> {
+): Promise<PartyCampListRow[]> {
   const election = await prisma.election.findUnique({
     where: { id: electionId },
     select: {
       id: true,
       type: true,
       title: true,
-      partyCamps: { orderBy: { name: "asc" } },
+      partyCamps: {
+        orderBy: { name: "asc" },
+        select: campListSelect,
+      },
     },
   });
   if (!election) return [];
 
-  const missing = missingDefaultCamps(election, election.partyCamps);
-  if (!missing.length) {
-    return election.partyCamps as PartyCampRow[];
+  const foreignIds = election.partyCamps
+    .filter((c) => isForeignPartyCamp(election, c.name))
+    .map((c) => c.id);
+  if (foreignIds.length) {
+    await prisma.partyCamp.deleteMany({ where: { id: { in: foreignIds } } });
   }
 
-  await prisma.partyCamp.createMany({
-    data: missing.map((camp) => ({
-      electionId,
-      name: camp.name,
-      shortName: camp.shortName,
-      motto: camp.motto,
-      color: camp.color,
-      isActive: true,
-    })),
-  });
+  const kept = election.partyCamps.filter(
+    (c) => !isForeignPartyCamp(election, c.name),
+  );
+  const missing = missingDefaultCamps(election, kept);
+  const rows = missing.length
+    ? await (async () => {
+        await prisma.partyCamp.createMany({
+          data: missing.map((camp) => ({
+            electionId,
+            name: camp.name,
+            shortName: camp.shortName,
+            motto: camp.motto,
+            color: camp.color,
+            isActive: true,
+          })),
+        });
+        return prisma.partyCamp.findMany({
+          where: { electionId },
+          orderBy: { name: "asc" },
+          select: campListSelect,
+        });
+      })()
+    : kept;
 
-  return prisma.partyCamp.findMany({
-    where: { electionId },
-    orderBy: { name: "asc" },
-  });
+  return rows
+    .filter((c) => !isForeignPartyCamp(election, c.name))
+    .map((c) => ({
+      ...c,
+      logoDataUrl: `/api/public/camps/${c.id}/logo`,
+    }));
 }
 
 /** Back-compat: ensure defaults without requiring the returned list. */
@@ -158,9 +197,11 @@ export async function activeCampsForElection(
     orderBy: { name: "asc" },
   });
   if (existing.length) {
-    return existing
+    const scoped = existing
+      .filter((c) => !isForeignPartyCamp(election, c.name))
       .map((c) => ({ name: c.name.trim(), color: c.color }))
       .filter((c) => c.name);
+    if (scoped.length) return scoped;
   }
 
   const camps = await ensureAndListPartyCamps(electionId);

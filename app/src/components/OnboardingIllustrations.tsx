@@ -23,6 +23,7 @@ const ONBOARDING_UNIONS = [
   "ECOMANSA",
   "LSA",
   "ITCA",
+  "SoSHSA",
 ] as const;
 
 const UNION_CYCLE_MS = 4200;

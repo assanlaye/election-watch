@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
-import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -31,7 +30,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
   const before = await prisma.election.findUnique({
     where: { id },
     include: {
-      _count: { select: { candidates: true, eligibleVoters: true } },
+      _count: { select: { candidates: true } },
     },
   });
   if (!before) {
@@ -91,22 +90,6 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
-    if (
-      electionRequiresEligibleVoters(before) &&
-      before._count.eligibleVoters < 1
-    ) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error:
-              "Upload the IEC eligible-voter list (mat numbers) before opening voting",
-          },
-          { status: 400 },
-        ),
-      );
-    }
-
     // Guarantee a campus station named after the union (ITCA, etc.).
     const stationName = (before.type || before.title || "").trim();
     if (stationName) {

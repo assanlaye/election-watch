@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
   const full = await findElectionForPublic({
     electionId: election.id,
     slim: true,
+    requireCandidates: false,
   });
   if (!full) {
     return withCors(

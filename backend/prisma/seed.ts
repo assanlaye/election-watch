@@ -393,78 +393,6 @@ async function seedElection2025(
   return { election, ballotCount: ballotRows.length };
 }
 
-async function seedAssociationDraft2026(opts: {
-  code: string;
-  organizationUnitId: string;
-  redMotto: string;
-  blueMotto: string;
-}) {
-  // Empty association shell — admins add candidates and roster themselves.
-  const closesAt = new Date();
-  closesAt.setDate(closesAt.getDate() + 7);
-  closesAt.setHours(18, 0, 0, 0);
-
-  const election = await prisma.election.create({
-    data: {
-      title: opts.code,
-      year: "2026",
-      type: opts.code,
-      organizationUnitId: opts.organizationUnitId,
-      status: "draft",
-      registeredVoters: 0,
-      requiresEligibleVoters: false,
-      closesAt,
-    },
-  });
-
-  await prisma.partyCamp.createMany({
-    data: [
-      {
-        electionId: election.id,
-        name: "Team Red",
-        shortName: "RED",
-        motto: opts.redMotto,
-        color: "#d50000",
-        isActive: true,
-      },
-      {
-        electionId: election.id,
-        name: "Team Blue",
-        shortName: "BLUE",
-        motto: opts.blueMotto,
-        color: "#1565c0",
-        isActive: true,
-      },
-    ],
-  });
-
-  return { election, ballotCount: 0 };
-}
-
-async function seedElectionITCA2026(
-  _itcaUsername: string,
-  organizationUnitId: string,
-) {
-  return seedAssociationDraft2026({
-    code: "ITCA",
-    organizationUnitId,
-    redMotto: "ITCA Team Red",
-    blueMotto: "ITCA Team Blue",
-  });
-}
-
-async function seedElectionECOMANSA2026(
-  _ecomansaUsername: string,
-  organizationUnitId: string,
-) {
-  return seedAssociationDraft2026({
-    code: "ECOMANSA",
-    organizationUnitId,
-    redMotto: "ECOMANSA Team Red",
-    blueMotto: "ECOMANSA Team Blue",
-  });
-}
-
 async function main() {
   await prisma.ballot.deleteMany();
   await prisma.resultsRelease.deleteMany();
@@ -501,6 +429,13 @@ async function main() {
     data: {
       code: "ECOMANSA",
       name: "Economics, Management & Social Sciences Association",
+      kind: "association",
+    },
+  });
+  const soshsaUnit = await prisma.organizationUnit.create({
+    data: {
+      code: "SoSHSA",
+      name: "School of Medicine & Allied Health Sciences Association",
       kind: "association",
     },
   });
@@ -559,22 +494,39 @@ async function main() {
     },
   });
 
+  const soshsaAdmin = await prisma.adminUser.create({
+    data: {
+      username: "soshsa",
+      passwordHash: await bcrypt.hash("soshsa123", 10),
+      role: "unit_admin",
+    },
+  });
+
+  await prisma.adminAssignment.create({
+    data: {
+      adminId: soshsaAdmin.id,
+      unitId: soshsaUnit.id,
+      role: "unit_admin",
+      isActive: true,
+    },
+  });
+
   const y2026 = await seedElection2026(chairman.username, utgsuUnit.id);
   const y2025 = await seedElection2025(
     chairman.username,
     chairman.id,
     utgsuUnit.id,
   );
-  const itca2026 = await seedElectionITCA2026(itcaAdmin.username, itcaUnit.id);
-  const ecomansa2026 = await seedElectionECOMANSA2026(
-    ecomansaAdmin.username,
-    ecomansaUnit.id,
-  );
 
   console.log("Seed complete — aligned with app snapshots.");
   console.log(`  Chairman: ${chairmanUser} / ${chairmanPass}`);
-  console.log(`  ITCA admin: itca / itca123`);
-  console.log(`  ECOMANSA admin: ecomansa / ecomansa123`);
+  console.log(`  ITCA admin: itca / itca123 (org only — create election in admin)`);
+  console.log(
+    `  ECOMANSA admin: ecomansa / ecomansa123 (org only — create election in admin)`,
+  );
+  console.log(
+    `  SoSHSA admin: soshsa / soshsa123 (org only — create election in admin)`,
+  );
   console.log(
     `  UTGSU 2026: ${y2026.election.title} (${y2026.ballotCount} ballots, open/live)`,
   );
@@ -582,10 +534,7 @@ async function main() {
     `  UTGSU 2025: ${y2025.election.title} (${y2025.ballotCount} ballots, closed/published)`,
   );
   console.log(
-    `  ITCA 2026: ${itca2026.election.title} (empty draft — no seeded slate)`,
-  );
-  console.log(
-    `  ECOMANSA 2026: ${ecomansa2026.election.title} (empty draft — SBPA only)`,
+    "  Associations: no auto-created elections (add candidates via Create election).",
   );
 }
 

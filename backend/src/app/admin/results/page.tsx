@@ -333,8 +333,8 @@ export default function AdminResultsPage() {
     }
     const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     const preferred = [
-      ["Alliance", "Coalition"],
       ["Team Red", "Team Blue"],
+      ["Alliance", "Coalition"],
     ] as const;
     for (const [a, b] of preferred) {
       if (counts.has(a) && counts.has(b)) {
@@ -346,8 +346,8 @@ export default function AdminResultsPage() {
         };
       }
     }
-    const left = ranked[0]?.[0] || "Alliance";
-    const right = ranked[1]?.[0] || "Coalition";
+    const left = ranked[0]?.[0] || "Team Red";
+    const right = ranked[1]?.[0] || "Team Blue";
     return {
       left,
       right,

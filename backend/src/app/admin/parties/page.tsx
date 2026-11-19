@@ -12,7 +12,11 @@ import {
   partyProfileSrc,
   pickRandomIndependentColor,
 } from "@/marble-admin/admin/candidateFormUtils";
-import { isIndependentParty } from "@/lib/electionRules";
+import {
+  isIndependentParty,
+  isUtgsuElection,
+  partiesForElection,
+} from "@/lib/electionRules";
 
 type Election = {
   id: string;
@@ -193,6 +197,10 @@ export default function PartiesPage() {
         return;
       }
 
+      const logoIsMediaRoute = Boolean(
+        logoDataUrl &&
+          (logoDataUrl.startsWith("/api/") || logoDataUrl.startsWith("http")),
+      );
       const payload = {
         name: name.trim(),
         shortName:
@@ -201,7 +209,8 @@ export default function PartiesPage() {
         motto: motto.trim(),
         color,
         flagBearerName: flagBearerName.trim(),
-        logoDataUrl,
+        // Keep existing logo when the form only has the media-route preview URL.
+        ...(logoIsMediaRoute ? {} : { logoDataUrl }),
         isActive,
       };
       if (!payload.name) {
@@ -275,7 +284,9 @@ export default function PartiesPage() {
         </div>
           <p className="px-2 text-sm text-muted-foreground">
             {selectedElection
-              ? `UTGSU defaults to Alliance & Coalition. Add an Independent with a color — each Independent party gets one candidate.`
+              ? isUtgsuElection(selectedElection)
+                ? "UTGSU defaults to Alliance & Coalition. Add an Independent with a color — each Independent gets one candidate."
+                : `${partiesForElection(selectedElection).join(" & ")} are the defaults for this association. Alliance/Coalition are UTGSU-only.`
               : "Select an election to manage parties."}
           </p>
       </div>
@@ -478,8 +489,8 @@ export default function PartiesPage() {
         </div>
         {camps.length === 0 ? (
           <p className="px-4 py-8 text-sm text-muted-foreground">
-            No parties yet. New elections start with Alliance and Coalition by
-            default.
+            No parties yet. UTGSU starts with Alliance & Coalition; associations
+            start with Team Red & Team Blue.
           </p>
         ) : (
           <ul className="divide-y divide-border">

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +25,10 @@ import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
 import { images } from "@/constants/images";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import {
+  backfillHomeUnitToClerk,
+  homeUnitFromClerkMetadata,
+} from "@/lib/homeUnit";
 import { useBallotStore } from "@/store/ballotStore";
 
 const SIGN_OUT_RED = "#DC2626";
@@ -43,7 +47,18 @@ export function UserProfileButton() {
   const insets = useSafeAreaInsets();
   const clearCastForTesting = useBallotStore((s) => s.clearCastForTesting);
   const hasCast = useBallotStore((s) => s.cast);
+  const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
+  const hydrate = useBallotStore((s) => s.hydrate);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const clerkHome = homeUnitFromClerkMetadata(
+      user?.unsafeMetadata as Record<string, unknown> | undefined,
+    );
+    void hydrate(clerkHome).then(() => {
+      if (user) void backfillHomeUnitToClerk(user);
+    });
+  }, [hydrate, user]);
   const [uploading, setUploading] = useState(false);
   const backdrop = useSharedValue(0);
   const sheet = useSharedValue(0);
@@ -63,6 +78,11 @@ export function UserProfileButton() {
       : typeof user?.unsafeMetadata?.matNumber === "number"
         ? String(user.unsafeMetadata.matNumber)
         : null;
+  const homeAssociation =
+    homeUnitCode ||
+    (typeof user?.unsafeMetadata?.homeUnit === "string"
+      ? user.unsafeMetadata.homeUnit.trim().toUpperCase()
+      : null);
   const initial = (
     user?.firstName?.[0] ||
     displayName?.[0] ||
@@ -188,6 +208,13 @@ export function UserProfileButton() {
           value: matNumber,
         }
       : null,
+    homeAssociation
+      ? {
+          key: "home" as const,
+          label: "Home association",
+          value: homeAssociation,
+        }
+      : null,
     email
       ? {
           key: "email" as const,
@@ -196,7 +223,7 @@ export function UserProfileButton() {
         }
       : null,
   ].filter(Boolean) as {
-    key: "mat" | "email";
+    key: "mat" | "home" | "email";
     label: string;
     value: string;
   }[];

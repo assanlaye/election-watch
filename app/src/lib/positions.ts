@@ -45,7 +45,7 @@ const ASSOCIATION_EXTRA_SET = new Set(
 );
 
 /** Unions that use the ITCA-style seat set (Team Red/Blue associations). */
-const ASSOCIATION_UNIONS = new Set(["ITCA", "ECOMANSA"]);
+const ASSOCIATION_UNIONS = new Set(["ITCA", "ECOMANSA", "SOSHSA"]);
 
 export const getPositionRank = (position: string) =>
   POSITION_RANK[position] ??
@@ -87,6 +87,10 @@ export function isItcaUnion(union: string | null | undefined) {
 
 export function isEcomansaUnion(union: string | null | undefined) {
   return (union || "").trim().toUpperCase() === "ECOMANSA";
+}
+
+export function isSoshsaUnion(union: string | null | undefined) {
+  return (union || "").trim().toUpperCase() === "SOSHSA";
 }
 
 export function isPositionAllowedForUnion(

@@ -4,6 +4,7 @@ import { candidatePhotoFor } from "@/constants/images";
 import { dummyUserAppData } from "@/data/dummy";
 import { ecomansa2026Data } from "@/data/ecomansa-2026";
 import { itca2026Data } from "@/data/itca-2026";
+import { soshsa2026Data } from "@/data/soshsa-2026";
 import type { UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import {
@@ -11,6 +12,10 @@ import {
   fetchPublicElections,
   type PublicElectionSummary,
 } from "@/lib/api";
+import {
+  filterCampsForUnion,
+  filterCandidatesForUnion,
+} from "@/lib/electionIsolation";
 import {
   filterPositionsForUnion,
   isPositionAllowedForUnion,
@@ -28,17 +33,18 @@ export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
   "UTGSU:2025": utgsu2025Data,
   "ITCA:2026": itca2026Data,
   "ECOMANSA:2026": ecomansa2026Data,
+  "SoSHSA:2026": soshsa2026Data,
+  "SOSHSA:2026": soshsa2026Data,
   "2026": dummyUserAppData,
   "2025": utgsu2025Data,
 };
 
 /**
- * Offline seed years only. Live years come from `/api/public/elections`.
+ * Offline fallback years for UTGSU only. Association years come solely from
+ * `/api/public/elections` (which already omits empty candidate slates).
  */
 const SEED_YEARS_BY_UNION: Record<string, string[]> = {
   UTGSU: ["2026", "2025"],
-  ITCA: ["2026"],
-  ECOMANSA: ["2026"],
 };
 
 function mergeYearLists(...lists: string[][]): string[] {
@@ -61,12 +67,11 @@ function yearsMapFromCatalog(
     if (!map[type]) map[type] = [];
     if (!map[type].includes(e.year)) map[type].push(e.year);
   }
-  for (const key of Object.keys(map)) {
-    map[key] = mergeYearLists(map[key]!, SEED_YEARS_BY_UNION[key] ?? []);
-  }
-  // Keep seeded years available offline even if catalog is empty / unreachable.
-  for (const [union, years] of Object.entries(SEED_YEARS_BY_UNION)) {
-    if (!map[union]) map[union] = [...years];
+  // Never invent association years from local seed — empty races must stay hidden.
+  if (map.UTGSU) {
+    map.UTGSU = mergeYearLists(map.UTGSU, SEED_YEARS_BY_UNION.UTGSU ?? []);
+  } else {
+    map.UTGSU = [...(SEED_YEARS_BY_UNION.UTGSU ?? [])];
   }
   return map;
 }
@@ -236,25 +241,35 @@ function mergeApiData(
       ? String(apiData.electionYear).trim()
       : year;
   const seed = snapshotFor(apiType, apiYear);
-  const seedByName = new Map(seed.candidates.map((c) => [c.name, c]));
+  // Never borrow UTGSU seed photos/parties for an association (or vice versa).
+  const seedOk =
+    String(seed.electionType || "").trim().toUpperCase() === apiType;
+  const seedByName = new Map(
+    seedOk ? seed.candidates.map((c) => [c.name, c] as const) : [],
+  );
   // Photos may fall back to seed assets — never seed/fake vote totals.
-  const candidates = apiData.candidates
-    .filter((c) => isPositionAllowedForUnion(apiType, c.position))
-    .map((c) => {
-      const seedMatch = seedByName.get(c.name);
-      const local = candidatePhotoFor(c.name);
-      const photo = local ?? seedMatch?.photo ?? c.photo;
-      return {
-        ...c,
-        photo,
-        votes: typeof c.votes === "number" ? c.votes : 0,
-      };
-    });
+  // Strip cross-family parties so Alliance never appears on SoSHSA, etc.
+  const candidates = filterCandidatesForUnion(
+    apiType,
+    apiData.candidates
+      .filter((c) => isPositionAllowedForUnion(apiType, c.position))
+      .map((c) => {
+        const seedMatch = seedByName.get(c.name);
+        const local = candidatePhotoFor(c.name);
+        const photo = local ?? seedMatch?.photo ?? c.photo;
+        return {
+          ...c,
+          photo,
+          votes: typeof c.votes === "number" ? c.votes : 0,
+        };
+      }),
+  );
   return {
     ...apiData,
     electionYear: apiYear,
     electionType: apiType,
     candidates,
+    partyCamps: filterCampsForUnion(apiType, apiData.partyCamps ?? []),
     positions: filterPositionsForUnion(
       apiType,
       apiData.positions?.length

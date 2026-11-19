@@ -45,6 +45,10 @@ export const ITCA_EXTRA_POSITIONS = ASSOCIATION_EXTRA_POSITIONS;
 export const ECOMANSA_ALLOWED_FACULTY =
   "School of Business & Public Administration";
 
+/** SoSHSA — School of Medicine & Allied Health Sciences. */
+export const SOSHSA_ALLOWED_FACULTY =
+  "School of Medicine & Allied Health Sciences";
+
 type AssociationConfig = {
   code: string;
   allowedFaculty: string;
@@ -86,6 +90,19 @@ function isSbpaFacultyName(faculty: string): boolean {
   );
 }
 
+function isSmahFacultyName(faculty: string): boolean {
+  const normalized = normalizeFacultyName(faculty.trim());
+  if (!normalized) return false;
+  if (normalized === SOSHSA_ALLOWED_FACULTY) return true;
+  const lower = normalized.toLowerCase();
+  if (lower === "smah" || lower === "soshsa") return true;
+  return (
+    lower.includes("medicine") ||
+    (lower.includes("allied") && lower.includes("health")) ||
+    (lower.includes("health") && lower.includes("science"))
+  );
+}
+
 const ASSOCIATION_CONFIGS: Record<string, AssociationConfig> = {
   ITCA: {
     code: "ITCA",
@@ -103,6 +120,14 @@ const ASSOCIATION_CONFIGS: Record<string, AssociationConfig> = {
     extraPositions: ASSOCIATION_EXTRA_POSITIONS,
     facultyMatches: isSbpaFacultyName,
   },
+  SOSHSA: {
+    code: "SoSHSA",
+    allowedFaculty: SOSHSA_ALLOWED_FACULTY,
+    parties: ASSOCIATION_PARTIES,
+    excludedPositions: ASSOCIATION_EXCLUDED_POSITIONS,
+    extraPositions: ASSOCIATION_EXTRA_POSITIONS,
+    facultyMatches: isSmahFacultyName,
+  },
 };
 
 export type ElectionRef = {
@@ -118,7 +143,7 @@ function electionCode(election: ElectionRef): string {
   return type || title || "";
 }
 
-/** Config for ITCA / ECOMANSA-style associations; null for UTGSU and others. */
+/** Config for ITCA / ECOMANSA / SoSHSA-style associations; null for UTGSU. */
 export function associationConfigFor(
   election: ElectionRef,
 ): AssociationConfig | null {
@@ -130,12 +155,40 @@ export function isAssociationElection(election: ElectionRef): boolean {
   return associationConfigFor(election) != null;
 }
 
+/** UTGSU only — Alliance / Coalition live exclusively here. */
+export function isUtgsuElection(election: ElectionRef): boolean {
+  const code = (election.type || election.title || "").trim().toUpperCase();
+  return code === "UTGSU";
+}
+
+/**
+ * True when a camp/party name belongs to the other election family
+ * (e.g. Alliance on SoSHSA, or Team Red on UTGSU). Independents are never foreign.
+ */
+export function isForeignPartyCamp(
+  election: ElectionRef,
+  partyName: string,
+): boolean {
+  if (isIndependentParty(partyName)) return false;
+  const key = partyName.trim().toLowerCase();
+  if (!key) return false;
+  if (isUtgsuElection(election)) {
+    return key === "team red" || key === "team blue";
+  }
+  // Every non-UTGSU union: Alliance/Coalition must never appear.
+  return key === "alliance" || key === "coalition";
+}
+
 export function isItcaElection(election: ElectionRef) {
   return electionCode(election) === "ITCA";
 }
 
 export function isEcomansaElection(election: ElectionRef) {
   return electionCode(election) === "ECOMANSA";
+}
+
+export function isSoshsaElection(election: ElectionRef) {
+  return electionCode(election) === "SOSHSA";
 }
 
 /** Collapse common admin typos so ballot seats match the POSITIONS catalog. */
@@ -205,15 +258,17 @@ export function resolvePositionForElection(
       position,
       error: config
         ? `${position} is not a contested seat in ${config.code} elections.`
-        : `${position} is only available in association elections (ITCA / ECOMANSA).`,
+        : `${position} is only available in association elections (ITCA / ECOMANSA / SoSHSA).`,
     };
   }
   return { position };
 }
 
 export function partiesForElection(election: ElectionRef): string[] {
+  if (isUtgsuElection(election)) return [...UTGSU_PARTIES];
   const config = associationConfigFor(election);
-  return config ? [...config.parties] : [...UTGSU_PARTIES];
+  // Non-UTGSU always uses Team Red / Team Blue — never fall through to Alliance.
+  return config ? [...config.parties] : [...ASSOCIATION_PARTIES];
 }
 
 export function facultiesForElection(election: ElectionRef) {
