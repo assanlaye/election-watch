@@ -26,6 +26,7 @@ import {
   fetchVoterEligibility,
   type VoterEligibility,
 } from "@/lib/api";
+import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   canonicalizePosition,
   getPositionRank,
@@ -48,6 +49,7 @@ export default function VoteBallotScreen() {
   const pollingStation = useBallotStore((s) => s.pollingStation);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const electionId = useBallotStore((s) => s.electionId);
+  const targetElectionType = useBallotStore((s) => s.targetElectionType);
   const loadEligibleElections = useBallotStore((s) => s.loadEligibleElections);
   const selections = useBallotStore((s) => s.selections);
   const positionIndex = useBallotStore((s) => s.positionIndex);
@@ -60,6 +62,7 @@ export default function VoteBallotScreen() {
   const goReview = useBallotStore((s) => s.goReview);
   const backToBallot = useBallotStore((s) => s.backToBallot);
   const submit = useBallotStore((s) => s.submit);
+  const selectedUnion = usePublicStore((s) => s.selectedUnion);
 
   const [ballotData, setBallotData] = useState<UserAppData | null>(null);
   const [eligibility, setEligibility] = useState<VoterEligibility | null>(
@@ -87,7 +90,7 @@ export default function VoteBallotScreen() {
 
   useEffect(() => {
     if (homeUnitCode) void loadEligibleElections();
-  }, [homeUnitCode, loadEligibleElections]);
+  }, [homeUnitCode, targetElectionType, loadEligibleElections]);
 
   useEffect(() => {
     if (!electionId) {
@@ -95,18 +98,40 @@ export default function VoteBallotScreen() {
       return;
     }
 
+    const target =
+      targetElectionType ||
+      usePublicStore.getState().selectedUnion ||
+      null;
+
+    const accepts = (data: UserAppData | null | undefined) => {
+      if (!data?.electionId || data.electionId !== electionId) return false;
+      if (!target) return true;
+      return (
+        String(data.electionType || "").trim().toUpperCase() ===
+        target.trim().toUpperCase()
+      );
+    };
+
     // Home already downloaded app-data (~19MB with photos). Reuse it so Vote
     // doesn't sit on "Loading ballot…" while the same payload downloads again.
     const cached = usePublicStore.getState().data;
-    if (cached.electionId === electionId) {
+    if (accepts(cached)) {
       setBallotData(cached);
       return;
     }
 
     let cancelled = false;
-    void fetchPublicAppData({ electionId })
+    void fetchPublicAppData({
+      electionId,
+      ...(target ? { type: target } : {}),
+    })
       .then((res) => {
-        if (!cancelled) setBallotData(res.data);
+        if (cancelled) return;
+        if (!accepts(res.data)) {
+          setBallotData(null);
+          return;
+        }
+        setBallotData(res.data);
       })
       .catch(() => {
         if (!cancelled) setBallotData(null);
@@ -114,7 +139,7 @@ export default function VoteBallotScreen() {
     return () => {
       cancelled = true;
     };
-  }, [electionId]);
+  }, [electionId, targetElectionType]);
 
   // Clerk's getToken identity changes often — keep it out of effect deps or
   // eligibilityLoading flickers and the Submit button stays disabled.
@@ -286,6 +311,67 @@ export default function VoteBallotScreen() {
     );
     return hit?.[1];
   };
+
+  const voteElectionType =
+    ballotData?.electionType || targetElectionType || selectedUnion || "";
+  const blockedWrongAssociation =
+    !cast &&
+    phase !== "done" &&
+    Boolean(homeUnitCode) &&
+    Boolean(voteElectionType) &&
+    !canCastForElectionType(voteElectionType, homeUnitCode);
+
+  if (blockedWrongAssociation) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.background,
+          padding: 24,
+          gap: 12,
+        }}
+      >
+        <ShieldAlert size={40} color={BrandColors.electionNavy} />
+        <AppText
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            fontSize: 18,
+            color: colors.foreground,
+            textAlign: "center",
+          }}
+        >
+          Not your association election
+        </AppText>
+        <AppText
+          style={{
+            fontFamily: "PlusJakartaSans_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: colors.mutedForeground,
+            textAlign: "center",
+          }}
+        >
+          You can browse {voteElectionType} candidates and results, but voting
+          is only for UTGSU and your home association ({homeUnitCode}).
+        </AppText>
+        <Pressable
+          onPress={() => router.replace("/home")}
+          style={{ marginTop: 8 }}
+        >
+          <AppText
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              color: BrandColors.electionNavy,
+            }}
+          >
+            Back to home
+          </AppText>
+        </Pressable>
+      </View>
+    );
+  }
 
   const blockedAsUnregistered =
     Boolean(electionId) &&
@@ -543,7 +629,7 @@ export default function VoteBallotScreen() {
             >
               Review your ballot
             </AppText>
-            {ballotData?.electionType || homeUnitCode ? (
+            {ballotData?.electionType || targetElectionType ? (
               <AppText
                 numberOfLines={1}
                 style={{
@@ -555,7 +641,7 @@ export default function VoteBallotScreen() {
                 }}
               >
                 {[
-                  ballotData?.electionType || homeUnitCode,
+                  ballotData?.electionType || targetElectionType,
                   ballotData?.electionYear
                     ? String(ballotData.electionYear)
                     : null,
@@ -886,11 +972,11 @@ function BallotHeader({
   return (
     <View
       style={{
-        paddingTop: Math.max(insetTop, 20) + 18,
+        paddingTop: Math.max(insetTop, 8) + 6,
         paddingHorizontal: 16,
-        paddingBottom: showProgress ? 14 : 12,
+        paddingBottom: showProgress ? 10 : 8,
         backgroundColor: colors.background,
-        gap: 12,
+        gap: 8,
       }}
     >
       <View
@@ -960,7 +1046,7 @@ function BallotHeader({
       </View>
 
       {showProgress ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 6 }}>
           <View
             style={{
               flexDirection: "row",

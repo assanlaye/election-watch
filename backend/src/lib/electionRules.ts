@@ -5,6 +5,23 @@ export const ASSOCIATION_PARTIES = ["Team Red", "Team Blue"] as const;
 
 export const UTGSU_PARTIES = ["Alliance", "Coalition"] as const;
 
+/**
+ * Independent party camps (one candidate each). Display names are
+ * "Independent" or "Independent · Teal" / "Independent (2)", etc.
+ */
+export const INDEPENDENT_PARTY = "Independent";
+
+export function isIndependentParty(party: string | null | undefined) {
+  const n = (party || "").trim().toLowerCase();
+  if (!n) return false;
+  if (n === "independent") return true;
+  return (
+    n.startsWith("independent ·") ||
+    n.startsWith("independent (") ||
+    n.startsWith("independent-")
+  );
+}
+
 /** Seats that exist in UTGSU but are not contested in ITCA-style associations. */
 export const ASSOCIATION_EXCLUDED_POSITIONS = [
   "Welfare & Culture Minister",

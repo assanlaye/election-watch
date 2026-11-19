@@ -71,13 +71,14 @@ export function getCandidateBarColor(
   const partyColor = getPartyColor(candidate.party);
   if (partyColor) return partyColor;
 
-  if (
-    candidate.independentColor &&
-    candidate.independentColor in INDEPENDENT_COLOR_MAP
-  ) {
-    return INDEPENDENT_COLOR_MAP[
-      candidate.independentColor as keyof typeof INDEPENDENT_COLOR_MAP
-    ];
+  const accent = candidate.independentColor?.trim();
+  if (accent) {
+    if (accent.startsWith("#")) return accent;
+    if (accent in INDEPENDENT_COLOR_MAP) {
+      return INDEPENDENT_COLOR_MAP[
+        accent as keyof typeof INDEPENDENT_COLOR_MAP
+      ];
+    }
   }
 
   const candidateIndex = positionCandidates.findIndex(
@@ -86,7 +87,10 @@ export function getCandidateBarColor(
   const independentIndex =
     positionCandidates
       .slice(0, candidateIndex + 1)
-      .filter((item) => item.party === "Independent").length - 1;
+      .filter((item) => {
+        const p = (item.party || "").trim().toLowerCase();
+        return p === "independent" || p.startsWith("independent");
+      }).length - 1;
 
   return INDEPENDENT_COLORS[
     Math.max(0, independentIndex) % INDEPENDENT_COLORS.length

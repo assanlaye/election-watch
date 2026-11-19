@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   ClipboardList,
+  Flag,
   LayoutGrid,
   LogOut,
   Megaphone,
@@ -43,6 +44,7 @@ const NAV_GROUPS: {
     label: "Manage",
     items: [
       { href: "/admin/elections", label: "Elections", icon: Vote },
+      { href: "/admin/parties", label: "Parties", icon: Flag },
       { href: "/admin/candidates", label: "Candidates", icon: UsersRound },
       { href: "/admin/announcements", label: "Announcements", icon: Megaphone },
     ],

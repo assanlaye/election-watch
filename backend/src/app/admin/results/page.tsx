@@ -185,11 +185,12 @@ function getCandidateColor(
 ) {
   const fromParty = getPartyColor(candidate.party);
   if (fromParty) return fromParty;
-  if (
-    candidate.independentColor &&
-    candidate.independentColor in INDEPENDENT_COLOR_MAP
-  ) {
-    return INDEPENDENT_COLOR_MAP[candidate.independentColor];
+  const accent = candidate.independentColor?.trim();
+  if (accent) {
+    if (accent.startsWith("#")) return accent;
+    if (accent in INDEPENDENT_COLOR_MAP) {
+      return INDEPENDENT_COLOR_MAP[accent];
+    }
   }
   const candidateIndex = positionCandidates.findIndex(
     (item) => item.id === candidate.id,
@@ -197,7 +198,10 @@ function getCandidateColor(
   const independentIndex =
     positionCandidates
       .slice(0, candidateIndex + 1)
-      .filter((item) => item.party === "Independent").length - 1;
+      .filter((item) => {
+        const p = (item.party || "").trim().toLowerCase();
+        return p === "independent" || p.startsWith("independent");
+      }).length - 1;
   return INDEPENDENT_COLORS[
     Math.max(0, independentIndex) % INDEPENDENT_COLORS.length
   ];

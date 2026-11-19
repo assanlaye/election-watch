@@ -1,6 +1,28 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
+import type { UserAppData } from "@/data/types";
 import { usePublicStore } from "@/store/publicStore";
+
+function emptyFor(union: string, year: string): UserAppData {
+  return {
+    electionId: "",
+    electionYear: year,
+    electionType: union,
+    status: "live",
+    resultsPublishedAt: null,
+    closesAt: null,
+    votingOpen: false,
+    candidates: [],
+    positions: [],
+    announcements: [],
+    partyCamps: [],
+    pollingStations: [],
+    recordedTotalVotes: 0,
+    recordedInvalidVotes: 0,
+    registeredVoters: 0,
+    approvedStationVoteTotalsByName: {},
+  };
+}
 
 export function usePublicAppData() {
   const data = usePublicStore((state) => state.data);
@@ -27,12 +49,21 @@ export function usePublicAppData() {
     await refreshStore();
   }, [refreshStore]);
 
+  // Never surface another union's slate under the selected association.
+  const scopedData = useMemo(() => {
+    const want = selectedUnion.trim().toUpperCase();
+    if (!want) return data;
+    const got = String(data.electionType || "").trim().toUpperCase();
+    if (!got || got === want) return data;
+    return emptyFor(selectedUnion, selectedYear);
+  }, [data, selectedUnion, selectedYear]);
+
   /** True until we know which election to show (no UTGSU flash). */
   const awaitingElection =
-    !hasResolvedDefaultYear || (!data.electionId && isLoading);
+    !hasResolvedDefaultYear || (!scopedData.electionId && isLoading);
 
   return {
-    data,
+    data: scopedData,
     isLoading,
     awaitingElection,
     hasBootstrapped,

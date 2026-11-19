@@ -112,6 +112,14 @@ export async function getCachedAppData(
     const map = JSON.parse(raw) as AppDataCacheMap;
     const entry = map[appDataCacheKey(union, year)];
     if (!entry?.data || typeof entry.cachedAt !== "string") return null;
+    // Reject poisoned entries (e.g. UTGSU slate stored under ECOMANSA:2026).
+    const storedType = String(entry.data.electionType || "")
+      .trim()
+      .toUpperCase();
+    const want = union.trim().toUpperCase();
+    if (!storedType || storedType !== want) return null;
+    const storedYear = String(entry.data.electionYear || "").trim();
+    if (storedYear && storedYear !== year) return null;
     return entry;
   } catch {
     return null;
@@ -124,6 +132,10 @@ export async function setCachedAppData(
   data: UserAppData,
 ): Promise<void> {
   try {
+    const storedType = String(data.electionType || "").trim().toUpperCase();
+    const want = union.trim().toUpperCase();
+    // Never persist a cross-union payload under this union's cache key.
+    if (!storedType || storedType !== want) return;
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.appDataCache);
     const map: AppDataCacheMap = raw
       ? ((JSON.parse(raw) as AppDataCacheMap) ?? {})

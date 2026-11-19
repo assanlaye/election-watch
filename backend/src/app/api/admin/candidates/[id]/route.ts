@@ -5,13 +5,17 @@ import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
-  partiesForElection,
   resolveFacultyForElection,
   resolvePositionForElection,
 } from "@/lib/electionRules";
 import { requireElectionAccess } from "@/lib/orgAccess";
+import {
+  activeCampsForElection,
+  isIndependentParty,
+} from "@/lib/partyCamps";
 import { prisma } from "@/lib/prisma";
 import { formatYearLevel } from "@/lib/yearLevel";
+import { pickRandomIndependentColor } from "@/marble-admin/admin/candidateFormUtils";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,6 +32,7 @@ const patchSchema = z.object({
   faculty: z.string().optional(),
   party: z.string().min(1).optional(),
   gender: z.enum(GENDERS).optional(),
+  independentColor: z.string().nullable().optional(),
   photoUrl: z.string().nullable().optional(),
   bannerImageUrl: z.string().nullable().optional(),
   manifesto: z.string().optional(),
@@ -75,23 +80,6 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  const allowedParties = partiesForElection(election);
-  if (parsed.data.party) {
-    if (
-      !allowedParties.some(
-        (p) => p.toLowerCase() === parsed.data.party!.trim().toLowerCase(),
-      )
-    ) {
-      return withCors(
-        req,
-        Response.json(
-          { error: `Party must be one of: ${allowedParties.join(", ")}` },
-          { status: 400 },
-        ),
-      );
-    }
-  }
-
   const facultyResolved = resolveFacultyForElection(
     election,
     parsed.data.faculty ?? before.faculty,
@@ -115,18 +103,90 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
   }
 
   const nextPosition = positionResolved.position;
-  const nextParty = parsed.data.party ?? before.party;
-  if (nextPosition !== before.position || nextParty !== before.party) {
-    const sameSeat = await prisma.candidate.findMany({
-      where: {
-        electionId: before.electionId,
-        position: nextPosition,
-        NOT: { id },
-      },
-      select: { id: true, name: true, party: true },
-    });
-    const partyTaken = sameSeat.find(
-      (c) => c.party.trim().toLowerCase() === nextParty.toLowerCase(),
+  const nextParty = (parsed.data.party ?? before.party).trim();
+  const nextPartyLower = nextParty.toLowerCase();
+  const partyChanged = nextParty !== before.party;
+  const seatChanged =
+    nextPosition !== before.position || partyChanged;
+  const needsIndependentCheck =
+    partyChanged && isIndependentParty(nextParty);
+  const needsCamps =
+    Boolean(parsed.data.party) || isIndependentParty(nextParty);
+
+  // Camps + conflict rows in parallel (was up to 4 sequential queries).
+  const [camps, conflictRows] = await Promise.all([
+    needsCamps
+      ? activeCampsForElection(before.electionId, election)
+      : Promise.resolve(
+          [] as { name: string; color: string }[],
+        ),
+    seatChanged || needsIndependentCheck
+      ? prisma.candidate.findMany({
+          where: {
+            electionId: before.electionId,
+            NOT: { id },
+            OR: [
+              ...(seatChanged ? [{ position: nextPosition }] : []),
+              ...(needsIndependentCheck
+                ? [
+                    {
+                      party: {
+                        equals: nextParty,
+                        mode: "insensitive" as const,
+                      },
+                    },
+                  ]
+                : []),
+            ],
+          },
+          select: { id: true, name: true, party: true, position: true },
+        })
+      : Promise.resolve(
+          [] as {
+            id: string;
+            name: string;
+            party: string;
+            position: string;
+          }[],
+        ),
+  ]);
+
+  if (parsed.data.party) {
+    if (!camps.some((c) => c.name.toLowerCase() === nextPartyLower)) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: `Party must be one of: ${camps.map((c) => c.name).join(", ")}`,
+          },
+          { status: 400 },
+        ),
+      );
+    }
+  }
+
+  if (needsIndependentCheck) {
+    const existingIndependent = conflictRows.find(
+      (c) => c.party.trim().toLowerCase() === nextPartyLower,
+    );
+    if (existingIndependent) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: `${nextParty} already has ${existingIndependent.name} (${existingIndependent.position}). Each Independent party may run only one candidate.`,
+          },
+          { status: 409 },
+        ),
+      );
+    }
+  }
+
+  if (seatChanged) {
+    const partyTaken = conflictRows.find(
+      (c) =>
+        c.position === nextPosition &&
+        c.party.trim().toLowerCase() === nextPartyLower,
     );
     if (partyTaken) {
       return withCors(
@@ -139,18 +199,22 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
-    if (sameSeat.length >= 2) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error: `${nextPosition} already has nominees from both parties.`,
-          },
-          { status: 409 },
-        ),
-      );
-    }
   }
+
+  const campColor =
+    camps.find((c) => c.name.toLowerCase() === nextPartyLower)?.color ??
+    null;
+
+  const nextIndependentColor = parsed.data.party
+    ? isIndependentParty(parsed.data.party)
+      ? parsed.data.independentColor?.trim() ||
+        before.independentColor ||
+        campColor ||
+        pickRandomIndependentColor().hex
+      : null
+    : parsed.data.independentColor !== undefined
+      ? parsed.data.independentColor
+      : undefined;
 
   const candidate = await prisma.candidate.update({
     where: { id },
@@ -161,7 +225,9 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       ...(parsed.data.yearLevel !== undefined
         ? { yearLevel: formatYearLevel(parsed.data.yearLevel) }
         : {}),
-      ...(parsed.data.party ? { independentColor: null } : {}),
+      ...(nextIndependentColor !== undefined
+        ? { independentColor: nextIndependentColor }
+        : {}),
     },
   });
 

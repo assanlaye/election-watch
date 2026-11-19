@@ -30,7 +30,11 @@ import {
   positionsForElection,
   UTGSU_PARTIES,
 } from "@/lib/electionRules";
-import { PARTY_PREVIEW_COLORS } from "@/marble-admin/admin/candidateFormUtils";
+import { isIndependentParty } from "@/lib/electionRules";
+import {
+  PARTY_PREVIEW_COLORS,
+  partyProfileSrc,
+} from "@/marble-admin/admin/candidateFormUtils";
 
 type Election = {
   id: string;
@@ -62,6 +66,15 @@ type Achievement = {
   tag: string;
   title: string;
   description: string;
+};
+
+type PartyCamp = {
+  id: string;
+  name: string;
+  shortName?: string;
+  color?: string;
+  logoDataUrl?: string | null;
+  isActive?: boolean;
 };
 
 const YEAR_LEVELS = ["2nd year", "3rd year", "4th year"] as const;
@@ -98,6 +111,7 @@ export default function CandidatesPage() {
   const [elections, setElections] = useState<Election[]>([]);
   const [electionId, setElectionId] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [partyCamps, setPartyCamps] = useState<PartyCamp[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,6 +126,7 @@ export default function CandidatesPage() {
   const [yearLevel, setYearLevel] = useState<string>(YEAR_LEVELS[0]);
   const [gender, setGender] = useState<"Male" | "Female" | "">("");
   const [party, setParty] = useState<string>(UTGSU_PARTIES[0]);
+  const [independentColor, setIndependentColor] = useState<string | null>(null);
   const [manifesto, setManifesto] = useState("");
   const [shortManifesto, setShortManifesto] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -125,6 +140,8 @@ export default function CandidatesPage() {
   ]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formStep, setFormStep] = useState<1 | 2 | 3>(1);
+  /** Pick a party card first, then fill that party's slate in the form. */
+  const [addPhase, setAddPhase] = useState<"pick-party" | "form">("pick-party");
   /** Blocks accidental submit when Next swaps into the Achievements step. */
   const ignoreSubmitRef = useRef(false);
 
@@ -156,11 +173,31 @@ export default function CandidatesPage() {
   }
 
   async function loadCandidates(id: string) {
-    if (!id) return;
+    if (!id) return [] as Candidate[];
     const res = await api<{ candidates: Candidate[] }>(
       `/api/admin/candidates?electionId=${id}`,
     );
     setCandidates(res.candidates);
+    return res.candidates;
+  }
+
+  async function loadPartyCamps(id: string) {
+    if (!id) {
+      setPartyCamps([]);
+      return;
+    }
+    const res = await api<{ camps: PartyCamp[] }>(
+      `/api/admin/camps?electionId=${id}`,
+    );
+    setPartyCamps(res.camps ?? []);
+  }
+
+  function resolvePartyAvatar(partyName: string) {
+    const camp = partyCamps.find(
+      (c) => c.name.trim().toLowerCase() === partyName.trim().toLowerCase(),
+    );
+    if (camp?.logoDataUrl?.trim()) return camp.logoDataUrl.trim();
+    return partyProfileSrc(partyName);
   }
 
   useEffect(() => {
@@ -170,6 +207,10 @@ export default function CandidatesPage() {
 
   useEffect(() => {
     loadCandidates(electionId).catch((e) => setError(e.message));
+    loadPartyCamps(electionId).catch(() => setPartyCamps([]));
+    setAddPhase("pick-party");
+    setEditingId(null);
+    setFormStep(1);
   }, [electionId]);
 
   const selectedElection = useMemo(
@@ -180,17 +221,30 @@ export default function CandidatesPage() {
   const associationElection = isAssociationElection(selectedElection ?? {});
   const associationConfig = associationConfigFor(selectedElection ?? {});
   const lockedFaculty = associationConfig?.allowedFaculty ?? null;
-  const allowedParties = useMemo(
-    () => partiesForElection(selectedElection ?? {}),
-    [selectedElection],
-  );
+  /** Active DB camps first; fall back to Alliance/Coalition or Team Red/Blue. */
+  const campParties = useMemo(() => {
+    const active = partyCamps
+      .filter((c) => c.isActive !== false)
+      .map((c) => c.name.trim())
+      .filter(Boolean);
+    if (active.length) return active;
+    return partiesForElection(selectedElection ?? {});
+  }, [partyCamps, selectedElection]);
+  /** Only parties that exist as camps (Independent must be added on Parties). */
+  const allowedParties = campParties;
+  const slateParties = campParties;
   const partyOptions = useMemo(
     () =>
       allowedParties.map((value) => ({
         value,
-        color: PARTY_PREVIEW_COLORS[value] ?? "#6B7280",
+        color:
+          PARTY_PREVIEW_COLORS[value] ??
+          partyCamps.find((c) => c.name === value)?.color ??
+          (isIndependentParty(value)
+            ? independentColor || "#64748B"
+            : "#6B7280"),
       })),
-    [allowedParties],
+    [allowedParties, independentColor, partyCamps],
   );
   const facultyOptions = useMemo(() => {
     const locked = facultiesForElection(selectedElection ?? {});
@@ -240,13 +294,6 @@ export default function CandidatesPage() {
     });
   }, [candidates, search, partyFilter]);
 
-  /**
-   * Rule: each position may have at most 2 candidates —
-   * exactly one from each of the two camps.
-   * Never two from the same party for the same seat.
-   */
-  const MAX_PER_POSITION = 2;
-
   function normParty(value: string) {
     const v = value.trim().toLowerCase();
     const match = allowedParties.find((p) => p.toLowerCase() === v);
@@ -263,6 +310,14 @@ export default function CandidatesPage() {
       return ASSOCIATION_PARTIES[0];
     }
     return allowedParties[0] ?? "Alliance";
+  }
+
+  function campColorForParty(partyName: string) {
+    return (
+      partyCamps.find((c) => c.name === partyName)?.color ||
+      PARTY_PREVIEW_COLORS[partyName] ||
+      "#64748B"
+    );
   }
 
   function partyOwnsPosition(positionName: string, partyName: string) {
@@ -298,6 +353,78 @@ export default function CandidatesPage() {
     () => positionOptions.filter((o) => !o.disabled).map((o) => o.value),
     [positionOptions],
   );
+
+  const electionSeats = useMemo(
+    () =>
+      positionsForElection(selectedElection ?? {}, POSITION_OPTIONS),
+    [selectedElection?.type, selectedElection?.title],
+  );
+
+  function partyFilledCount(
+    partyName: string,
+    list: Candidate[] = candidates,
+  ) {
+    const want = normParty(partyName);
+    return electionSeats.filter((pos) =>
+      list.some(
+        (c) => c.position === pos && normParty(c.party) === want,
+      ),
+    ).length;
+  }
+
+  function partySlateComplete(
+    partyName: string,
+    list: Candidate[] = candidates,
+  ) {
+    // Each Independent party camp allows exactly one candidate.
+    if (isIndependentParty(partyName)) {
+      return partyFilledCount(partyName, list) >= 1;
+    }
+    if (electionSeats.length === 0) return false;
+    return partyFilledCount(partyName, list) >= electionSeats.length;
+  }
+
+  function beginPartySlate(partyName: string) {
+    if (partySlateComplete(partyName)) return;
+    const nextParty = normParty(partyName);
+    setEditingId(null);
+    setFormStep(1);
+    setError(null);
+    setMessage(null);
+    setName("");
+    setFaculty(lockedFaculty ?? "");
+    setDepartment("");
+    setYearLevel(YEAR_LEVELS[0]);
+    setGender("");
+    setManifesto("");
+    setShortManifesto("");
+    setPhotoUrl(null);
+    setBannerImageUrl(null);
+    setManifestoPdfDataUrl(null);
+    setManifestoPdfName(null);
+    setAchievements([emptyAchievement()]);
+    setParty(nextParty);
+    setIndependentColor(
+      isIndependentParty(nextParty) ? campColorForParty(nextParty) : null,
+    );
+    const nextPosition =
+      electionSeats.find(
+        (p) =>
+          !candidates.some(
+            (c) =>
+              c.position === p && normParty(c.party) === nextParty,
+          ),
+      ) ?? "";
+    setPosition(nextPosition);
+    setAddPhase("form");
+  }
+
+  function backToPartyPicker() {
+    setEditingId(null);
+    setFormStep(1);
+    setAddPhase("pick-party");
+    setError(null);
+  }
 
   /** Current seat stays valid while editing that nominee (testing + production). */
   function positionIsAssignable(positionName: string) {
@@ -339,12 +466,13 @@ export default function CandidatesPage() {
   }
 
   /**
-   * After adding e.g. Alliance President, flip to Coalition and keep President
-   * so the other party’s nominee can be entered next.
+   * Stay on the active party slate after each add; only leave when that
+   * party's seats are all filled (or the admin goes back to the picker).
    */
   function resetForm(opts?: {
-    flipFromParty?: string;
+    keepParty?: string;
     preferPosition?: string;
+    justFilled?: { position: string; party: string } | null;
   }) {
     setEditingId(null);
     setFormStep(1);
@@ -361,19 +489,15 @@ export default function CandidatesPage() {
     setManifestoPdfName(null);
     setAchievements([emptyAchievement()]);
 
-    const camps = allowedParties;
-    const nextParty = opts?.flipFromParty
-      ? camps.find((p) => p !== opts.flipFromParty) ?? camps[0] ?? ""
-      : camps[0] ?? "";
-    const justFilled =
-      opts?.flipFromParty && opts.preferPosition
-        ? {
-            position: opts.preferPosition,
-            party: opts.flipFromParty,
-          }
-        : null;
+    const nextParty = opts?.keepParty
+      ? normParty(opts.keepParty)
+      : slateParties[0] ?? allowedParties[0] ?? "";
+    const justFilled = opts?.justFilled ?? null;
 
     setParty(nextParty);
+    setIndependentColor(
+      isIndependentParty(nextParty) ? campColorForParty(nextParty) : null,
+    );
 
     const prefer = opts?.preferPosition;
     const preferStillOpen =
@@ -382,14 +506,19 @@ export default function CandidatesPage() {
 
     const nextPosition = preferStillOpen
       ? prefer!
-      : (POSITION_OPTIONS.find(
+      : (electionSeats.find(
           (p) => !seatTakenByParty(p, nextParty, justFilled),
-        ) ?? "");
+        ) ??
+        POSITION_OPTIONS.find(
+          (p) => !seatTakenByParty(p, nextParty, justFilled),
+        ) ??
+        "");
     setPosition(nextPosition);
   }
 
   function startEdit(c: Candidate) {
     setEditingId(c.id);
+    setAddPhase("form");
     setFormStep(1);
     setName(c.name);
     setPosition(c.position);
@@ -493,16 +622,6 @@ export default function CandidatesPage() {
         setBusy(false);
         return;
       }
-      const existingForPost = candidates.filter(
-        (c) => c.position === position && c.id !== editingId,
-      ).length;
-      if (existingForPost >= MAX_PER_POSITION) {
-        setError(
-          `${position} already has nominees from both ${allowedParties.join(" and ")}.`,
-        );
-        setBusy(false);
-        return;
-      }
 
       const cleanAchievements = achievements
         .map((a) => ({
@@ -527,6 +646,9 @@ export default function CandidatesPage() {
         department,
         party,
         gender,
+        independentColor: isIndependentParty(party)
+          ? independentColor || campColorForParty(party)
+          : null,
         yearLevel,
         manifesto,
         shortManifesto: shortManifesto || manifesto.slice(0, 180),
@@ -545,22 +667,39 @@ export default function CandidatesPage() {
         setMessage("Candidate updated.");
         resetForm();
         await loadCandidates(electionId);
+        setAddPhase("pick-party");
         setTab("view");
       } else {
         const savedParty = party;
-        const savedPosition = position;
         await api("/api/admin/candidates", {
           method: "POST",
           json: payload,
         });
-        setMessage("Candidate added.");
-        // Flip party (and keep the seat if the other party still needs it).
-        resetForm({
-          flipFromParty: savedParty,
-          preferPosition: savedPosition,
-        });
-        await loadCandidates(electionId);
+        const updated = await loadCandidates(electionId);
         setTab("add");
+        if (isIndependentParty(savedParty)) {
+          setMessage(
+            `${savedParty} filled (1/1). Add another Independent on Parties, or pick another party.`,
+          );
+          resetForm();
+          setAddPhase("pick-party");
+        } else if (partySlateComplete(savedParty, updated)) {
+          setMessage(
+            `${savedParty} slate complete (${electionSeats.length}/${electionSeats.length} seats). Pick another party.`,
+          );
+          resetForm();
+          setAddPhase("pick-party");
+        } else {
+          const filled = partyFilledCount(savedParty, updated);
+          setMessage(
+            `${savedParty} candidate added (${filled}/${electionSeats.length} seats). Continue this slate.`,
+          );
+          resetForm({
+            keepParty: savedParty,
+            justFilled: { position, party: savedParty },
+          });
+          setAddPhase("form");
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
@@ -650,7 +789,13 @@ export default function CandidatesPage() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  if (item.id === "view") setEditingId(null);
+                  if (item.id === "view") {
+                    setEditingId(null);
+                  }
+                  if (item.id === "add" && !editingId) {
+                    setAddPhase("pick-party");
+                    setFormStep(1);
+                  }
                   setTab(item.id);
                 }}
                 className={`relative flex flex-1 items-center justify-center py-3.5 text-base font-semibold transition ${
@@ -676,7 +821,110 @@ export default function CandidatesPage() {
         <p className="text-sm font-semibold text-election-success">{message}</p>
       ) : null}
 
-      {tab === "add" && isChair ? (
+      {tab === "add" && isChair && !editingId && addPhase === "pick-party" ? (
+        <div className="space-y-4 rounded-3xl border border-border bg-card p-4 shadow-card md:p-6">
+          <div>
+            <h3 className="text-base font-extrabold text-election-navy">
+              Choose a party slate
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add every seat for one party, then return here. Independent
+              parties (from Parties) take one candidate each. Finished cards
+              are greyed out.
+            </p>
+          </div>
+          {slateParties.length === 0 ? (
+            <p className="rounded-2xl border border-border bg-muted/40 px-4 py-6 text-sm text-muted-foreground">
+              No parties yet. Add Alliance/Coalition defaults or an Independent
+              (with a color) on the Parties tab.
+            </p>
+          ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {slateParties.map((partyName) => {
+              const independent = isIndependentParty(partyName);
+              const complete = partySlateComplete(partyName);
+              const filled = partyFilledCount(partyName);
+              const color = campColorForParty(partyName);
+              const avatar = independent
+                ? null
+                : resolvePartyAvatar(partyName);
+              return (
+                <button
+                  key={partyName}
+                  type="button"
+                  disabled={complete}
+                  onClick={() => beginPartySlate(partyName)}
+                  className={`relative flex min-h-[140px] flex-col items-start justify-between rounded-3xl border p-5 text-left transition ${
+                    complete
+                      ? "cursor-not-allowed border-border bg-[#EEF0F4] opacity-60 grayscale"
+                      : "border-border bg-white hover:border-election-navy/30 hover:shadow-md"
+                  }`}
+                >
+                  <div className="flex w-full items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      {avatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={avatar}
+                          alt={`${partyName} profile`}
+                          className="h-12 w-12 shrink-0 rounded-2xl border border-black/5 object-cover shadow-sm"
+                        />
+                      ) : (
+                        <span
+                          className="grid h-12 w-12 shrink-0 place-content-center rounded-2xl border border-black/5 text-[10px] font-bold uppercase text-white shadow-sm"
+                          style={{ backgroundColor: color }}
+                          aria-hidden
+                        >
+                          {independent ? "IND" : null}
+                        </span>
+                      )}
+                      <div>
+                        <p className="text-lg font-extrabold text-election-navy">
+                          {partyName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {independent
+                            ? `${filled}/1 candidate`
+                            : `${filled}/${electionSeats.length || "—"} seats filled`}
+                        </p>
+                      </div>
+                    </div>
+                    {complete ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D8DEE8] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#5B657A]">
+                        <Check size={12} strokeWidth={2.75} />
+                        Done
+                      </span>
+                    ) : (
+                      <span className="text-sm font-bold text-election-navy">
+                        Add
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-4 text-sm text-muted-foreground">
+                    {complete
+                      ? independent
+                        ? "This Independent already has its one candidate."
+                        : "This party already has a nominee for every seat."
+                      : independent
+                        ? "Add the single candidate for this Independent party."
+                        : `Click to add ${partyName} candidates.`}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+          )}
+          {slateParties.length > 0 &&
+          slateParties.every((p) => partySlateComplete(p)) ? (
+            <p className="rounded-2xl border border-election-success/20 bg-[#F0FAF4] px-4 py-3 text-sm font-semibold text-election-success">
+              All party slots are filled. Add another Independent on Parties if
+              needed, or review under View Candidates.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tab === "add" && isChair && (editingId || addPhase === "form") ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -753,12 +1001,24 @@ export default function CandidatesPage() {
                 >
                   <span className="text-lg font-bold leading-none">‹</span>
                 </button>
+              ) : !editingId ? (
+                <button
+                  type="button"
+                  className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2.5 text-sm font-bold text-election-navy"
+                  onClick={backToPartyPicker}
+                >
+                  Back to parties
+                </button>
               ) : null}
               {editingId ? (
                 <button
                   type="button"
                   className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2.5 text-sm font-bold text-election-navy"
-                  onClick={() => resetForm()}
+                  onClick={() => {
+                    resetForm();
+                    setAddPhase("pick-party");
+                    setTab("view");
+                  }}
                 >
                   Cancel Edit
                 </button>
@@ -794,12 +1054,14 @@ export default function CandidatesPage() {
             <div className="space-y-5">
               <div>
                 <h3 className="text-base font-extrabold text-election-navy">
-                  Candidate details
+                  {editingId ? "Candidate details" : `${party} candidate`}
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {allowedParties.length >= 2
-                    ? `One ${allowedParties[0]} and one ${allowedParties[1]} nominee per position — not two from the same party.`
-                    : "One nominee per party per position — not two from the same party."}
+                  {editingId
+                    ? allowedParties.length >= 2
+                      ? `One ${allowedParties[0]} and one ${allowedParties[1]} nominee per position — not two from the same party.`
+                      : "One nominee per party per position — not two from the same party."
+                    : `Adding for ${party} · ${partyFilledCount(party)}/${electionSeats.length} seats filled. Finish this slate, then return to pick the other party.`}
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
@@ -895,40 +1157,68 @@ export default function CandidatesPage() {
                     label: g,
                   }))}
                 />
-                <SearchableSelect
-                  label="Party"
-                  value={party}
-                  onChange={(next) => {
-                    const nextParty = normParty(next);
-                    setParty(nextParty);
-                    // Drop the seat if this party already filled it.
-                    if (position && partyOwnsPosition(position, nextParty)) {
-                      const nextOpen =
-                        POSITION_OPTIONS.find(
-                          (p) =>
-                            p !== position &&
-                            !candidates.some(
-                              (c) =>
-                                c.position === p &&
-                                normParty(c.party) === nextParty &&
-                                c.id !== editingId,
-                            ),
-                        ) ?? "";
-                      setPosition(nextOpen);
-                    }
-                  }}
-                  searchable={false}
-                  options={partyOptions.map((p) => ({
-                    value: p.value,
-                    label: p.value,
-                    icon: (
-                      <span
-                        className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
-                        style={{ backgroundColor: p.color }}
-                      />
-                    ),
-                  }))}
-                />
+                {editingId ? (
+                  <SearchableSelect
+                    label="Party"
+                    value={party}
+                    onChange={(next) => {
+                      const nextParty = normParty(next);
+                      setParty(nextParty);
+                      if (position && partyOwnsPosition(position, nextParty)) {
+                        const nextOpen =
+                          electionSeats.find(
+                            (p) =>
+                              p !== position &&
+                              !candidates.some(
+                                (c) =>
+                                  c.position === p &&
+                                  normParty(c.party) === nextParty &&
+                                  c.id !== editingId,
+                              ),
+                          ) ?? "";
+                        setPosition(nextOpen);
+                      }
+                    }}
+                    searchable={false}
+                    options={partyOptions.map((p) => ({
+                      value: p.value,
+                      label: p.value,
+                      icon: (
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
+                          style={{ backgroundColor: p.color }}
+                        />
+                      ),
+                    }))}
+                  />
+                ) : (
+                  <div>
+                    <span className={labelClass()}>Party</span>
+                    <div className="flex h-[46px] items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 text-sm font-semibold text-election-navy">
+                      {resolvePartyAvatar(party) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={resolvePartyAvatar(party)!}
+                          alt=""
+                          className="h-6 w-6 rounded-md object-cover"
+                        />
+                      ) : (
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
+                          style={{
+                            backgroundColor: campColorForParty(party),
+                          }}
+                        />
+                      )}
+                      {party}
+                      <span className="ml-auto text-xs font-medium text-muted-foreground">
+                        {isIndependentParty(party)
+                          ? "1 candidate only"
+                          : "Locked for this slate"}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid gap-3 md:grid-cols-2">

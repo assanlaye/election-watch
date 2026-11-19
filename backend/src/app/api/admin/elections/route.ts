@@ -10,6 +10,7 @@ import {
   requireAdminContext,
   scopedElectionWhere,
 } from "@/lib/orgAccess";
+import { defaultCampsForElectionType } from "@/lib/partyCamps";
 import { prisma } from "@/lib/prisma";
 
 export function OPTIONS(req: NextRequest) {
@@ -126,6 +127,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const defaultCamps = defaultCampsForElectionType({ type, title: parsed.data.title });
     const election = await prisma.election.create({
       data: {
         title: parsed.data.title,
@@ -143,6 +145,16 @@ export async function POST(req: NextRequest) {
             name: type,
             location: type,
           },
+        },
+        // SU defaults to Alliance + Coalition; associations get Team Red/Blue.
+        partyCamps: {
+          create: defaultCamps.map((camp) => ({
+            name: camp.name,
+            shortName: camp.shortName,
+            motto: camp.motto,
+            color: camp.color,
+            isActive: true,
+          })),
         },
       },
     });

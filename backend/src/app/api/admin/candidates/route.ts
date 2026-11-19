@@ -5,7 +5,6 @@ import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
-  partiesForElection,
   resolveFacultyForElection,
   resolvePositionForElection,
 } from "@/lib/electionRules";
@@ -14,8 +13,13 @@ import {
   requireElectionAccess,
   scopedElectionWhere,
 } from "@/lib/orgAccess";
+import {
+  activeCampsForElection,
+  isIndependentParty,
+} from "@/lib/partyCamps";
 import { prisma } from "@/lib/prisma";
 import { formatYearLevel } from "@/lib/yearLevel";
+import { pickRandomIndependentColor } from "@/marble-admin/admin/candidateFormUtils";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -50,6 +54,7 @@ const createSchema = z.object({
   faculty: z.string().optional(),
   party: z.string().min(1),
   gender: z.enum(GENDERS),
+  independentColor: z.string().nullable().optional(),
   photoUrl: z.string().nullable().optional(),
   bannerImageUrl: z.string().nullable().optional(),
   manifesto: z.string().optional(),
@@ -91,23 +96,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const allowedParties = partiesForElection(election);
-  if (
-    !allowedParties.some(
-      (p) => p.toLowerCase() === parsed.data.party.trim().toLowerCase(),
-    )
-  ) {
-    return withCors(
-      req,
-      Response.json(
-        {
-          error: `Party must be one of: ${allowedParties.join(", ")}`,
-        },
-        { status: 400 },
-      ),
-    );
-  }
-
   const facultyResolved = resolveFacultyForElection(
     election,
     parsed.data.faculty,
@@ -130,39 +118,81 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // One nominee per party per seat (exactly two camps allowed).
-  const sameSeat = await prisma.candidate.findMany({
-    where: {
-      electionId: parsed.data.electionId,
-      position: positionResolved.position,
-    },
-    select: { id: true, name: true, party: true },
-  });
-  const partyTaken = sameSeat.find(
-    (c) => c.party.trim().toLowerCase() === parsed.data.party.toLowerCase(),
+  const party = parsed.data.party.trim();
+  const independent = isIndependentParty(party);
+  const partyLower = party.toLowerCase();
+
+  // Camps + conflict candidates in parallel (was 3–5 sequential queries).
+  const [camps, conflictRows] = await Promise.all([
+    activeCampsForElection(parsed.data.electionId, election),
+    prisma.candidate.findMany({
+      where: {
+        electionId: parsed.data.electionId,
+        OR: [
+          { position: positionResolved.position },
+          ...(independent
+            ? [{ party: { equals: party, mode: "insensitive" as const } }]
+            : []),
+        ],
+      },
+      select: { id: true, name: true, party: true, position: true },
+    }),
+  ]);
+
+  if (!camps.some((c) => c.name.toLowerCase() === partyLower)) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: `Party must be one of: ${camps.map((c) => c.name).join(", ")}`,
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  if (independent) {
+    const existingIndependent = conflictRows.find(
+      (c) => c.party.trim().toLowerCase() === partyLower,
+    );
+    if (existingIndependent) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: `${party} already has ${existingIndependent.name} (${existingIndependent.position}). Each Independent party may run only one candidate.`,
+          },
+          { status: 409 },
+        ),
+      );
+    }
+  }
+
+  const partyTaken = conflictRows.find(
+    (c) =>
+      c.position === positionResolved.position &&
+      c.party.trim().toLowerCase() === partyLower,
   );
   if (partyTaken) {
     return withCors(
       req,
       Response.json(
         {
-          error: `${parsed.data.party} already nominated ${partyTaken.name} for ${parsed.data.position}. Each party may run only one candidate per position.`,
+          error: `${party} already nominated ${partyTaken.name} for ${parsed.data.position}. Each party may run only one candidate per position.`,
         },
         { status: 409 },
       ),
     );
   }
-  if (sameSeat.length >= 2) {
-    return withCors(
-      req,
-      Response.json(
-        {
-          error: `${parsed.data.position} already has nominees from both parties.`,
-        },
-        { status: 409 },
-      ),
-    );
-  }
+
+  const campColor =
+    camps.find((c) => c.name.toLowerCase() === partyLower)?.color ?? null;
+
+  const independentColor = independent
+    ? parsed.data.independentColor?.trim() ||
+      campColor ||
+      pickRandomIndependentColor().hex
+    : null;
 
   const candidate = await prisma.candidate.create({
     data: {
@@ -171,9 +201,9 @@ export async function POST(req: NextRequest) {
       position: positionResolved.position,
       department: parsed.data.department ?? "",
       faculty: facultyResolved.faculty,
-      party: parsed.data.party,
+      party,
       gender: parsed.data.gender,
-      independentColor: null,
+      independentColor,
       photoUrl: parsed.data.photoUrl ?? null,
       bannerImageUrl: parsed.data.bannerImageUrl ?? null,
       manifesto: parsed.data.manifesto ?? "",

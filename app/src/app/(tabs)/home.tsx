@@ -36,6 +36,7 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { recordAppSignup } from "@/lib/api";
+import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   BAR_FADE_LOCATIONS,
   getCandidateBarColor,
@@ -145,6 +146,11 @@ export default function HomeScreen() {
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const syncCastFromServer = useBallotStore((s) => s.syncCastFromServer);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
+  /** Vote only for UTGSU + confirmed home association; other unions are browse-only. */
+  const canVoteSelected = canCastForElectionType(
+    selectedUnion || ELECTION_TITLE,
+    homeUnitCode,
+  );
   const { isSignedIn, getToken, userId } = useAuth();
   const { user } = useUser();
   const signupCountedRef = useRef(false);
@@ -610,8 +616,10 @@ export default function HomeScreen() {
                     votingOpen={votingOpen}
                     voted={cast}
                     offline={!isOnline}
+                    canVote={canVoteSelected}
                     onVote={() => {
                       if (
+                        !canVoteSelected ||
                         !isOnline ||
                         electionStatus === "final" ||
                         cast ||

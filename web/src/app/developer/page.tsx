@@ -81,7 +81,7 @@ export default function DeveloperPage() {
               Alassan Saine
             </h1>
             <p className="mt-5 text-base leading-8 text-white/75 sm:mt-6 sm:text-lg sm:leading-9">
-              Mechanical Engineer and Final-year Computer Science student at the University of The
+              Final-year Computer Science student at the University of The
               Gambia, and the builder behind Election Watch.
             </p>
 
@@ -94,9 +94,9 @@ export default function DeveloperPage() {
                 live standings in one place.
               </p>
               <p>
-                Beyond this project, Alassan is a Mechanical Engineer and a seasoned freelancesoftware developer
-                and engineer. He has shipped work across several Gambian
-                products, most notably{" "}
+                Beyond this project, Alassan is a seasoned software developer.
+                He has shipped work across several Gambian products, most
+                notably{" "}
                 <a
                   href="https://terango.gm/jokko9.html"
                   target="_blank"

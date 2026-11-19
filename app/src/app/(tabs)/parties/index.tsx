@@ -89,7 +89,7 @@ export default function PartiesScreen() {
 
   const parties = useMemo(() => {
     const map = new Map<string, PartyItem>();
-    const isUtgsu = !electionType || electionType === "UTGSU";
+    const isUtgsu = electionType === "UTGSU";
 
     // Prefer camps from the active election (ITCA Team Red / Team Blue, etc.).
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {

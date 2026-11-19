@@ -230,8 +230,19 @@ export async function findElectionForPublic(params?: {
         ...unionMatchClause(type),
       };
     }
-    if (year) return { year, ...unionMatchClause("UTGSU") };
+    // Year alone is ambiguous across unions — never hardcode UTGSU.
+    if (year) return { year, status: { in: ["open", "closed"] } };
     return { status: { in: ["open", "closed"] } };
+  };
+
+  const matchesRequestedType = (
+    election: { type: string | null; title: string } | null,
+  ): boolean => {
+    if (!type || !election) return true;
+    const want = type.toUpperCase();
+    const gotType = (election.type || "").trim().toUpperCase();
+    const gotTitle = (election.title || "").trim().toUpperCase();
+    return gotType === want || gotTitle === want;
   };
 
   const pickDefault = <T extends { status: Election["status"]; resultsPublishedAt: Date | null; closesAt: Date | null }>(
@@ -253,20 +264,20 @@ export async function findElectionForPublic(params?: {
 
   if (slim) {
     if (params?.electionId) {
-      return prisma.election.findUnique({
+      const byId = (await prisma.election.findUnique({
         where: { id: params.electionId },
         select: electionSelectPublic,
-      }) as Promise<ElectionBundle | null>;
+      })) as ElectionBundle | null;
+      return matchesRequestedType(byId) ? byId : null;
     }
     const where = whereForLookup()!;
-    if (type || year) {
-      return prisma.election.findFirst({
+    if (type) {
+      const found = (await prisma.election.findFirst({
         where,
-        orderBy: type
-          ? [{ year: "desc" }, { updatedAt: "desc" }]
-          : [{ updatedAt: "desc" }],
+        orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
         select: electionSelectPublic,
-      }) as Promise<ElectionBundle | null>;
+      })) as ElectionBundle | null;
+      return matchesRequestedType(found) ? found : null;
     }
     const recent = await prisma.election.findMany({
       where,
@@ -278,20 +289,20 @@ export async function findElectionForPublic(params?: {
   }
 
   if (params?.electionId) {
-    return prisma.election.findUnique({
+    const byId = (await prisma.election.findUnique({
       where: { id: params.electionId },
       include: electionInclude,
-    }) as Promise<ElectionBundle | null>;
+    })) as ElectionBundle | null;
+    return matchesRequestedType(byId) ? byId : null;
   }
   const where = whereForLookup()!;
-  if (type || year) {
-    return prisma.election.findFirst({
+  if (type) {
+    const found = (await prisma.election.findFirst({
       where,
-      orderBy: type
-        ? [{ year: "desc" }, { updatedAt: "desc" }]
-        : [{ updatedAt: "desc" }],
+      orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
       include: electionInclude,
-    }) as Promise<ElectionBundle | null>;
+    })) as ElectionBundle | null;
+    return matchesRequestedType(found) ? found : null;
   }
   const recent = await prisma.election.findMany({
     where,

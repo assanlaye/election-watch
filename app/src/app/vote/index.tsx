@@ -32,6 +32,7 @@ import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { recordAppSignup } from "@/lib/api";
+import { canCastForElectionType } from "@/lib/electionAccess";
 import { useBallotStore } from "@/store/ballotStore";
 
 /** One tile color per association (same palette as the original 9 stations). */
@@ -193,8 +194,14 @@ export default function VoteStationScreen() {
           }
         })();
       }
-      // From Vote without association → ballot. After onboarding setup → sign-in.
+      // From Vote without association → ballot only if this home may cast that race.
       if (purpose === "vote" || targetElectionType) {
+        const target = targetElectionType || "UTGSU";
+        if (!canCastForElectionType(target, station)) {
+          useBallotStore.getState().setTargetElectionType(null);
+          router.replace("/home");
+          return;
+        }
         router.replace("/vote/ballot");
         return;
       }

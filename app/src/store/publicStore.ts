@@ -17,7 +17,7 @@ import {
 } from "@/lib/positions";
 import {
   getCachedAppData,
-  getLastHomeElection,
+  getHomeUnit,
   setCachedAppData,
   setLastHomeElection,
 } from "@/lib/storage";
@@ -64,23 +64,83 @@ function yearsMapFromCatalog(
   for (const key of Object.keys(map)) {
     map[key] = mergeYearLists(map[key]!, SEED_YEARS_BY_UNION[key] ?? []);
   }
-  // Keep seeded UTGSU years available offline even if catalog is empty.
-  if (!map.UTGSU) {
-    map.UTGSU = [...(SEED_YEARS_BY_UNION.UTGSU ?? [])];
+  // Keep seeded years available offline even if catalog is empty / unreachable.
+  for (const [union, years] of Object.entries(SEED_YEARS_BY_UNION)) {
+    if (!map[union]) map[union] = [...years];
   }
   return map;
 }
 
-function pickDefaultElection(
+function closesAtMs(election: PublicElectionSummary): number {
+  if (!election.closesAt) return Number.POSITIVE_INFINITY;
+  const t = Date.parse(election.closesAt);
+  return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
+}
+
+function matchesHomeUnit(
+  election: PublicElectionSummary,
+  homeUnit: string,
+): boolean {
+  const home = homeUnit.trim().toUpperCase();
+  if (!home) return false;
+  const type = election.type.trim().toUpperCase();
+  const title = (election.title || "").trim().toUpperCase();
+  return type === home || title === home;
+}
+
+/** Open races only; fall back to status===open when votingOpen flags are absent. */
+function openCatalogPool(
   catalog: PublicElectionSummary[],
+): PublicElectionSummary[] {
+  const votingOpen = catalog.filter((e) => e.votingOpen);
+  if (votingOpen.length) return votingOpen;
+  return catalog.filter((e) => e.status === "open");
+}
+
+/** Prefer soonest closesAt; ties break to newer year. */
+function pickSoonestClosing(
+  open: PublicElectionSummary[],
+): PublicElectionSummary | null {
+  if (!open.length) return null;
+  return (
+    [...open].sort((a, b) => {
+      const byClose = closesAtMs(a) - closesAtMs(b);
+      if (byClose !== 0) return byClose;
+      return String(b.year).localeCompare(String(a.year));
+    })[0] ?? null
+  );
+}
+
+/**
+ * Cold-start Home default:
+ * 1) student's home association open race (soonest close if multiple years)
+ * 2) else any open race with the soonest closesAt
+ */
+export function pickDefaultElectionForStudent(
+  catalog: PublicElectionSummary[],
+  homeUnit: string | null | undefined,
 ): { union: string; year: string } | null {
-  const open =
-    catalog.find((e) => e.votingOpen) ??
-    catalog.find((e) => e.status === "open");
-  if (open) {
-    return { union: open.type.trim().toUpperCase(), year: open.year };
+  const pool = openCatalogPool(catalog);
+  if (!pool.length) return null;
+
+  const home = (homeUnit || "").trim();
+  if (home) {
+    const homeOpen = pool.filter((e) => matchesHomeUnit(e, home));
+    const homePick = pickSoonestClosing(homeOpen);
+    if (homePick) {
+      return {
+        union: homePick.type.trim().toUpperCase() || home.toUpperCase(),
+        year: homePick.year,
+      };
+    }
   }
-  return null;
+
+  const soonest = pickSoonestClosing(pool);
+  if (!soonest) return null;
+  return {
+    union: soonest.type.trim().toUpperCase(),
+    year: soonest.year,
+  };
 }
 
 type PublicStore = {
@@ -167,11 +227,19 @@ function mergeApiData(
   year: string,
   apiData: UserAppData,
 ): UserAppData {
-  const seed = snapshotFor(union, year);
+  // Keep the API's real union/id — never re-label another election's slate.
+  const apiType =
+    String(apiData.electionType || "").trim().toUpperCase() ||
+    union.trim().toUpperCase();
+  const apiYear =
+    apiData.electionYear != null && String(apiData.electionYear).trim()
+      ? String(apiData.electionYear).trim()
+      : year;
+  const seed = snapshotFor(apiType, apiYear);
   const seedByName = new Map(seed.candidates.map((c) => [c.name, c]));
   // Photos may fall back to seed assets — never seed/fake vote totals.
   const candidates = apiData.candidates
-    .filter((c) => isPositionAllowedForUnion(union, c.position))
+    .filter((c) => isPositionAllowedForUnion(apiType, c.position))
     .map((c) => {
       const seedMatch = seedByName.get(c.name);
       const local = candidatePhotoFor(c.name);
@@ -184,12 +252,11 @@ function mergeApiData(
     });
   return {
     ...apiData,
-    // Always pin to the user's selection — never let another union leak in.
-    electionYear: year,
-    electionType: union,
+    electionYear: apiYear,
+    electionType: apiType,
     candidates,
     positions: filterPositionsForUnion(
-      union,
+      apiType,
       apiData.positions?.length
         ? apiData.positions
         : [...new Set(candidates.map((c) => c.position))],
@@ -197,16 +264,30 @@ function mergeApiData(
   };
 }
 
+/** Require an explicit matching electionType — missing type is a reject. */
 function matchesRequest(
   apiData: UserAppData,
   union: string,
   year: string,
 ): boolean {
-  const apiYear = apiData.electionYear != null ? String(apiData.electionYear) : "";
-  const apiType = apiData.electionType != null ? String(apiData.electionType) : "";
-  if (apiYear && apiYear !== year) return false;
-  if (apiType && !sameUnion(apiType, union)) return false;
+  const apiYear =
+    apiData.electionYear != null ? String(apiData.electionYear).trim() : "";
+  const apiType =
+    apiData.electionType != null
+      ? String(apiData.electionType).trim().toUpperCase()
+      : "";
+  if (!apiType || !sameUnion(apiType, union)) return false;
+  if (year && apiYear && apiYear !== year) return false;
   return true;
+}
+
+function cacheLooksValid(
+  entry: { data: UserAppData; cachedAt: string } | null,
+  union: string,
+  year: string,
+): entry is { data: UserAppData; cachedAt: string } {
+  if (!entry?.data) return false;
+  return matchesRequest(entry.data, union, year);
 }
 
 let refreshGeneration = 0;
@@ -228,29 +309,13 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
 
   bootstrap: async () => {
     if (get().hasBootstrapped) return;
-    const last = await getLastHomeElection();
-    if (last) {
-      const cached = await getCachedAppData(last.union, last.year);
-      if (cached) {
-        set({
-          selectedUnion: last.union,
-          selectedYear: last.year,
-          data: mergeApiData(last.union, last.year, cached.data),
-          source: "cache",
-          cachedAt: cached.cachedAt,
-          isLoading: true,
-          // Still false so refresh() prefers the currently open election.
-          hasResolvedDefaultYear: false,
-          hasBootstrapped: true,
-          yearsByUnion: {
-            [last.union.trim().toUpperCase()]: [last.year],
-          },
-        });
-        void get().refresh();
-        return;
-      }
-    }
-    set({ hasBootstrapped: true, isLoading: true });
+    // Cold start always re-runs home-first / soonest-close defaulting in refresh.
+    // Do not restore lastHomeElection — that hid the student's open association.
+    set({
+      hasBootstrapped: true,
+      isLoading: true,
+      hasResolvedDefaultYear: false,
+    });
     void get().refresh();
   },
 
@@ -326,9 +391,11 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     let requestYear = get().selectedYear;
     let resolvedDefault = get().hasResolvedDefaultYear;
 
-    // First load: land on the open election, not hardcoded UTGSU 2026.
+    // Cold start only — manual setSelectedUnion/year keeps hasResolvedDefaultYear.
     if (!resolvedDefault) {
-      const picked = pickDefaultElection(catalog);
+      const homeUnit = await getHomeUnit();
+      if (generation !== refreshGeneration) return;
+      const picked = pickDefaultElectionForStudent(catalog, homeUnit);
       if (picked) {
         requestUnion = picked.union;
         requestYear = picked.year;
@@ -375,11 +442,19 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       const apiType =
         res.data.electionType != null
           ? String(res.data.electionType).trim().toUpperCase()
-          : requestUnion;
+          : "";
 
-      if (apiType && !sameUnion(apiType, requestUnion)) {
+      // Never accept a blank/mismatched type — that re-labels UTGSU as ECOMANSA.
+      if (
+        !requestUnion ||
+        !apiType ||
+        !sameUnion(apiType, requestUnion) ||
+        !matchesRequest(res.data, requestUnion, requestYear || "")
+      ) {
         set({
-          data: emptySnapshot(requestYear || "", requestUnion),
+          data: requestYear
+            ? snapshotFor(requestUnion, requestYear)
+            : emptySnapshot("", requestUnion),
           source: "dummy",
           cachedAt: null,
           isLoading: false,
@@ -446,7 +521,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       if (generation !== refreshGeneration) return;
       if (get().selectedUnion !== requestUnion) return;
 
-      if (cached) {
+      if (cacheLooksValid(cached, requestUnion, requestYear)) {
         set({
           data: mergeApiData(requestUnion, requestYear, cached.data),
           source: "cache",

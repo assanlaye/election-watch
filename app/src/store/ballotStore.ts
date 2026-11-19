@@ -6,6 +6,7 @@ import {
   fetchMyBallot,
   type EligibleElection,
 } from "@/lib/api";
+import { canCastForElectionType } from "@/lib/electionAccess";
 import { getIsOnline } from "@/lib/network";
 import { syncPushHomeUnit } from "@/lib/push";
 import {
@@ -34,7 +35,8 @@ function electionsForHomeSelection(
   targetType: string | null,
   targetYear: string | null,
 ): EligibleElection[] {
-  if (!targetType) return open.slice(0, 1);
+  // No Home/target union → do not guess UTGSU (or any first open race).
+  if (!targetType) return [];
   const byType = open.filter((e) =>
     sameElectionType(e.type || e.title, targetType),
   );
@@ -143,10 +145,26 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       submitError: null,
     }),
 
-  setTargetElectionType: (type) =>
-    set({
-      targetElectionType: type?.trim() ? type.trim() : null,
-    }),
+  setTargetElectionType: (type) => {
+    const next = type?.trim() ? type.trim() : null;
+    const prev = get().targetElectionType;
+    const changed =
+      (next || "").toUpperCase() !== (prev || "").toUpperCase();
+    // Always drop a stale race id when Home picks a (different) union.
+    if (changed && get().electionId) {
+      set({
+        targetElectionType: next,
+        electionId: null,
+        eligibleElections: [],
+        selections: {},
+        positionIndex: 0,
+        phase: "ballot",
+        submitError: null,
+      });
+      return;
+    }
+    set({ targetElectionType: next });
+  },
 
   setStation: (station, homeUnit) => {
     void persistHomeUnit(homeUnit);
@@ -183,6 +201,15 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const targetType =
       get().targetElectionType || pub.selectedUnion || null;
     const targetYear = pub.selectedYear || null;
+    // Never open a ballot for another association (browse-only on Home).
+    if (targetType && !canCastForElectionType(targetType, home)) {
+      set({
+        eligibleElections: [],
+        electionId: null,
+        targetElectionType: null,
+      });
+      return;
+    }
     // Persist Home choice so ballot never falls back to a multi-election picker.
     if (targetType && !get().targetElectionType) {
       set({ targetElectionType: targetType });
@@ -193,9 +220,10 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const homeMatches =
       Boolean(homeData.electionId) &&
       Boolean(homeData.votingOpen) &&
-      (!targetType ||
-        sameElectionType(String(homeData.electionType || ""), targetType)) &&
-      (!targetYear || String(homeData.electionYear || "") === String(targetYear));
+      Boolean(targetType) &&
+      sameElectionType(String(homeData.electionType || ""), targetType!) &&
+      (!targetYear ||
+        String(homeData.electionYear || "") === String(targetYear));
     if (homeMatches && homeData.electionId && !get().electionId) {
       set({ electionId: homeData.electionId });
     }
