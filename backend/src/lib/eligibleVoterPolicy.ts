@@ -1,11 +1,9 @@
 /**
- * TEMPORARY: any signed-in account with a verified @utg.edu.gm address may vote.
- * The IEC eligible-voter list is not checked while this is true.
- *
- * To restore the roster, set this to false. Casting and the eligibility
- * endpoint then follow `election.requiresEligibleVoters` again.
+ * Legacy escape hatch: any signed-in verified @utg.edu.gm may vote even when
+ * an election still has requiresEligibleVoters=true. Prefer leaving elections
+ * ungated (false) like ITCA — app signups bump registeredVoters.
  */
-export const TEMP_ALLOW_ANY_UTG_EMAIL = true;
+export const TEMP_ALLOW_ANY_UTG_EMAIL = false;
 
 export function electionRequiresEligibleVoters(election: {
   requiresEligibleVoters: boolean;
@@ -14,9 +12,9 @@ export function electionRequiresEligibleVoters(election: {
   return election.requiresEligibleVoters;
 }
 
-/** Testing: allow add/edit/delete candidates even when voting is open/closed. */
-export function electionAllowsCandidateMutations(_election: {
+/** Candidates may only be added/edited/deleted while the election is draft. */
+export function electionAllowsCandidateMutations(election: {
   status: string;
 }): boolean {
-  return true;
+  return election.status === "draft";
 }

@@ -8,6 +8,10 @@ import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
+import {
+  isForeignPartyForUnion,
+  isUtgsuUnion,
+} from "@/lib/electionIsolation";
 import { getPartyColor } from "@/lib/partyColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -89,10 +93,11 @@ export default function PartiesScreen() {
 
   const parties = useMemo(() => {
     const map = new Map<string, PartyItem>();
-    const isUtgsu = electionType === "UTGSU";
+    const isUtgsu = isUtgsuUnion(electionType);
 
-    // Prefer camps from the active election (ITCA Team Red / Team Blue, etc.).
+    // Prefer camps from the active election only (never cross-family).
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
+      if (isForeignPartyForUnion(electionType, camp.name)) continue;
       const key = camp.name.toLowerCase();
       const logo: PartyLogo | undefined = camp.logoDataUrl
         ? { uri: camp.logoDataUrl }
@@ -109,6 +114,7 @@ export default function PartiesScreen() {
       });
     }
 
+    // UTGSU offline fallback only — associations never invent Alliance/Coalition.
     if (isUtgsu && map.size === 0) {
       for (const party of FIXED_UTGSU_PARTIES) {
         map.set(party.name.toLowerCase(), party);
@@ -120,6 +126,7 @@ export default function PartiesScreen() {
       if (!partyName) continue;
       const key = partyName.toLowerCase();
       if (EXCLUDED_PARTY_NAMES.has(key)) continue;
+      if (isForeignPartyForUnion(electionType, partyName)) continue;
       if (map.has(key)) continue;
       const color = getPartyColor(partyName) || undefined;
       map.set(key, {

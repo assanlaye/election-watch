@@ -125,7 +125,7 @@ export default function CandidatesPage() {
   const [department, setDepartment] = useState("");
   const [yearLevel, setYearLevel] = useState<string>(YEAR_LEVELS[0]);
   const [gender, setGender] = useState<"Male" | "Female" | "">("");
-  const [party, setParty] = useState<string>(UTGSU_PARTIES[0]);
+  const [party, setParty] = useState<string>("");
   const [independentColor, setIndependentColor] = useState<string | null>(null);
   const [manifesto, setManifesto] = useState("");
   const [shortManifesto, setShortManifesto] = useState("");
@@ -221,7 +221,7 @@ export default function CandidatesPage() {
   const associationElection = isAssociationElection(selectedElection ?? {});
   const associationConfig = associationConfigFor(selectedElection ?? {});
   const lockedFaculty = associationConfig?.allowedFaculty ?? null;
-  /** Active DB camps first; fall back to Alliance/Coalition or Team Red/Blue. */
+  /** Active DB camps first; fall back to this election's party family only. */
   const campParties = useMemo(() => {
     const active = partyCamps
       .filter((c) => c.isActive !== false)
@@ -309,7 +309,7 @@ export default function CandidatesPage() {
     if (v.includes("red") || v.includes("dynamic") || v.includes("alliance")) {
       return ASSOCIATION_PARTIES[0];
     }
-    return allowedParties[0] ?? "Alliance";
+    return allowedParties[0] ?? partiesForElection(selectedElection ?? {})[0] ?? "";
   }
 
   function campColorForParty(partyName: string) {
@@ -638,6 +638,9 @@ export default function CandidatesPage() {
         return;
       }
 
+      // Media-route URLs are display-only — never write them back over stored bytes.
+      const isMediaRoute = (v: string | null | undefined) =>
+        Boolean(v && (v.startsWith("/api/") || v.startsWith("http")));
       const payload = {
         electionId,
         name,
@@ -652,10 +655,13 @@ export default function CandidatesPage() {
         yearLevel,
         manifesto,
         shortManifesto: shortManifesto || manifesto.slice(0, 180),
-        photoUrl,
-        bannerImageUrl,
-        manifestoPdfDataUrl,
-        manifestoPdfName,
+        ...(photoUrl && !isMediaRoute(photoUrl) ? { photoUrl } : {}),
+        ...(bannerImageUrl && !isMediaRoute(bannerImageUrl)
+          ? { bannerImageUrl }
+          : {}),
+        ...(manifestoPdfDataUrl && !isMediaRoute(manifestoPdfDataUrl)
+          ? { manifestoPdfDataUrl, manifestoPdfName }
+          : {}),
         achievementsJson: JSON.stringify(cleanAchievements),
       };
 
@@ -835,8 +841,9 @@ export default function CandidatesPage() {
           </div>
           {slateParties.length === 0 ? (
             <p className="rounded-2xl border border-border bg-muted/40 px-4 py-6 text-sm text-muted-foreground">
-              No parties yet. Add Alliance/Coalition defaults or an Independent
-              (with a color) on the Parties tab.
+              No parties yet. Open Parties to seed this election&apos;s defaults
+              (Alliance/Coalition for UTGSU, Team Red/Blue for associations) or
+              add an Independent.
             </p>
           ) : (
           <div className="grid gap-4 sm:grid-cols-2">

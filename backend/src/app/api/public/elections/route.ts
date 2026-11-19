@@ -30,8 +30,12 @@ export async function GET(req: NextRequest) {
   }
 
   const now = new Date();
+  // Never list empty shells — students only see races with a candidate slate.
   const rows = await prisma.election.findMany({
-    where: { status: { in: ["open", "closed"] } },
+    where: {
+      status: { in: ["open", "closed"] },
+      candidates: { some: {} },
+    },
     orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
     select: {
       id: true,

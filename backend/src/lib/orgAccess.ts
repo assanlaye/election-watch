@@ -109,9 +109,25 @@ export async function requireElectionAccess(
     return Response.json({ error: "electionId required" }, { status: 400 });
   }
 
+  // Omit resultsSnapshotJson — access checks never need the published blob.
   const election = await prisma.election.findUnique({
     where: { id: electionId },
-    include: { organizationUnit: { select: { code: true } } },
+    select: {
+      id: true,
+      title: true,
+      year: true,
+      type: true,
+      organizationUnitId: true,
+      status: true,
+      resultsPublishedAt: true,
+      resultsSnapshotHash: true,
+      registeredVoters: true,
+      requiresEligibleVoters: true,
+      closesAt: true,
+      createdAt: true,
+      updatedAt: true,
+      organizationUnit: { select: { code: true } },
+    },
   });
   if (!election) {
     return Response.json({ error: "Election not found" }, { status: 404 });
@@ -122,7 +138,7 @@ export async function requireElectionAccess(
       { status: 403 },
     );
   }
-  return { ctx, election };
+  return { ctx, election: election as Election };
 }
 
 export function scopedElectionWhere(ctx: AuthContext) {
@@ -150,13 +166,30 @@ export async function findScopedElection(
     preferOpen?: boolean;
   },
 ) {
+  const lightSelect = {
+    id: true,
+    title: true,
+    year: true,
+    type: true,
+    organizationUnitId: true,
+    status: true,
+    resultsPublishedAt: true,
+    resultsSnapshotHash: true,
+    registeredVoters: true,
+    requiresEligibleVoters: true,
+    closesAt: true,
+    createdAt: true,
+    updatedAt: true,
+    organizationUnit: { select: { code: true } },
+  } as const;
+
   if (params?.electionId) {
     const election = await prisma.election.findUnique({
       where: { id: params.electionId },
-      include: { organizationUnit: { select: { code: true } } },
+      select: lightSelect,
     });
     if (!election || !electionInScope(election, ctx)) return null;
-    return election;
+    return election as Election;
   }
 
   const preferredType =
@@ -187,20 +220,36 @@ export async function findScopedElection(
     { createdAt: "desc" as const },
   ];
 
+  // Prefer races that already have a candidate slate; never surface empty shells
+  // as the "current" election for unit admins.
+  const withCandidates = { candidates: { some: {} } };
+
   if (preferOpen) {
     const open = await prisma.election.findFirst({
       where: {
-        AND: [...baseWhere.AND, { status: "open" }],
+        AND: [...baseWhere.AND, { status: "open" }, withCandidates],
       },
       orderBy,
+      select: lightSelect,
     });
-    if (open) return open;
+    if (open) return open as Election;
   }
 
-  return prisma.election.findFirst({
+  const row = await prisma.election.findFirst({
+    where: { AND: [...baseWhere.AND, withCandidates] },
+    orderBy,
+    select: lightSelect,
+  });
+  if (row) return row as Election;
+
+  // Fall back to any scoped election (including empty drafts) only when listing
+  // by explicit electionId is not used — still prefer newest for manage flows.
+  const any = await prisma.election.findFirst({
     where: baseWhere,
     orderBy,
+    select: lightSelect,
   });
+  return (any as Election | null) ?? null;
 }
 
 /** Student may cast only for UTGSU + their confirmed home association. */

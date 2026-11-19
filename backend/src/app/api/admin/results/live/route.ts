@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
   const election = await findElectionForPublic({
     electionId: scoped.id,
     slim: true,
+    requireCandidates: false,
   });
   if (!election) {
     return withCors(

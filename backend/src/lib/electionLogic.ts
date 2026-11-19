@@ -11,9 +11,13 @@ import {
   type ResultsRelease,
 } from "@prisma/client";
 
-import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
+import {
+  UNKNOWN_AVATAR,
+  resolveCandidatePhotoUrl,
+} from "@/lib/candidatePhotos";
 import {
   canonicalizePosition,
+  isForeignPartyCamp,
   isPositionAllowedForElection,
 } from "@/lib/electionRules";
 import { prisma, withDb } from "@/lib/prisma";
@@ -152,8 +156,7 @@ const electionSelectPublic = {
       party: true,
       gender: true,
       independentColor: true,
-      photoUrl: true,
-      bannerImageUrl: true,
+      // photoUrl / bannerImageUrl omitted — projection uses media routes.
       shortManifesto: true,
       manifestoPdfName: true,
       achievementsJson: true,
@@ -217,10 +220,20 @@ export async function findElectionForPublic(params?: {
   type?: string | null;
   /** Slim columns for student app-data (omit PDF/logo blobs + snapshot). */
   slim?: boolean;
+  /**
+   * Student-facing loads require at least one candidate (default true).
+   * Admin tooling may pass false to inspect empty drafts.
+   */
+  requireCandidates?: boolean;
 }): Promise<ElectionBundle | null> {
   const slim = Boolean(params?.slim);
+  const requireCandidates = params?.requireCandidates !== false;
   const year = params?.year?.trim() || null;
   const type = params?.type?.trim() || null;
+
+  const candidateGate: Prisma.ElectionWhereInput = requireCandidates
+    ? { candidates: { some: {} } }
+    : {};
 
   const whereForLookup = (): Prisma.ElectionWhereInput | undefined => {
     if (params?.electionId) return undefined;
@@ -228,11 +241,18 @@ export async function findElectionForPublic(params?: {
       return {
         ...(year ? { year } : {}),
         ...unionMatchClause(type),
+        ...candidateGate,
       };
     }
     // Year alone is ambiguous across unions — never hardcode UTGSU.
-    if (year) return { year, status: { in: ["open", "closed"] } };
-    return { status: { in: ["open", "closed"] } };
+    if (year) {
+      return {
+        year,
+        status: { in: ["open", "closed"] },
+        ...candidateGate,
+      };
+    }
+    return { status: { in: ["open", "closed"] }, ...candidateGate };
   };
 
   const matchesRequestedType = (
@@ -262,13 +282,19 @@ export async function findElectionForPublic(params?: {
     return recent[0] ?? null;
   };
 
+  const acceptsBundle = (election: ElectionBundle | null) => {
+    if (!election || !matchesRequestedType(election)) return null;
+    if (requireCandidates && election.candidates.length < 1) return null;
+    return election;
+  };
+
   if (slim) {
     if (params?.electionId) {
       const byId = (await prisma.election.findUnique({
         where: { id: params.electionId },
         select: electionSelectPublic,
       })) as ElectionBundle | null;
-      return matchesRequestedType(byId) ? byId : null;
+      return acceptsBundle(byId);
     }
     const where = whereForLookup()!;
     if (type) {
@@ -277,7 +303,7 @@ export async function findElectionForPublic(params?: {
         orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
         select: electionSelectPublic,
       })) as ElectionBundle | null;
-      return matchesRequestedType(found) ? found : null;
+      return acceptsBundle(found);
     }
     const recent = await prisma.election.findMany({
       where,
@@ -293,7 +319,7 @@ export async function findElectionForPublic(params?: {
       where: { id: params.electionId },
       include: electionInclude,
     })) as ElectionBundle | null;
-    return matchesRequestedType(byId) ? byId : null;
+    return acceptsBundle(byId);
   }
   const where = whereForLookup()!;
   if (type) {
@@ -302,7 +328,7 @@ export async function findElectionForPublic(params?: {
       orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
       include: electionInclude,
     })) as ElectionBundle | null;
-    return matchesRequestedType(found) ? found : null;
+    return acceptsBundle(found);
   }
   const recent = await prisma.election.findMany({
     where,
@@ -323,6 +349,7 @@ export async function findEligibleOpenElections(homeUnit?: string | null) {
   return prisma.election.findMany({
     where: {
       status: "open",
+      candidates: { some: {} },
       OR: [
         { type: { in: codes } },
         { title: { in: codes } },
@@ -522,10 +549,41 @@ export async function aggregateLiveTallies(
   });
 }
 
+/** Latest release metadata (no snapshotJson / ballot-id dump). */
 export async function latestRelease(electionId: string) {
   return prisma.resultsRelease.findFirst({
     where: { electionId },
     orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      electionId: true,
+      createdAt: true,
+      ballotCount: true,
+      maxBallots: true,
+      stationIdsJson: true,
+      perStationCapsJson: true,
+      snapshotHash: true,
+    },
+  });
+}
+
+/** Latest release including snapshot — only for publish/app-data fallback. */
+export async function latestReleaseSnapshot(electionId: string) {
+  return prisma.resultsRelease.findFirst({
+    where: { electionId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      electionId: true,
+      createdAt: true,
+      ballotCount: true,
+      snapshotJson: true,
+      stationIdsJson: true,
+      includedBallotIdsJson: true,
+      maxBallots: true,
+      perStationCapsJson: true,
+      snapshotHash: true,
+    },
   });
 }
 
@@ -654,17 +712,14 @@ export function projectUserAppData(
       }
       // Never embed data: URLs in app-data — they balloon the JSON to ~20MB and
       // make every Home/Vote refresh take 10s+. Serve media via public URLs.
-      const resolvedPhoto = resolveCandidatePhotoUrl(c.name, c.photoUrl);
+      // Prefer static name-map portraits; otherwise the media route (never data:).
+      const mappedPhoto = resolveCandidatePhotoUrl(c.name, null);
       const photo =
-        !resolvedPhoto || resolvedPhoto.startsWith("data:")
-          ? `/api/public/candidates/${c.id}/photo`
-          : resolvedPhoto;
-      const bannerRaw = c.bannerImageUrl?.trim() || "";
-      const bannerImage = !bannerRaw
-        ? undefined
-        : bannerRaw.startsWith("data:")
-          ? `/api/public/candidates/${c.id}/banner`
-          : bannerRaw;
+        mappedPhoto && mappedPhoto !== UNKNOWN_AVATAR
+          ? mappedPhoto
+          : `/api/public/candidates/${c.id}/photo`;
+      // Banner bytes omitted from slim select — always use the media route.
+      const bannerImage = `/api/public/candidates/${c.id}/banner`;
       const hasPdf =
         Boolean(c.manifestoPdfName?.trim()) ||
         Boolean(c.manifestoPdfDataUrl?.trim());
@@ -734,17 +789,19 @@ export function projectUserAppData(
       name: s.name,
       location: s.location,
     })),
-    partyCamps: election.partyCamps.map((c) => ({
-      id: c.id,
-      name: c.name,
-      shortName: c.shortName,
-      motto: c.motto,
-      color: c.color,
-      flagBearerName: c.flagBearerName,
-      // Always use the media route — never inline logo bytes in app-data.
-      logoDataUrl: `/api/public/camps/${c.id}/logo`,
-      isActive: c.isActive,
-    })),
+    partyCamps: election.partyCamps
+      .filter((c) => !isForeignPartyCamp(election, c.name))
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        shortName: c.shortName,
+        motto: c.motto,
+        color: c.color,
+        flagBearerName: c.flagBearerName,
+        // Always use the media route — never inline logo bytes in app-data.
+        logoDataUrl: `/api/public/camps/${c.id}/logo`,
+        isActive: c.isActive,
+      })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,
     recordedInvalidVotes: 0,
     registeredVoters: Math.max(

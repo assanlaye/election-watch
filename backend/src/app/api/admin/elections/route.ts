@@ -21,9 +21,25 @@ export async function GET(req: NextRequest) {
   const ctx = await requireAdminContext(req);
   if (ctx instanceof Response) return withCors(req, ctx);
 
+  // Never pull resultsSnapshotJson on the elections picker — it can be multi‑MB.
   const elections = await prisma.election.findMany({
     where: scopedElectionWhere(ctx),
     orderBy: [{ year: "desc" }, { updatedAt: "desc" }],
+    select: {
+      id: true,
+      title: true,
+      year: true,
+      type: true,
+      organizationUnitId: true,
+      status: true,
+      resultsPublishedAt: true,
+      resultsSnapshotHash: true,
+      registeredVoters: true,
+      requiresEligibleVoters: true,
+      closesAt: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
 
   const types = ELECTION_TYPES.filter((t) =>
@@ -136,7 +152,7 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
-        // Testing branch: roster optional (see eligibleVoterPolicy).
+        // Same as ITCA: Clerk/app sign-in counts as registered — no IEC CSV roster.
         requiresEligibleVoters: false,
         closesAt,
         // Default campus station (e.g. ITCA) so online ballots have a home.

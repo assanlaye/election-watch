@@ -163,14 +163,16 @@ export default function PartyDetailScreen() {
   const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
   const {
-    data: { candidates, partyCamps },
+    data: { candidates, partyCamps, electionType },
   } = usePublicAppData();
   const [activeTab, setActiveTab] = useState<PartyTab>("info");
 
   const partyId = normalizeRouteId(id);
+  const isUtgsu = (electionType || "").trim().toUpperCase() === "UTGSU";
 
   const party = useMemo(() => {
-    const catalog = PARTY_DETAILS[partyId];
+    // Alliance/Coalition marketing catalog is UTGSU-only — never attach to associations.
+    const catalog = isUtgsu ? PARTY_DETAILS[partyId] : undefined;
     if (catalog) return catalog;
 
     const camp = partyCamps.find((item) => {
@@ -185,12 +187,16 @@ export default function PartyDetailScreen() {
       return idMatch || nameSlug === partyId || shortSlug === partyId;
     });
     if (camp) {
-      const campKey = `${camp.id} ${camp.name} ${camp.shortName}`.toLowerCase();
-      const fromCatalog =
-        PARTY_DETAILS[camp.id.toLowerCase()] ??
-        Object.values(PARTY_DETAILS).find((entry) =>
-          entry.matchNames.some((n) => campKey.includes(n)),
-        );
+      const fromCatalog = isUtgsu
+        ? PARTY_DETAILS[camp.id.toLowerCase()] ??
+          Object.values(PARTY_DETAILS).find((entry) =>
+            entry.matchNames.some(
+              (n) =>
+                camp.name.toLowerCase() === n ||
+                (camp.shortName || "").toLowerCase() === n,
+            ),
+          )
+        : undefined;
       return {
         id: camp.id,
         name: fromCatalog?.name ?? camp.name,
@@ -217,7 +223,7 @@ export default function PartyDetailScreen() {
     );
     if (fromCandidates?.party) {
       const name = fromCandidates.party.trim();
-      const fromCatalog = PARTY_DETAILS[partyId];
+      const fromCatalog = isUtgsu ? PARTY_DETAILS[partyId] : undefined;
       return {
         id: partyId,
         name: fromCatalog?.name ?? name,
@@ -235,7 +241,7 @@ export default function PartyDetailScreen() {
     }
 
     return null;
-  }, [candidates, partyCamps, partyId]);
+  }, [candidates, electionType, isUtgsu, partyCamps, partyId]);
 
   const partyCandidates = useMemo(() => {
     if (!party) return [];

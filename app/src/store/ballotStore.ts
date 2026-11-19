@@ -73,7 +73,8 @@ type BallotStore = {
   hydrated: boolean;
   submitting: boolean;
   submitError: string | null;
-  hydrate: () => Promise<void>;
+  /** Optional Clerk homeUnit restores association when device cache is empty. */
+  hydrate: (clerkHome?: string | null) => Promise<void>;
   reset: () => void;
   setTargetElectionType: (type: string | null) => void;
   setStation: (station: string, homeUnit: string) => void;
@@ -121,15 +122,25 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   submitting: false,
   submitError: null,
 
-  hydrate: async () => {
-    const [cast, homeUnit, selections] = await Promise.all([
+  hydrate: async (clerkHome?: string | null) => {
+    const [cast, localHome, selections] = await Promise.all([
       getBallotCast(),
       getHomeUnit(),
       getBallotSelections(),
     ]);
+    let homeUnit = localHome?.trim() ? localHome.trim().toUpperCase() : null;
+    const fromClerk = clerkHome?.trim()
+      ? clerkHome.trim().toUpperCase()
+      : null;
+    // Returning users: restore association from Clerk when device cache is empty.
+    if (!homeUnit && fromClerk) {
+      await persistHomeUnit(fromClerk);
+      homeUnit = fromClerk;
+    }
     set({
       cast,
       homeUnitCode: homeUnit,
+      pollingStation: homeUnit,
       selections: Object.keys(selections).length ? selections : get().selections,
       hydrated: true,
       phase: cast ? "done" : get().phase,
@@ -139,6 +150,9 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   reset: () =>
     set({
       ...initial,
+      // Association is permanent — never wipe it when resetting a ballot draft.
+      homeUnitCode: get().homeUnitCode,
+      pollingStation: get().pollingStation ?? get().homeUnitCode,
       // Keep the election the user started from Home across association confirm.
       targetElectionType: get().targetElectionType,
       phase: "ballot",
@@ -384,9 +398,12 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   },
 
   clearCastForTesting: async () => {
+    const home = get().homeUnitCode;
     await clearBallotCast();
     set({
       ...initial,
+      homeUnitCode: home,
+      pollingStation: home,
       cast: false,
       hydrated: true,
       phase: "ballot",

@@ -5,7 +5,7 @@ import { preflight, withCors } from "@/lib/cors";
 import {
   aggregateLiveTallies,
   findElectionForPublic,
-  latestRelease,
+  latestReleaseSnapshot,
   projectUserAppData,
   type Tallies,
   type UserAppData,
@@ -30,16 +30,24 @@ function emptyTallies(): Tallies {
 function talliesFromSnapshot(raw: string | null | undefined): Tallies | null {
   if (!raw?.trim()) return null;
   try {
-    const snap = JSON.parse(raw) as Partial<UserAppData>;
+    const snap = JSON.parse(raw) as Partial<UserAppData> & {
+      ballotCount?: number;
+    };
     const votesByCandidate: Record<string, number> = {};
     for (const c of snap.candidates ?? []) {
       if (c?.id) votesByCandidate[c.id] = Number(c.votes) || 0;
     }
+    const ballotCount =
+      Number(snap.recordedTotalVotes) || Number(snap.ballotCount) || 0;
+    const hasCandidateVotes = Object.keys(votesByCandidate).length > 0;
+    // Incomplete / legacy snapshots (e.g. only { ballotCount }) must not
+    // short-circuit the live aggregate fallback — that zeroed the UI.
+    if (!hasCandidateVotes) return null;
     return {
       votesByCandidate,
       totalsByStationName: snap.approvedStationVoteTotalsByName ?? {},
       totalsByStationId: {},
-      ballotCount: Number(snap.recordedTotalVotes) || 0,
+      ballotCount: ballotCount || Object.values(votesByCandidate).reduce((a, b) => a + b, 0),
       includedBallotIds: [],
     };
   } catch {
@@ -79,7 +87,12 @@ export async function GET(req: NextRequest) {
   }
 
   const published = Boolean(election.resultsPublishedAt);
-  const revealVotes = published || election.status === "open";
+  // Open = live; closed/published = show tallies (never blank a closed race).
+  // Draft stays hidden.
+  const revealVotes =
+    published ||
+    election.status === "open" ||
+    election.status === "closed";
 
   let tallies = emptyTallies();
   if (revealVotes) {
@@ -93,12 +106,13 @@ export async function GET(req: NextRequest) {
       if (fromElection) {
         tallies = fromElection;
       } else {
-        const release = await latestRelease(election.id);
+        const release = await latestReleaseSnapshot(election.id);
         const fromRelease = talliesFromSnapshot(release?.snapshotJson);
+        // Bad/legacy snapshot → live SQL aggregate so totals never flash to 0.
         tallies = fromRelease ?? (await aggregateLiveTallies(election.id));
       }
     } else {
-      // Live race: aggregate in SQL (never load every ballot into Node).
+      // Open or closed-but-unpublished: aggregate ballots in SQL.
       tallies = await aggregateLiveTallies(election.id);
     }
   }

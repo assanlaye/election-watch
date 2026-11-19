@@ -25,7 +25,19 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const existing = await prisma.partyCamp.findUnique({ where: { id } });
+  const existing = await prisma.partyCamp.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      electionId: true,
+      name: true,
+      shortName: true,
+      motto: true,
+      color: true,
+      flagBearerName: true,
+      isActive: true,
+    },
+  });
   if (!existing) {
     return withCors(
       req,
@@ -49,6 +61,15 @@ export async function PATCH(
     );
   }
 
+  const logo =
+    parsed.data.logoDataUrl === undefined
+      ? undefined
+      : parsed.data.logoDataUrl === null
+        ? null
+        : parsed.data.logoDataUrl.startsWith("data:")
+          ? parsed.data.logoDataUrl
+          : undefined; // ignore media-route preview URLs
+
   const camp = await prisma.partyCamp.update({
     where: { id },
     data: {
@@ -61,9 +82,7 @@ export async function PATCH(
       ...(parsed.data.flagBearerName != null
         ? { flagBearerName: parsed.data.flagBearerName }
         : {}),
-      ...(parsed.data.logoDataUrl !== undefined
-        ? { logoDataUrl: parsed.data.logoDataUrl }
-        : {}),
+      ...(logo !== undefined ? { logoDataUrl: logo } : {}),
       ...(parsed.data.isActive != null
         ? { isActive: parsed.data.isActive }
         : {}),
@@ -90,7 +109,16 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const existing = await prisma.partyCamp.findUnique({ where: { id } });
+  const existing = await prisma.partyCamp.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      electionId: true,
+      name: true,
+      shortName: true,
+      isActive: true,
+    },
+  });
   if (!existing) {
     return withCors(
       req,

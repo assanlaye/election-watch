@@ -3,7 +3,10 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
-import { isIndependentParty } from "@/lib/electionRules";
+import {
+  isForeignPartyCamp,
+  isIndependentParty,
+} from "@/lib/electionRules";
 import {
   requireAdminContext,
   requireElectionAccess,
@@ -36,8 +39,28 @@ export async function GET(req: NextRequest) {
   const camps = await prisma.partyCamp.findMany({
     where: { election: scopedElectionWhere(ctx) },
     orderBy: { name: "asc" },
+    select: {
+      id: true,
+      electionId: true,
+      name: true,
+      shortName: true,
+      motto: true,
+      color: true,
+      flagBearerName: true,
+      isActive: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
-  return withCors(req, Response.json({ camps }));
+  return withCors(
+    req,
+    Response.json({
+      camps: camps.map((c) => ({
+        ...c,
+        logoDataUrl: `/api/public/camps/${c.id}/logo`,
+      })),
+    }),
+  );
 }
 
 const createSchema = z.object({
@@ -121,6 +144,27 @@ export async function POST(req: NextRequest) {
       shortName = name.slice(0, 8).toUpperCase();
     }
     if (!color) color = "#1e3a5f";
+  }
+
+  const electionMeta = await prisma.election.findUnique({
+    where: { id: parsed.data.electionId },
+    select: { type: true, title: true },
+  });
+  if (
+    electionMeta &&
+    !asIndependent &&
+    isForeignPartyCamp(electionMeta, name)
+  ) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "That party belongs to a different election family (Alliance/Coalition are UTGSU-only; Team Red/Blue are association-only).",
+        },
+        { status: 400 },
+      ),
+    );
   }
 
   const camp = await prisma.partyCamp.create({

@@ -3,6 +3,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { STORAGE_KEYS } from "@/constants/storageKeys";
 import type { ThemeMode } from "@/constants/themeColors";
 import type { UserAppData } from "@/data/types";
+import {
+  filterCampsForUnion,
+  filterCandidatesForUnion,
+} from "@/lib/electionIsolation";
 
 export type CachedAppDataEntry = {
   data: UserAppData;
@@ -94,11 +98,11 @@ export async function clearCastFlags(): Promise<void> {
 
 /** Clears local ballot lock so the same account can vote again (testing). */
 export async function clearBallotCast(): Promise<void> {
+  // Never clear homeUnit — association is permanent for the student.
   await AsyncStorage.multiRemove([
     STORAGE_KEYS.ballotCast,
     STORAGE_KEYS.ballotStation,
     STORAGE_KEYS.ballotSelections,
-    STORAGE_KEYS.homeUnit,
   ]);
 }
 
@@ -120,7 +124,18 @@ export async function getCachedAppData(
     if (!storedType || storedType !== want) return null;
     const storedYear = String(entry.data.electionYear || "").trim();
     if (storedYear && storedYear !== year) return null;
-    return entry;
+    // Drop cross-family parties that may have been cached before isolation.
+    return {
+      ...entry,
+      data: {
+        ...entry.data,
+        partyCamps: filterCampsForUnion(want, entry.data.partyCamps ?? []),
+        candidates: filterCandidatesForUnion(
+          want,
+          entry.data.candidates ?? [],
+        ),
+      },
+    };
   } catch {
     return null;
   }

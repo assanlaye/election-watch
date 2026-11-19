@@ -46,7 +46,28 @@ const patchSchema = z.object({
 export async function PATCH(req: NextRequest, routeCtx: Ctx) {
   const { id } = await routeCtx.params;
 
-  const before = await prisma.candidate.findUnique({ where: { id } });
+  // Light row for auth + conflict checks — blobs only loaded if the patch sets them.
+  const before = await prisma.candidate.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      electionId: true,
+      name: true,
+      position: true,
+      department: true,
+      faculty: true,
+      party: true,
+      gender: true,
+      independentColor: true,
+      shortManifesto: true,
+      manifesto: true,
+      manifestoPdfName: true,
+      yearLevel: true,
+      achievementsJson: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
   if (!before) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
@@ -216,17 +237,40 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       ? parsed.data.independentColor
       : undefined;
 
+  // Only persist fresh data: uploads; ignore media-route placeholders.
+  const sanitizeUpload = (v: string | null | undefined) => {
+    if (v === undefined) return undefined;
+    if (v === null) return null;
+    return v.startsWith("data:") ? v : undefined;
+  };
+  const {
+    photoUrl: rawPhoto,
+    bannerImageUrl: rawBanner,
+    manifestoPdfDataUrl: rawPdf,
+    yearLevel: rawYear,
+    ...rest
+  } = parsed.data;
+
   const candidate = await prisma.candidate.update({
     where: { id },
     data: {
-      ...parsed.data,
+      ...rest,
       position: nextPosition,
       faculty: facultyResolved.faculty,
-      ...(parsed.data.yearLevel !== undefined
-        ? { yearLevel: formatYearLevel(parsed.data.yearLevel) }
+      ...(rawYear !== undefined
+        ? { yearLevel: formatYearLevel(rawYear) }
         : {}),
       ...(nextIndependentColor !== undefined
         ? { independentColor: nextIndependentColor }
+        : {}),
+      ...(sanitizeUpload(rawPhoto) !== undefined
+        ? { photoUrl: sanitizeUpload(rawPhoto) }
+        : {}),
+      ...(sanitizeUpload(rawBanner) !== undefined
+        ? { bannerImageUrl: sanitizeUpload(rawBanner) }
+        : {}),
+      ...(sanitizeUpload(rawPdf) !== undefined
+        ? { manifestoPdfDataUrl: sanitizeUpload(rawPdf) }
         : {}),
     },
   });
@@ -251,7 +295,16 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
   try {
     const { id } = await routeCtx.params;
 
-    const before = await prisma.candidate.findUnique({ where: { id } });
+    const before = await prisma.candidate.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        electionId: true,
+        name: true,
+        position: true,
+        party: true,
+      },
+    });
     if (!before) {
       return withCors(
         req,

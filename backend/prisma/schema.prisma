@@ -87,8 +87,8 @@ model Election {
   resultsSnapshotJson String?
   resultsSnapshotHash String?
   registeredVoters    Int            @default(0)
-  /// When true, IEC must upload EligibleVoter mats and cast requires Clerk+roster.
-  /// Existing/past elections (UTGSU 2025/2026) stay false; new creates set true in API.
+  /// Legacy: when true, cast requires mat on EligibleVoter list. New elections
+  /// stay false (ITCA-style) — app sign-ins bump registeredVoters.
   requiresEligibleVoters Boolean     @default(false)
   closesAt            DateTime?
   createdAt           DateTime       @default(now())
