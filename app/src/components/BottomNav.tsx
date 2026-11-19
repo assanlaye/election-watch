@@ -64,8 +64,13 @@ const tabs = [
 
 /** Side / bottom gap around the floating capsule. */
 export const FLOATING_NAV_SIDE_INSET = 16;
-/** Extra space above the home indicator / Android nav. */
-export const FLOATING_NAV_BOTTOM_GAP = 6;
+/**
+ * Gap from the physical screen bottom to the floating pill.
+ * Do NOT add the full home-indicator inset here — on iPhone 15 that is ~34px
+ * and leaves a large empty band under the bar. The pill sits in that zone;
+ * scroll clearance still accounts for the real inset below.
+ */
+export const FLOATING_NAV_EDGE_GAP = 10;
 
 export const FLOATING_NAV_BAR_HEIGHT = 56;
 const BAR_INSET = 4;
@@ -78,13 +83,13 @@ const SPRING = {
   overshootClamping: false,
 };
 
-/** Extra scroll padding so list content clears the floating pill. */
+/** Extra scroll padding so list content clears the floating pill + home indicator. */
 export function useFloatingNavClearance() {
   const insets = useSafeAreaInsets();
   return (
     FLOATING_NAV_BAR_HEIGHT +
-    FLOATING_NAV_BOTTOM_GAP +
-    Math.max(insets.bottom, 14) +
+    FLOATING_NAV_EDGE_GAP +
+    Math.max(0, insets.bottom) +
     16
   );
 }
@@ -170,7 +175,6 @@ export function BottomNav() {
   const pathname = usePathname();
   const segments = useSegments();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [innerWidth, setInnerWidth] = useState(0);
 
   const isActive = (name: string, href: string) => {
@@ -202,8 +206,6 @@ export function BottomNav() {
         )
       : 48;
 
-  const bottom = FLOATING_NAV_BOTTOM_GAP + Math.max(insets.bottom, 14);
-
   return (
     <View
       pointerEvents="box-none"
@@ -211,7 +213,7 @@ export function BottomNav() {
         styles.overlay,
         {
           paddingHorizontal: FLOATING_NAV_SIDE_INSET,
-          bottom,
+          bottom: FLOATING_NAV_EDGE_GAP,
           alignItems: "center",
         },
       ]}

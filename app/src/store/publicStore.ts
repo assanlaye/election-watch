@@ -323,9 +323,11 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     const union = get().selectedUnion;
     const allowed = yearsForUnion(union, get().yearsByUnion);
     if (allowed.length > 0 && !allowed.includes(year)) return;
+    // Never flash seed/dummy vote totals while the API loads — that caused
+    // results to appear briefly then drop to zero when the real payload arrived.
     set({
       selectedYear: year,
-      data: snapshotFor(union, year),
+      data: emptySnapshot(year, union),
       source: "cache",
       cachedAt: null,
       isLoading: allowed.length > 0,
@@ -352,10 +354,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     set({
       selectedUnion: union,
       selectedYear: year,
-      data:
-        year
-          ? snapshotFor(union, year)
-          : emptySnapshot("", union),
+      data: emptySnapshot(year || "", union),
       source: "cache",
       cachedAt: null,
       // Always hit the API — catalog may be empty until /elections is deployed,
@@ -451,10 +450,22 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         !sameUnion(apiType, requestUnion) ||
         !matchesRequest(res.data, requestUnion, requestYear || "")
       ) {
+        // Prefer valid cache over seed votes when the API payload mismatches.
+        const cached = requestYear
+          ? await getCachedAppData(requestUnion, requestYear)
+          : null;
+        if (cacheLooksValid(cached, requestUnion, requestYear)) {
+          set({
+            data: mergeApiData(requestUnion, requestYear, cached.data),
+            source: "cache",
+            cachedAt: cached.cachedAt,
+            isLoading: false,
+            error: "Loaded election did not match your union selection",
+          });
+          return;
+        }
         set({
-          data: requestYear
-            ? snapshotFor(requestUnion, requestYear)
-            : emptySnapshot("", requestUnion),
+          data: emptySnapshot(requestYear || "", requestUnion),
           source: "dummy",
           cachedAt: null,
           isLoading: false,
@@ -479,7 +490,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
 
       if (requestYear && apiYear && apiYear !== requestYear) {
         set({
-          data: snapshotFor(requestUnion, requestYear),
+          data: emptySnapshot(requestYear, requestUnion),
           source: "dummy",
           cachedAt: null,
           isLoading: false,
@@ -532,10 +543,20 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         return;
       }
 
+      // Offline-only fallback may use seed slate structure, but strip fake votes
+      // so we never flash demo totals that then disappear when online.
+      const seed = requestYear
+        ? snapshotFor(requestUnion, requestYear)
+        : emptySnapshot("", requestUnion);
+      const stripped: UserAppData = {
+        ...seed,
+        recordedTotalVotes: 0,
+        recordedInvalidVotes: 0,
+        approvedStationVoteTotalsByName: {},
+        candidates: seed.candidates.map((c) => ({ ...c, votes: 0 })),
+      };
       set({
-        data: requestYear
-          ? snapshotFor(requestUnion, requestYear)
-          : emptySnapshot("", requestUnion),
+        data: stripped,
         source: requestYear ? "dummy" : "cache",
         cachedAt: null,
         isLoading: false,
