@@ -25,6 +25,8 @@ export interface Candidate {
   achievements?: CandidateAchievement[];
   votes: number;
   year: string;
+  /** Sole candidate for the seat — shown on Candidates/Results, not on the ballot. */
+  unopposed?: boolean;
 }
 
 export interface Announcement {

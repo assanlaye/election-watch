@@ -739,9 +739,16 @@ export default function HomeScreen() {
                     }}
                   >
                     <Image
-                      source={resolveCandidatePhoto(candidate.photo)}
+                      source={resolveCandidatePhoto(
+                        candidate.photo,
+                        "circle",
+                        candidate.name,
+                      )}
                       style={{ width: 56, height: 56, borderRadius: 28 }}
                       contentFit="cover"
+                      cachePolicy="memory-disk"
+                      recyclingKey={candidate.id}
+                      transition={0}
                     />
                     <View className="min-w-0 flex-1" style={{ gap: 2 }}>
                       <AppText
@@ -887,7 +894,11 @@ export default function HomeScreen() {
                     >
                       <View className="min-w-0 flex-row items-center gap-2.5">
                         <Image
-                          source={resolveCandidatePhoto(candidate.photo)}
+                          source={resolveCandidatePhoto(
+                            candidate.photo,
+                            "circle",
+                            candidate.name,
+                          )}
                           style={{
                             width: 34,
                             height: 34,
@@ -896,6 +907,9 @@ export default function HomeScreen() {
                             borderColor: colors.border,
                           }}
                           contentFit="cover"
+                          cachePolicy="memory-disk"
+                          recyclingKey={candidate.id}
+                          transition={0}
                         />
                         <AppText
                           numberOfLines={1}

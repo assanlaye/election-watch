@@ -1,7 +1,13 @@
 import { normalizeFacultyName } from "@/marble-admin/admin/faculty";
 
-/** Shared camp slate used by ITCA-style associations (Team Red / Team Blue). */
+/** Shared camp slate for non-ITCA associations (ECOMANSA / SoSHSA). */
 export const ASSOCIATION_PARTIES = ["Team Red", "Team Blue"] as const;
+
+/** ITCA default camps. */
+export const ITCA_DEFAULT_PARTIES = [
+  "Team Dynamic",
+  "Innovation and Excellence",
+] as const;
 
 export const UTGSU_PARTIES = ["Alliance", "Coalition"] as const;
 
@@ -35,8 +41,8 @@ export const ASSOCIATION_EXTRA_POSITIONS = ["Project Director"] as const;
 /** @deprecated Prefer ASSOCIATION_* — kept for existing ITCA imports. */
 export const ITCA_ALLOWED_FACULTY =
   "School of Information, Technology & Communications";
-/** @deprecated Prefer ASSOCIATION_PARTIES */
-export const ITCA_PARTIES = ASSOCIATION_PARTIES;
+/** @deprecated Prefer ITCA_DEFAULT_PARTIES */
+export const ITCA_PARTIES = ITCA_DEFAULT_PARTIES;
 /** @deprecated Prefer ASSOCIATION_EXCLUDED_POSITIONS */
 export const ITCA_EXCLUDED_POSITIONS = ASSOCIATION_EXCLUDED_POSITIONS;
 /** @deprecated Prefer ASSOCIATION_EXTRA_POSITIONS */
@@ -107,7 +113,7 @@ const ASSOCIATION_CONFIGS: Record<string, AssociationConfig> = {
   ITCA: {
     code: "ITCA",
     allowedFaculty: ITCA_ALLOWED_FACULTY,
-    parties: ASSOCIATION_PARTIES,
+    parties: ITCA_DEFAULT_PARTIES,
     excludedPositions: ASSOCIATION_EXCLUDED_POSITIONS,
     extraPositions: ASSOCIATION_EXTRA_POSITIONS,
     facultyMatches: isSitcFacultyName,
@@ -173,7 +179,14 @@ export function isForeignPartyCamp(
   const key = partyName.trim().toLowerCase();
   if (!key) return false;
   if (isUtgsuElection(election)) {
-    return key === "team red" || key === "team blue";
+    return (
+      key === "team red" ||
+      key === "team blue" ||
+      key === "team dynamic" ||
+      key === "innovation and excellence" ||
+      key === "innovation and excellence team" ||
+      key === "team alliance"
+    );
   }
   // Every non-UTGSU union: Alliance/Coalition must never appear.
   return key === "alliance" || key === "coalition";
@@ -204,7 +217,12 @@ export function canonicalizePosition(position: string): string {
       "Information & Communications Minister",
     "information and communications minister":
       "Information & Communications Minister",
+    ipro: "Information & Communications Minister",
     "gender & health": "Gender & Health Minister",
+    "gender & health minister": "Gender & Health Minister",
+    "welfare & logistics": "Welfare & Logistics Minister",
+    "welfare and logistics": "Welfare & Logistics Minister",
+    "welfare & logistics minister": "Welfare & Logistics Minister",
   };
   return aliases[key] ?? raw;
 }
@@ -278,7 +296,7 @@ export function resolvePositionForElection(
 export function partiesForElection(election: ElectionRef): string[] {
   if (isUtgsuElection(election)) return [...UTGSU_PARTIES];
   const config = associationConfigFor(election);
-  // Non-UTGSU always uses Team Red / Team Blue — never fall through to Alliance.
+  // Non-UTGSU uses association config parties (ITCA: Dynamic/IE; others: Red/Blue).
   return config ? [...config.parties] : [...ASSOCIATION_PARTIES];
 }
 

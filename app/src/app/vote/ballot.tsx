@@ -202,16 +202,23 @@ export default function VoteBallotScreen() {
   // Use the positions that actually exist on candidates (DB labels), not only
   // the hardcoded POSITIONS spelling — e.g. "Logistic" vs "Logistics".
   const ballotPositions = useMemo(() => {
-    const seen = new Set<string>();
-    const fromCandidates: string[] = [];
+    const byPosition = new Map<string, typeof candidates>();
     for (const c of candidates) {
       const pos = c.position?.trim();
       if (!pos) continue;
       if (!isPositionAllowedForUnion(electionType, pos)) continue;
       const key = canonicalizePosition(pos).toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      fromCandidates.push(pos);
+      const list = byPosition.get(key) ?? [];
+      list.push(c);
+      byPosition.set(key, list);
+    }
+    const fromCandidates: string[] = [];
+    for (const peers of byPosition.values()) {
+      // Skip seats that only have unopposed candidates — they are not voted.
+      const contested = peers.filter((c) => !c.unopposed);
+      if (contested.length === 0) continue;
+      const pos = contested[0]?.position?.trim();
+      if (pos) fromCandidates.push(pos);
     }
     return fromCandidates.sort(
       (a, b) =>
@@ -223,7 +230,10 @@ export default function VoteBallotScreen() {
   const positionCandidates = useMemo(
     () =>
       currentPosition
-        ? candidates.filter((c) => positionsMatch(c.position, currentPosition))
+        ? candidates.filter(
+            (c) =>
+              positionsMatch(c.position, currentPosition) && !c.unopposed,
+          )
         : [],
     [candidates, currentPosition],
   );
@@ -744,7 +754,11 @@ export default function VoteBallotScreen() {
                 }}
               >
                 <Image
-                  source={resolveCandidatePhoto(candidate.photo, "box")}
+                  source={resolveCandidatePhoto(
+                    candidate.photo,
+                    "box",
+                    candidate.name,
+                  )}
                   style={{
                     width: 72,
                     height: 72,
@@ -752,6 +766,9 @@ export default function VoteBallotScreen() {
                     backgroundColor: "#E6E9F0",
                   }}
                   contentFit="cover"
+                  cachePolicy="memory-disk"
+                  recyclingKey={candidate.id}
+                  transition={0}
                 />
                 <View style={{ flex: 1, gap: 4 }}>
                   <AppText

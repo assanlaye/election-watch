@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path, Polygon } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
 import { PillArrowButton } from "@/components/PillArrowButton";
@@ -33,6 +34,32 @@ import { useBallotStore } from "@/store/ballotStore";
 
 const SIGN_OUT_RED = "#DC2626";
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Classical building mark for home association (filled silhouette). */
+function HomeAssociationIcon({
+  size = 22,
+  color,
+}: {
+  size?: number;
+  color: string;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 512 512">
+      <Polygon
+        fill={color}
+        points="458.97,95.229 256,13.104 53.029,95.229 0,95.229 0,149.391 30.417,149.391 31.187,149.391 480.813,149.391 481.583,149.391 512,149.391 512,95.229"
+      />
+      <Polygon
+        fill={color}
+        points="481.583,444.734 480.813,444.734 31.187,444.734 30.417,444.734 0,444.734 0,498.896 512,498.896 512,444.734"
+      />
+      <Path
+        fill={color}
+        d="M480.813,221.945v-42.138h-30.417H61.604H31.187v42.138h15.209v150.234H31.187v42.138h30.417h388.792h30.417v-42.138h-15.209V221.945H480.813z M157.27,372.179h-24.291V221.945h24.291V372.179z M268.146,372.179h-24.292V221.945h24.292V372.179z M379.02,372.179h-24.291V221.945h24.291V372.179z"
+      />
+    </Svg>
+  );
+}
 
 /**
  * Expo Go–friendly profile control (native UserButton needs a dev build).
@@ -419,19 +446,23 @@ export function UserProfileButton() {
                           paddingHorizontal: 14,
                         }}
                       >
-                        <Image
-                          source={
-                            row.key === "mat"
-                              ? images.idCardIcon
-                              : images.emailIcon
-                          }
-                          style={{
-                            width: 22,
-                            height: 22,
-                            tintColor: accent,
-                          }}
-                          resizeMode="contain"
-                        />
+                        {row.key === "home" ? (
+                          <HomeAssociationIcon size={22} color={accent} />
+                        ) : (
+                          <Image
+                            source={
+                              row.key === "mat"
+                                ? images.idCardIcon
+                                : images.emailIcon
+                            }
+                            style={{
+                              width: 22,
+                              height: 22,
+                              tintColor: accent,
+                            }}
+                            resizeMode="contain"
+                          />
+                        )}
                         <View style={{ flex: 1, gap: 2 }}>
                           <AppText
                             style={{

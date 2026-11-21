@@ -174,7 +174,7 @@ export async function POST(req: NextRequest) {
       Response.json(
         {
           error:
-            "That party belongs to a different election family (Alliance/Coalition are UTGSU-only; Team Red/Blue are association-only).",
+            "That party belongs to a different election family (Alliance/Coalition are UTGSU-only; association slates are association-only).",
         },
         { status: 400 },
       ),

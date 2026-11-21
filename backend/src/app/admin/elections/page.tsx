@@ -127,7 +127,7 @@ export default function ElectionsPage() {
           title,
           year,
           type,
-          registeredVoters: 5200,
+          registeredVoters: 0,
           closesAt,
         },
       });

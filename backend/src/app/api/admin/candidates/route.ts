@@ -149,6 +149,7 @@ const createSchema = z.object({
   manifestoPdfDataUrl: z.string().nullable().optional(),
   manifestoPdfName: z.string().nullable().optional(),
   yearLevel: z.string().optional(),
+  unopposed: z.boolean().optional(),
   achievementsJson: z.string().optional(),
 });
 
@@ -300,6 +301,7 @@ export async function POST(req: NextRequest) {
         ? (parsed.data.manifestoPdfName ?? null)
         : null,
       yearLevel: formatYearLevel(parsed.data.yearLevel ?? ""),
+      unopposed: parsed.data.unopposed ?? false,
       achievementsJson: parsed.data.achievementsJson ?? "[]",
     },
   });

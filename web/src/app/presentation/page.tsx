@@ -158,7 +158,7 @@ const SLIDES: Slide[] = [
     title: "Multi-organization model",
     bullets: [
       "UTGSU: university-wide race (Alliance / Coalition)",
-      "Associations: ITCA, ECOMANSA, SoSHSA, and others (Team Red / Team Blue)",
+      "Associations: ITCA (Team Dynamic / Innovation and Excellence); ECOMANSA & SoSHSA (Team Red / Team Blue)",
       "Students may browse any election",
       "Students may vote only in UTGSU and their confirmed home association",
       "Party families are isolated — they do not cross organization types",

@@ -84,6 +84,8 @@ type PublicCandidate = {
   achievements?: unknown[];
   votes: number;
   year: string;
+  /** Sole candidate for the seat — not shown on the vote ballot. */
+  unopposed?: boolean;
 };
 
 type PublicAnnouncement = {
@@ -157,11 +159,13 @@ const electionSelectPublic = {
       party: true,
       gender: true,
       independentColor: true,
-      // photoUrl / bannerImageUrl omitted — projection uses media routes.
+      // Paths only (short); data: URLs are never returned in app-data JSON.
+      photoUrl: true,
       shortManifesto: true,
       manifestoPdfName: true,
       achievementsJson: true,
       yearLevel: true,
+      unopposed: true,
     },
   },
   announcements: {
@@ -658,6 +662,7 @@ type SlimCandidate = Pick<
   | "manifestoPdfName"
   | "achievementsJson"
   | "yearLevel"
+  | "unopposed"
 > & {
   /** Full text omitted on slim app-data; detail fetches /api/public/candidates/:id/manifesto */
   manifesto?: string | null;
@@ -697,12 +702,20 @@ type ElectionBundle = Omit<Election, "resultsSnapshotJson"> & {
 export function projectUserAppData(
   election: ElectionBundle,
   tallies: Tallies,
-  options?: { published: boolean; revealVotes?: boolean },
+  options?: {
+    published: boolean;
+    revealVotes?: boolean;
+    recordedInvalidVotes?: number;
+  },
 ): UserAppData {
   const published = options?.published ?? Boolean(election.resultsPublishedAt);
   const revealVotes =
     options?.revealVotes ??
     (published || election.status === "open");
+  const recordedInvalidVotes = Math.max(
+    0,
+    Math.floor(options?.recordedInvalidVotes ?? 0),
+  );
 
   const candidates: PublicCandidate[] = election.candidates
     .filter((c) =>
@@ -717,12 +730,16 @@ export function projectUserAppData(
       }
       // Never embed data: URLs in app-data — they balloon the JSON to ~20MB and
       // make every Home/Vote refresh take 10s+. Serve media via public URLs.
-      // Prefer static name-map portraits; otherwise the media route (never data:).
+      // Prefer per-candidate stored path (year-safe); else static name-map; else media route.
+      const stored = c.photoUrl?.trim() || "";
       const mappedPhoto = resolveCandidatePhotoUrl(c.name, null);
-      const photo =
-        mappedPhoto && mappedPhoto !== UNKNOWN_AVATAR
-          ? mappedPhoto
-          : `/api/public/candidates/${c.id}/photo`;
+      const photo = stored.startsWith("data:")
+        ? `/api/public/candidates/${c.id}/photo`
+        : stored.startsWith("/")
+          ? stored
+          : mappedPhoto && mappedPhoto !== UNKNOWN_AVATAR
+            ? mappedPhoto
+            : `/api/public/candidates/${c.id}/photo`;
       // Banner bytes omitted from slim select — always use the media route.
       const bannerImage = `/api/public/candidates/${c.id}/banner`;
       const hasPdf =
@@ -751,6 +768,7 @@ export function projectUserAppData(
         achievements,
         votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
         year: formatYearLevel(c.yearLevel),
+        unopposed: Boolean(c.unopposed),
       };
     });
 
@@ -808,11 +826,9 @@ export function projectUserAppData(
         isActive: c.isActive,
       })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,
-    recordedInvalidVotes: 0,
-    registeredVoters: Math.max(
-      election.registeredVoters,
-      revealVotes ? tallies.ballotCount : 0,
-    ),
+    recordedInvalidVotes: revealVotes ? recordedInvalidVotes : 0,
+    // App account sign-ups only — never inflate with ballot totals.
+    registeredVoters: Math.max(0, election.registeredVoters),
     approvedStationVoteTotalsByName: revealVotes
       ? tallies.totalsByStationName
       : {},

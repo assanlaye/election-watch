@@ -1,13 +1,21 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { BarChart3, ChartPie, Columns3 } from "lucide-react-native";
+import { BarChart3, ChartPie, Columns3, Trophy } from "lucide-react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -21,6 +29,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
+import { CandidatePhoto } from "@/components/CandidatePhoto";
 import { ContentShell } from "@/components/ContentShell";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PageHeader } from "@/components/PageHeader";
@@ -29,6 +38,7 @@ import type { Candidate } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { isUtgsuUnion } from "@/lib/electionIsolation";
 import {
   BAR_FADE_LOCATIONS,
   TEAM_BLUE,
@@ -38,8 +48,13 @@ import {
   getPartyColor,
 } from "@/lib/partyColors";
 import { getPositionRank, positionsMatch } from "@/lib/positions";
+import {
+  computeSeatsStanding,
+  winnersForParty,
+  type SeatsStanding,
+} from "@/lib/seatsStanding";
 
-type ChartView = "bars" | "compare" | "donut";
+type ChartView = "bars" | "compare" | "donut" | "seats";
 
 /** Matches admin race-bar width easing: cubic-bezier(0.16, 1, 0.3, 1). */
 const BAR_WIDTH_EASE = Easing.bezier(0.16, 1, 0.3, 1);
@@ -53,6 +68,7 @@ const CHART_VIEWS: {
   { id: "bars", label: "Race bars", icon: BarChart3 },
   { id: "compare", label: "Compare", icon: Columns3 },
   { id: "donut", label: "Donut", icon: ChartPie },
+  { id: "seats", label: "Seats", icon: Trophy },
 ];
 
 const normalizeLocationName = (value: string) =>
@@ -198,14 +214,18 @@ function AnimatedFillBar({
   useEffect(() => {
     cancelAnimation(progress);
     progress.value = 0;
-    progress.value = withDelay(
-      delayMs,
-      withTiming(target, {
-        duration: 900,
-        easing: BAR_WIDTH_EASE,
-      }),
-    );
+    // Defer one frame so tab focus / layout width is ready before scaleX runs.
+    const frame = requestAnimationFrame(() => {
+      progress.value = withDelay(
+        delayMs,
+        withTiming(target, {
+          duration: 900,
+          easing: BAR_WIDTH_EASE,
+        }),
+      );
+    });
     return () => {
+      cancelAnimationFrame(frame);
       cancelAnimation(progress);
     };
   }, [animKey, delayMs, progress, target]);
@@ -242,6 +262,264 @@ function AnimatedFillBar({
         />
       </Animated.View>
     </View>
+  );
+}
+
+function SeatsView({
+  label,
+  standing,
+  campPair,
+  selectedParty,
+  onSelectParty,
+  colors,
+  animKey,
+}: {
+  label: string;
+  standing: SeatsStanding;
+  campPair: {
+    left: string;
+    right: string;
+    leftColor: string;
+    rightColor: string;
+  };
+  selectedParty: string;
+  onSelectParty: (party: string) => void;
+  colors: ReturnType<typeof useThemeColors>["colors"];
+  animKey: string;
+}) {
+  const parties = [
+    {
+      name: campPair.left,
+      seats: standing.byParty[campPair.left] || 0,
+      color: campPair.leftColor,
+    },
+    {
+      name: campPair.right,
+      seats: standing.byParty[campPair.right] || 0,
+      color: campPair.rightColor,
+    },
+  ];
+  const winners = winnersForParty(standing, selectedParty);
+  const activeColor =
+    parties.find((p) => p.name === selectedParty)?.color || colors.primary;
+
+  return (
+    <FadeInOnly
+      key={animKey}
+      delayMs={40}
+      durationMs={420}
+      style={{ gap: 14 }}
+    >
+      <View className="flex-row items-center justify-between px-0.5">
+        <AppText
+          className="text-sm"
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            color: colors.foreground,
+          }}
+        >
+          {label}
+        </AppText>
+      </View>
+
+      <View style={{ gap: 10 }}>
+        {parties.map((party) => {
+          const active = party.name === selectedParty;
+          return (
+            <Pressable
+              key={party.name}
+              onPress={() => onSelectParty(party.name)}
+              accessibilityRole="radio"
+              accessibilityLabel={`${party.name} seats`}
+              accessibilityState={{ selected: active }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                borderRadius: 14,
+                borderWidth: active ? 2 : 1,
+                borderColor: active ? party.color : colors.border,
+                backgroundColor: colors.card,
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+              }}
+            >
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  borderWidth: active ? 0 : 2,
+                  borderColor: colors.border,
+                  backgroundColor: active ? party.color : "transparent",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {active ? (
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: "#ffffff",
+                    }}
+                  />
+                ) : null}
+              </View>
+              <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+                <AppText
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 15,
+                    color: colors.foreground,
+                  }}
+                >
+                  {party.name}
+                </AppText>
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontSize: 12,
+                    color: colors.mutedForeground,
+                  }}
+                >
+                  {party.seats} seat{party.seats === 1 ? "" : "s"}
+                </AppText>
+              </View>
+              <AppText
+                style={{
+                  fontFamily: "PlusJakartaSans_800ExtraBold",
+                  fontSize: 22,
+                  color: party.color,
+                }}
+              >
+                {party.seats}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View
+        style={{
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.card,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <AppText
+            className="text-sm"
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              color: colors.foreground,
+            }}
+          >
+            {selectedParty} winners
+          </AppText>
+          <AppText
+            className="text-xs"
+            style={{
+              fontFamily: "PlusJakartaSans_600SemiBold",
+              color: activeColor,
+            }}
+          >
+            {winners.length} seat{winners.length === 1 ? "" : "s"}
+          </AppText>
+        </View>
+
+        {winners.length === 0 ? (
+          <View style={{ padding: 16 }}>
+            <AppText
+              style={{
+                fontFamily: "PlusJakartaSans_500Medium",
+                color: colors.mutedForeground,
+              }}
+            >
+              No seats yet for {selectedParty}.
+            </AppText>
+          </View>
+        ) : (
+          winners.map((row, index) => (
+            <View key={row.candidate.id}>
+              {index > 0 ? (
+                <View
+                  style={{
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: colors.border,
+                    marginLeft: 70,
+                  }}
+                />
+              ) : null}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                }}
+              >
+                <CandidatePhoto
+                  name={row.candidate.name}
+                  photo={row.candidate.photo}
+                  fallback="box"
+                  style={{ width: 44, height: 44, borderRadius: 10 }}
+                />
+                <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+                  <AppText
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontSize: 15,
+                      color: colors.foreground,
+                    }}
+                  >
+                    {row.candidate.name}
+                  </AppText>
+                  <AppText
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontSize: 12,
+                      color: colors.mutedForeground,
+                    }}
+                  >
+                    {row.position}
+                  </AppText>
+                </View>
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 13,
+                    color: activeColor,
+                  }}
+                >
+                  {row.candidate.unopposed
+                    ? "Unopposed"
+                    : row.votes.toLocaleString()}
+                </AppText>
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+    </FadeInOnly>
   );
 }
 
@@ -312,6 +590,51 @@ function RaceBarsView({
                 </AppText>
               ) : (
                 positionCandidates.map((candidate, i) => {
+                  const barColor = getCandidateBarColor(
+                    candidate,
+                    positionCandidates,
+                  );
+
+                  if (candidate.unopposed) {
+                    return (
+                      <View key={candidate.id} style={{ gap: 6 }}>
+                        <AppText
+                          numberOfLines={1}
+                          className="text-base"
+                          style={{
+                            fontFamily: "PlusJakartaSans_700Bold",
+                            color: colors.foreground,
+                          }}
+                        >
+                          {candidate.name}
+                        </AppText>
+                        <View
+                          style={{
+                            height: 32,
+                            borderRadius: 6,
+                            backgroundColor: `${barColor}18`,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderColor: `${barColor}55`,
+                            paddingHorizontal: 10,
+                            justifyContent: "center",
+                            alignItems: "flex-end",
+                          }}
+                        >
+                          <AppText
+                            className="text-sm leading-none"
+                            style={{
+                              fontFamily: "PlusJakartaSans_700Bold",
+                              color: barColor,
+                              letterSpacing: 0.3,
+                            }}
+                          >
+                            Unopposed
+                          </AppText>
+                        </View>
+                      </View>
+                    );
+                  }
+
                   // Fill matches the % label (share of total), not "leader = full bar".
                   const finalFillWidth =
                     totalVotes > 0
@@ -327,10 +650,6 @@ function RaceBarsView({
                     animatedTotal > 0
                       ? Math.round((animatedVotes / animatedTotal) * 100)
                       : 0;
-                  const barColor = getCandidateBarColor(
-                    candidate,
-                    positionCandidates,
-                  );
                   const label = `${animatedVotes.toLocaleString()}(${pct}%)`;
                   const barDelay = i * 80 + posIndex * 40;
 
@@ -397,7 +716,9 @@ function RaceBarsView({
                 color: colors.mutedForeground,
               }}
             >
-              Recorded total {totalVotes.toLocaleString()}
+              {positionCandidates.every((c) => c.unopposed)
+                ? "Unopposed"
+                : `Recorded total ${totalVotes.toLocaleString()}`}
             </AppText>
           </FadeInOnly>
         );
@@ -834,34 +1155,49 @@ export default function ResultsScreen() {
   const [selectedPosition, setSelectedPosition] = useState("all");
   const [selectedStation, setSelectedStation] = useState("all");
   const [chartView, setChartView] = useState<ChartView>("bars");
+  const [selectedSeatsParty, setSelectedSeatsParty] = useState<string | null>(
+    null,
+  );
   const [displayProgress, setDisplayProgress] = useState(0);
   const [animTick, setAnimTick] = useState(0);
+
+  const showFacultyFilter = isUtgsuUnion(electionType);
 
   useEffect(() => {
     setSelectedPosition("all");
     setSelectedStation("all");
-  }, [selectedYear]);
+  }, [selectedYear, electionType]);
 
   useEffect(() => {
-    setDisplayProgress(0);
-    setAnimTick((n) => n + 1);
+    if (!showFacultyFilter && selectedStation !== "all") {
+      setSelectedStation("all");
+    }
+  }, [selectedStation, showFacultyFilter]);
 
-    // Admin donut ~1200ms ease-out; labels share this curve.
-    const duration = 1200;
-    const start = Date.now();
-    let frame = 0;
+  // Restart when the Results tab is focused (tabs stay mounted) and when
+  // filters / chart type change while focused.
+  useFocusEffect(
+    useCallback(() => {
+      setDisplayProgress(0);
+      setAnimTick((n) => n + 1);
 
-    const tick = () => {
-      const linear = Math.min((Date.now() - start) / duration, 1);
-      setDisplayProgress(1 - Math.pow(1 - linear, 3));
-      if (linear < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
+      // Admin donut ~1200ms ease-out; labels share this curve.
+      const duration = 1200;
+      const start = Date.now();
+      let frame = 0;
 
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [selectedPosition, selectedStation, selectedYear, chartView]);
+      const tick = () => {
+        const linear = Math.min((Date.now() - start) / duration, 1);
+        setDisplayProgress(1 - Math.pow(1 - linear, 3));
+        if (linear < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+
+      return () => {
+        cancelAnimationFrame(frame);
+      };
+    }, [selectedPosition, selectedStation, selectedYear, chartView]),
+  );
 
   const animKey = `${selectedYear}-${selectedPosition}-${selectedStation}-${chartView}-${animTick}`;
 
@@ -887,9 +1223,11 @@ export default function ResultsScreen() {
     [positions],
   );
 
-  const selectedStationConfig = pollingStationOptions.find(
-    (station) => station.value === selectedStation,
-  ) ?? { value: "all", label: "All Faculties" };
+  const selectedStationConfig = showFacultyFilter
+    ? (pollingStationOptions.find(
+        (station) => station.value === selectedStation,
+      ) ?? { value: "all", label: "All Faculties" })
+    : { value: "all", label: "All Faculties" };
 
   const filteredCandidates = useMemo(() => {
     return candidates.filter((candidate) => {
@@ -918,7 +1256,9 @@ export default function ResultsScreen() {
     const preferred =
       union === "UTGSU"
         ? ([["Alliance", "Coalition"]] as const)
-        : ([["Team Red", "Team Blue"]] as const);
+        : union === "ITCA"
+          ? ([["Team Dynamic", "Innovation and Excellence"]] as const)
+          : ([["Team Red", "Team Blue"]] as const);
     for (const [a, b] of preferred) {
       if (counts.has(a) && counts.has(b)) {
         return {
@@ -929,8 +1269,18 @@ export default function ResultsScreen() {
         };
       }
     }
-    const fallbackLeft = union === "UTGSU" ? "Alliance" : "Team Red";
-    const fallbackRight = union === "UTGSU" ? "Coalition" : "Team Blue";
+    const fallbackLeft =
+      union === "UTGSU"
+        ? "Alliance"
+        : union === "ITCA"
+          ? "Team Dynamic"
+          : "Team Red";
+    const fallbackRight =
+      union === "UTGSU"
+        ? "Coalition"
+        : union === "ITCA"
+          ? "Innovation and Excellence"
+          : "Team Blue";
     const left = ranked[0]?.[0] || fallbackLeft;
     const right = ranked[1]?.[0] || fallbackRight;
     return {
@@ -1001,6 +1351,27 @@ export default function ResultsScreen() {
       ? `${electionYear ?? selectedYear} Results`
       : "Live Results";
 
+  const seatsStanding = useMemo(
+    () => computeSeatsStanding(candidates),
+    [candidates],
+  );
+
+  const showSeatsView =
+    chartView === "seats" &&
+    seatsStanding.contested > 0 &&
+    Boolean(campPair.left) &&
+    Boolean(campPair.right) &&
+    campPair.left !== campPair.right;
+
+  const activeSeatsParty =
+    selectedSeatsParty === campPair.left ||
+    selectedSeatsParty === campPair.right
+      ? selectedSeatsParty
+      : campPair.left;
+
+  const seatsLabel =
+    electionStatus === "final" ? "Seats won" : "Seats leading";
+
   const donutTitle =
     selectedPosition === "all"
       ? "President race share"
@@ -1023,26 +1394,30 @@ export default function ResultsScreen() {
           <OfflineBanner showingCachedResults={source === "cache"} />
 
           <View className="gap-5 px-4 pb-4 pt-1">
-            <View style={{ gap: 8 }}>
-              <SelectField
-                large
-                value={selectedPosition}
-                onChange={setSelectedPosition}
-                options={[
-                  { value: "all", label: "All Positions" },
-                  ...orderedPositions.map((position) => ({
-                    value: position,
-                    label: position,
-                  })),
-                ]}
-              />
-              <SelectField
-                large
-                value={selectedStation}
-                onChange={setSelectedStation}
-                options={pollingStationOptions}
-              />
-            </View>
+            {chartView !== "seats" ? (
+              <View style={{ gap: 8 }}>
+                <SelectField
+                  large
+                  value={selectedPosition}
+                  onChange={setSelectedPosition}
+                  options={[
+                    { value: "all", label: "All Positions" },
+                    ...orderedPositions.map((position) => ({
+                      value: position,
+                      label: position,
+                    })),
+                  ]}
+                />
+                {showFacultyFilter ? (
+                  <SelectField
+                    large
+                    value={selectedStation}
+                    onChange={setSelectedStation}
+                    options={pollingStationOptions}
+                  />
+                ) : null}
+              </View>
+            ) : null}
 
             {chartView === "bars" ? (
               <RaceBarsView
@@ -1072,6 +1447,29 @@ export default function ResultsScreen() {
                 colors={colors}
                 animKey={animKey}
               />
+            ) : null}
+
+            {chartView === "seats" ? (
+              showSeatsView ? (
+                <SeatsView
+                  label={seatsLabel}
+                  standing={seatsStanding}
+                  campPair={campPair}
+                  selectedParty={activeSeatsParty}
+                  onSelectParty={setSelectedSeatsParty}
+                  colors={colors}
+                  animKey={`${animKey}-seats-${activeSeatsParty}`}
+                />
+              ) : (
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_500Medium",
+                    color: colors.mutedForeground,
+                  }}
+                >
+                  Seat standings will appear once parties are contesting races.
+                </AppText>
+              )
             ) : null}
           </View>
         </ContentShell>

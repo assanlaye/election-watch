@@ -1,6 +1,7 @@
 /**
  * Keep UTGSU and association election families isolated on the client.
- * Alliance/Coalition = UTGSU only. Team Red/Team Blue = associations only.
+ * Alliance/Coalition = UTGSU only. Association slates (Team Red/Blue,
+ * Team Dynamic / Innovation and Excellence) stay off UTGSU.
  */
 
 export function isUtgsuUnion(union: string | null | undefined): boolean {
@@ -21,7 +22,14 @@ export function isForeignPartyForUnion(
   const key = (partyName || "").trim().toLowerCase();
   if (!key) return false;
   if (isUtgsuUnion(union)) {
-    return key === "team red" || key === "team blue";
+    return (
+      key === "team red" ||
+      key === "team blue" ||
+      key === "team dynamic" ||
+      key === "innovation and excellence" ||
+      key === "innovation and excellence team" ||
+      key === "team alliance"
+    );
   }
   return key === "alliance" || key === "coalition";
 }

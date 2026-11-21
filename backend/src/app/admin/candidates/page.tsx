@@ -848,7 +848,8 @@ export default function CandidatesPage() {
           {slateParties.length === 0 ? (
             <p className="rounded-2xl border border-border bg-muted/40 px-4 py-6 text-sm text-muted-foreground">
               No parties yet. Open Parties to seed this election&apos;s defaults
-              (Alliance/Coalition for UTGSU, Team Red/Blue for associations) or
+              (Alliance/Coalition for UTGSU; Team Dynamic / Innovation and
+              Excellence for ITCA; Team Red/Blue for other associations) or
               add an Independent.
             </p>
           ) : (

@@ -489,8 +489,9 @@ export default function PartiesPage() {
         </div>
         {camps.length === 0 ? (
           <p className="px-4 py-8 text-sm text-muted-foreground">
-            No parties yet. UTGSU starts with Alliance & Coalition; associations
-            start with Team Red & Team Blue.
+            No parties yet. Defaults follow the election type (UTGSU:
+            Alliance & Coalition; ITCA: Team Dynamic & Innovation and
+            Excellence; other associations: Team Red & Team Blue).
           </p>
         ) : (
           <ul className="divide-y divide-border">

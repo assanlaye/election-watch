@@ -500,9 +500,16 @@ export default function PartyDetailScreen() {
                   className="mt-2.5 flex-row items-center gap-3 rounded-lg p-2"
                 >
                   <Image
-                    source={resolveCandidatePhoto(flagBearer.photo, "box")}
+                    source={resolveCandidatePhoto(
+                      flagBearer.photo,
+                      "box",
+                      flagBearer.name,
+                    )}
                     style={{ width: 48, height: 48, borderRadius: 10 }}
-                    resizeMode="cover"
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    recyclingKey={flagBearer.id}
+                    transition={0}
                   />
                   <AppText
                     className="text-base"

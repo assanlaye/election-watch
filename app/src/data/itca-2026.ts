@@ -1,6 +1,6 @@
 import type { UserAppData } from "@/data/types";
 
-/** Offline shell for ITCA — Team Red / Team Blue only (never Alliance/Coalition). */
+/** Offline shell for ITCA — Team Dynamic / Innovation and Excellence only. */
 export const itca2026Data: UserAppData = {
   electionId: "local-itca-2026",
   electionYear: "2026",
@@ -15,19 +15,19 @@ export const itca2026Data: UserAppData = {
   pollingStations: [],
   partyCamps: [
     {
-      id: "local-itca-red",
-      name: "Team Red",
-      shortName: "RED",
-      motto: "ITCA Team Red",
+      id: "local-itca-dynamic",
+      name: "Team Dynamic",
+      shortName: "DYNAMIC",
+      motto: "ITCA Team Dynamic",
       color: "#d50000",
       flagBearerName: "",
       isActive: true,
     },
     {
-      id: "local-itca-blue",
-      name: "Team Blue",
-      shortName: "BLUE",
-      motto: "ITCA Team Blue",
+      id: "local-itca-ie",
+      name: "Innovation and Excellence",
+      shortName: "IE",
+      motto: "ITCA Innovation and Excellence",
       color: "#1565c0",
       flagBearerName: "",
       isActive: true,

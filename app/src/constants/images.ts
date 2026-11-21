@@ -1,3 +1,7 @@
+import { candidateProfilesByPath } from "@/constants/candidateProfilesByPath.generated";
+
+export { candidateProfilesByPath };
+
 export const images = {
   logo: require("../../assets/images/logo.png"),
   allianceLogo: require("../../assets/images/alliance-logo.jpeg"),
@@ -25,7 +29,7 @@ export const candidateProfiles: Record<string, number | string | { uri: string }
   "baboucarr mbye": require("../../assets/candidates_profiles/alliance/profile_baboucarr_mbye_alliance.jpeg"),
   "baboucarr mbaye": require("../../assets/candidates_profiles/alliance/profile_baboucarr_mbye_alliance.jpeg"),
   "ebrima dem ndow": require("../../assets/candidates_profiles/alliance/profile_ebrima_dem_ndow_alliance.jpeg"),
-  "ebrima mbye": require("../../assets/candidates_profiles/alliance/profile_ebrima_mbye_alliance.jpeg"),
+  "ebrima mbye": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/ebrima_mbye_innovation_excellence_team.jpg"),
   "ebrima mbaye": require("../../assets/candidates_profiles/alliance/profile_ebrima_mbye_alliance.jpeg"),
   "fatou darboe": require("../../assets/candidates_profiles/alliance/profile_fatou_darboe_alliance.jpeg"),
   "fatou k. sanyang": require("../../assets/candidates_profiles/alliance/profile_fatou_k_sanyang_alliance.jpeg"),
@@ -86,6 +90,56 @@ export const candidateProfiles: Record<string, number | string | { uri: string }
   "cherno a. b. jallow": require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
   "cherno a.b. jallow": require("../../assets/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg"),
   "musa badjie": require("../../assets/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg"),
+  // UTGSU 2027 Alliance (red backgrounds)
+  "alasan tamba": require("../../assets/candidates_profiles/alliance/profile_alasan_tamba_alliance_2027.jpg"),
+  "amie sowe": require("../../assets/candidates_profiles/alliance/profile_amie_sowe_alliance_2027.jpg"),
+  "amina touray": require("../../assets/candidates_profiles/alliance/profile_amina_touray_alliance_2027.jpg"),
+  "binta saidy": require("../../assets/candidates_profiles/alliance/profile_binta_saidy_alliance_2027.jpg"),
+  "fatim faal": require("../../assets/candidates_profiles/alliance/profile_fatim_faal_alliance_2027.jpg"),
+  "fatoumatta bah": require("../../assets/candidates_profiles/alliance/profile_fatoumatta_bah_alliance_2027.jpg"),
+  "janka jarju": require("../../assets/candidates_profiles/alliance/profile_janka_jarju_alliance_2027.jpg"),
+  "kumba baldeh": require("../../assets/candidates_profiles/alliance/profile_kumba_baldeh_alliance_2027.jpg"),
+  "momodou mendy": require("../../assets/candidates_profiles/alliance/profile_momodou_mendy_alliance_2027.jpg"),
+  "ousainou badjie": require("../../assets/candidates_profiles/alliance/profile_ousainou_badjie_alliance_2027.jpg"),
+  "pa alieu njie": require("../../assets/candidates_profiles/alliance/profile_pa_alieu_njie_alliance_2027.jpg"),
+  "pa modou jawo": require("../../assets/candidates_profiles/alliance/profile_pa_modou_jawo_alliance_2027.jpg"),
+  "sheikh tijan jobe": require("../../assets/candidates_profiles/alliance/profile_sheikh_tijan_jobe_alliance_2027.jpg"),
+  // UTGSU 2027 Coalition (blue backgrounds) — unique names only.
+  // "ebrima touray" kept on 2025 asset; 2027 uses API/stored photoUrl.
+  "abdoulie manneh": require("../../assets/candidates_profiles/coalition/profile_abdoulie_manneh_coalition_2027.jpg"),
+  "awa ceesay": require("../../assets/candidates_profiles/coalition/profile_awa_ceesay_coalition_2027.jpg"),
+  "binta sanneh": require("../../assets/candidates_profiles/coalition/profile_binta_sanneh_coalition_2027.jpg"),
+  "fatou jallow": require("../../assets/candidates_profiles/coalition/profile_fatou_jallow_coalition_2027.jpg"),
+  "isatou camara": require("../../assets/candidates_profiles/coalition/profile_isatou_camara_coalition_2027.jpg"),
+  "kaddy fofana": require("../../assets/candidates_profiles/coalition/profile_kaddy_fofana_coalition_2027.jpg"),
+  "lamin sanyang": require("../../assets/candidates_profiles/coalition/profile_lamin_sanyang_coalition_2027.jpg"),
+  "mariama bah": require("../../assets/candidates_profiles/coalition/profile_mariama_bah_coalition_2027.jpg"),
+  "modou njie": require("../../assets/candidates_profiles/coalition/profile_modou_njie_coalition_2027.jpg"),
+  "musa bojang": require("../../assets/candidates_profiles/coalition/profile_musa_bojang_coalition_2027.jpg"),
+  "ousman jatta": require("../../assets/candidates_profiles/coalition/profile_ousman_jatta_coalition_2027.jpg"),
+  "saikou sowe": require("../../assets/candidates_profiles/coalition/profile_saikou_sowe_coalition_2027.jpg"),
+  // ITCA 2026 Team Dynamic
+  "abdulkarim bah": require("../../assets/candidates_profiles/itca/teamdynamic/abdulkarim_bah_team_dynamic.jpg"),
+  "abdul kudus jallow": require("../../assets/candidates_profiles/itca/teamdynamic/abdulkudus_team_dynamic.jpg"),
+  "emma bangura": require("../../assets/candidates_profiles/itca/teamdynamic/emma_bangura_team_dynamic.jpg"),
+  "fatou begaye paneh": require("../../assets/candidates_profiles/itca/teamdynamic/fatou_begaye_paneh_team_dynamic.jpg"),
+  "fatou samba": require("../../assets/candidates_profiles/itca/teamdynamic/fatou_samba_team_dynamic.jpg"),
+  "mamadou bah": require("../../assets/candidates_profiles/itca/teamdynamic/mamadou_bah_team_dynamic.jpg"),
+  "rohey m touray": require("../../assets/candidates_profiles/itca/teamdynamic/rohey_m_touray.jpg"),
+  "sidat janka": require("../../assets/candidates_profiles/itca/teamdynamic/sidat_janka_team_dyamic.jpg"),
+  "sulayman colley": require("../../assets/candidates_profiles/itca/teamdynamic/sulayman_colley_team_dynamic.jpg"),
+  "sulayman sowe": require("../../assets/candidates_profiles/itca/teamdynamic/sulayman_sowe_team_dynamic.jpg"),
+  "yahya sarr": require("../../assets/candidates_profiles/itca/teamdynamic/yahya_sarr_team_dynamic.jpg"),
+  // ITCA 2026 Innovation and Excellence
+  "aminata jallow": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/aminata_jallow_innovation_excellence_team.jpg"),
+  "bubacarr bah": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/bubacarr_bah_innovation_excellence_team.jpg"),
+  "cherno basiru jallow": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/cherno_basiru_jallow_innovation_excellence_team.jpg"),
+  "goodness adewuyi": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/goodness__adewuyi_innovation_excellence_team.jpg"),
+  "jordan nwabuike": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/jordan_nwabuike_innovation_excellence_team.jpg"),
+  "divinehelp ezeh": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/divinehelp_ezeh_innovation_excellence_team.jpg"),
+  "joshua achebe": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/joshua_achebe_innovation_exellence_team.jpg"),
+  "sirre mohammed taal": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/sirre_taal_innovation_excellence_team.jpg"),
+  "sirre taal": require("../../assets/candidates_profiles/itca/innovationandexcellenceteam/sirre_taal_innovation_excellence_team.jpg"),
 };
 
 /** @deprecated Prefer candidatePhotoFor — kept for existing imports. */
@@ -146,18 +200,40 @@ export function absolutePhotoUri(path: string): string {
   return path;
 }
 
+/** Prefer a bundled require when the API path matches a known portrait. */
+function bundledAssetForPhotoRef(photo: string): number | undefined {
+  const direct = candidateProfilesByPath[photo];
+  if (direct != null) return direct;
+  const idx = photo.indexOf("/candidates_profiles/");
+  if (idx >= 0) {
+    const path = photo.slice(idx).split("?")[0];
+    return candidateProfilesByPath[path];
+  }
+  return undefined;
+}
+
+function localAssetFromName(name: string | undefined): number | undefined {
+  if (!name) return undefined;
+  const local = candidatePhotoFor(name);
+  return typeof local === "number" ? local : undefined;
+}
+
 /**
  * Normalize local (`require`) and remote photo values for expo-image.
+ * Bundled portraits win over network URLs so lists paint immediately.
  * On web, Metro often returns `{ uri: string }` (or a string URL) instead of a numeric asset id.
  * Pass `fallback: "box"` for rounded-rectangle portrait frames (Candidates tab).
+ * Pass `name` so missing/unknown API photos can still use a local portrait.
  */
 export function resolveCandidatePhoto(
   photo: string | number | { uri?: unknown; default?: unknown } | null | undefined,
   fallback: CandidatePhotoFallback = "circle",
+  name?: string,
 ): number | { uri: string } {
   const unknown = unknownAvatarFor(fallback);
+  const namedLocal = localAssetFromName(name);
 
-  if (photo == null) return unknown;
+  if (photo == null) return namedLocal ?? unknown;
 
   // Dummy/seed data may already store the circular asset id — swap for box frames.
   if (typeof photo === "number") {
@@ -168,20 +244,26 @@ export function resolveCandidatePhoto(
   }
 
   if (typeof photo === "string") {
-    if (!photo.length) return unknown;
+    if (!photo.length) return namedLocal ?? unknown;
     // Backend default path — use the bundled asset on device/web.
-    if (isUnknownAvatarPath(photo)) return unknown;
+    if (isUnknownAvatarPath(photo)) return namedLocal ?? unknown;
+    const bundled = bundledAssetForPhotoRef(photo);
+    if (bundled != null) return bundled;
     return { uri: absolutePhotoUri(photo) };
   }
 
   if (typeof photo === "object") {
     if (typeof photo.uri === "string" && photo.uri.length > 0) {
-      if (isUnknownAvatarPath(photo.uri)) return unknown;
+      if (isUnknownAvatarPath(photo.uri)) return namedLocal ?? unknown;
+      const bundled = bundledAssetForPhotoRef(photo.uri);
+      if (bundled != null) return bundled;
       return { uri: absolutePhotoUri(photo.uri) };
     }
     if (typeof photo.uri === "number") return photo.uri;
     if (typeof photo.default === "number") return photo.default;
     if (typeof photo.default === "string" && photo.default.length > 0) {
+      const bundled = bundledAssetForPhotoRef(photo.default);
+      if (bundled != null) return bundled;
       return { uri: absolutePhotoUri(photo.default) };
     }
     if (
@@ -189,13 +271,14 @@ export function resolveCandidatePhoto(
       typeof photo.default === "object" &&
       typeof (photo.default as { uri?: unknown }).uri === "string"
     ) {
-      return {
-        uri: absolutePhotoUri((photo.default as { uri: string }).uri),
-      };
+      const nested = (photo.default as { uri: string }).uri;
+      const bundled = bundledAssetForPhotoRef(nested);
+      if (bundled != null) return bundled;
+      return { uri: absolutePhotoUri(nested) };
     }
   }
 
-  return unknown;
+  return namedLocal ?? unknown;
 }
 
 export function candidatePhotoFor(

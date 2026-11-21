@@ -6,7 +6,7 @@ import { Search, X } from "lucide-react-native";
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
-import { images } from "@/constants/images";
+import { absolutePhotoUri, images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import {
   isForeignPartyForUnion,
@@ -99,15 +99,20 @@ export default function PartiesScreen() {
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
       if (isForeignPartyForUnion(electionType, camp.name)) continue;
       const key = camp.name.toLowerCase();
-      const logo: PartyLogo | undefined = camp.logoDataUrl
-        ? { uri: camp.logoDataUrl }
-        : localPartyLogo(camp.name, camp.shortName, camp.id);
+      // Prefer bundled logos; API always sends a relative /api/.../logo path
+      // which fails on device unless rewritten to the backend absolute URL.
+      const local = localPartyLogo(camp.name, camp.shortName, camp.id);
+      const logo: PartyLogo | undefined = local
+        ? local
+        : camp.logoDataUrl
+          ? { uri: absolutePhotoUri(camp.logoDataUrl) }
+          : undefined;
       map.set(key, {
         id: camp.id,
         name: camp.name,
         shortName: camp.shortName || toShortName(camp.name),
         logo,
-        // Name wins over stored camp.color so Team Red/Blue never drift.
+        // Name wins over stored camp.color so slate colors never drift.
         placeholderBg:
           getPartyColor(camp.name) || camp.color || undefined,
         placeholderText: camp.shortName || camp.name,

@@ -219,41 +219,44 @@ export default function CandidateDetailScreen() {
             borderBottomColor: colors.border,
           }}
         >
-          <View className="flex-row">
-            {TABS.map((tab) => {
+          <View className="flex-row px-4">
+            {TABS.map((tab, index) => {
               const active = activeTab === tab.key;
-              const underlineWidth =
-                tab.key === "achievements" ? 110 : tab.key === "manifesto" ? 90 : 72;
+              const alignItems =
+                index === 0
+                  ? ("flex-start" as const)
+                  : index === TABS.length - 1
+                    ? ("flex-end" as const)
+                    : ("center" as const);
               return (
                 <Pressable
                   key={tab.key}
                   onPress={() => setActiveTab(tab.key)}
-                  className="flex-1 items-center py-3.5"
+                  className="flex-1 py-3.5"
+                  style={{ alignItems }}
                 >
-                  <AppText
-                    className="text-base"
-                    style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: active ? accent : colors.mutedForeground,
-                    }}
-                  >
-                    {tab.label}
-                  </AppText>
-                  {active ? (
+                  <View style={{ alignItems: "center" }}>
+                    <AppText
+                      className="text-base"
+                      style={{
+                        fontFamily: "PlusJakartaSans_600SemiBold",
+                        color: active ? accent : colors.mutedForeground,
+                      }}
+                    >
+                      {tab.label}
+                    </AppText>
                     <View
                       style={{
-                        position: "absolute",
-                        bottom: 0,
-                        left: "50%",
-                        marginLeft: -(underlineWidth / 2),
-                        width: underlineWidth,
+                        marginTop: 10,
+                        marginBottom: -14,
+                        alignSelf: "stretch",
                         height: 4,
                         borderTopLeftRadius: 999,
                         borderTopRightRadius: 999,
-                        backgroundColor: accent,
+                        backgroundColor: active ? accent : "transparent",
                       }}
                     />
-                  ) : null}
+                  </View>
                 </Pressable>
               );
             })}

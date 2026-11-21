@@ -10,7 +10,7 @@ const PHOTO_BY_NAME: Record<string, string> = {
   "ebrima dem ndow":
     "/candidates_profiles/alliance/profile_ebrima_dem_ndow_alliance.jpeg",
   "ebrima mbye":
-    "/candidates_profiles/alliance/profile_ebrima_mbye_alliance.jpeg",
+    "/candidates_profiles/itca/innovationandexcellenceteam/ebrima_mbye_innovation_excellence_team.jpg",
   "ebrima mbaye":
     "/candidates_profiles/alliance/profile_ebrima_mbye_alliance.jpeg",
   "fatou darboe":
@@ -132,6 +132,105 @@ const PHOTO_BY_NAME: Record<string, string> = {
     "/candidates_profiles/coalition/profile_cherno_m_b_jallow_coaliton.jpeg",
   "musa badjie":
     "/candidates_profiles/coalition/profile_musa_badjie_coalition.jpeg",
+
+  // UTGSU 2027 Alliance (red backgrounds)
+  "alasan tamba":
+    "/candidates_profiles/alliance/profile_alasan_tamba_alliance_2027.jpg",
+  "amie sowe":
+    "/candidates_profiles/alliance/profile_amie_sowe_alliance_2027.jpg",
+  "amina touray":
+    "/candidates_profiles/alliance/profile_amina_touray_alliance_2027.jpg",
+  "binta saidy":
+    "/candidates_profiles/alliance/profile_binta_saidy_alliance_2027.jpg",
+  "fatim faal":
+    "/candidates_profiles/alliance/profile_fatim_faal_alliance_2027.jpg",
+  "fatoumatta bah":
+    "/candidates_profiles/alliance/profile_fatoumatta_bah_alliance_2027.jpg",
+  "janka jarju":
+    "/candidates_profiles/alliance/profile_janka_jarju_alliance_2027.jpg",
+  "kumba baldeh":
+    "/candidates_profiles/alliance/profile_kumba_baldeh_alliance_2027.jpg",
+  "momodou mendy":
+    "/candidates_profiles/alliance/profile_momodou_mendy_alliance_2027.jpg",
+  "ousainou badjie":
+    "/candidates_profiles/alliance/profile_ousainou_badjie_alliance_2027.jpg",
+  "pa alieu njie":
+    "/candidates_profiles/alliance/profile_pa_alieu_njie_alliance_2027.jpg",
+  "pa modou jawo":
+    "/candidates_profiles/alliance/profile_pa_modou_jawo_alliance_2027.jpg",
+  "sheikh tijan jobe":
+    "/candidates_profiles/alliance/profile_sheikh_tijan_jobe_alliance_2027.jpg",
+
+  // UTGSU 2027 Coalition (blue backgrounds) — unique names only.
+  // "ebrima touray" stays on the 2025 portrait in this map; 2027 uses stored photoUrl.
+  "abdoulie manneh":
+    "/candidates_profiles/coalition/profile_abdoulie_manneh_coalition_2027.jpg",
+  "awa ceesay":
+    "/candidates_profiles/coalition/profile_awa_ceesay_coalition_2027.jpg",
+  "binta sanneh":
+    "/candidates_profiles/coalition/profile_binta_sanneh_coalition_2027.jpg",
+  "fatou jallow":
+    "/candidates_profiles/coalition/profile_fatou_jallow_coalition_2027.jpg",
+  "isatou camara":
+    "/candidates_profiles/coalition/profile_isatou_camara_coalition_2027.jpg",
+  "kaddy fofana":
+    "/candidates_profiles/coalition/profile_kaddy_fofana_coalition_2027.jpg",
+  "lamin sanyang":
+    "/candidates_profiles/coalition/profile_lamin_sanyang_coalition_2027.jpg",
+  "mariama bah":
+    "/candidates_profiles/coalition/profile_mariama_bah_coalition_2027.jpg",
+  "modou njie":
+    "/candidates_profiles/coalition/profile_modou_njie_coalition_2027.jpg",
+  "musa bojang":
+    "/candidates_profiles/coalition/profile_musa_bojang_coalition_2027.jpg",
+  "ousman jatta":
+    "/candidates_profiles/coalition/profile_ousman_jatta_coalition_2027.jpg",
+  "saikou sowe":
+    "/candidates_profiles/coalition/profile_saikou_sowe_coalition_2027.jpg",
+
+  // ITCA 2026 Team Dynamic
+  "abdulkarim bah":
+    "/candidates_profiles/itca/teamdynamic/abdulkarim_bah_team_dynamic.jpg",
+  "abdul kudus jallow":
+    "/candidates_profiles/itca/teamdynamic/abdulkudus_team_dynamic.jpg",
+  "emma bangura":
+    "/candidates_profiles/itca/teamdynamic/emma_bangura_team_dynamic.jpg",
+  "fatou begaye paneh":
+    "/candidates_profiles/itca/teamdynamic/fatou_begaye_paneh_team_dynamic.jpg",
+  "fatou samba":
+    "/candidates_profiles/itca/teamdynamic/fatou_samba_team_dynamic.jpg",
+  "mamadou bah":
+    "/candidates_profiles/itca/teamdynamic/mamadou_bah_team_dynamic.jpg",
+  "rohey m touray":
+    "/candidates_profiles/itca/teamdynamic/rohey_m_touray.jpg",
+  "sidat janka":
+    "/candidates_profiles/itca/teamdynamic/sidat_janka_team_dyamic.jpg",
+  "sulayman colley":
+    "/candidates_profiles/itca/teamdynamic/sulayman_colley_team_dynamic.jpg",
+  "sulayman sowe":
+    "/candidates_profiles/itca/teamdynamic/sulayman_sowe_team_dynamic.jpg",
+  "yahya sarr":
+    "/candidates_profiles/itca/teamdynamic/yahya_sarr_team_dynamic.jpg",
+
+  // ITCA 2026 Innovation and Excellence
+  "aminata jallow":
+    "/candidates_profiles/itca/innovationandexcellenceteam/aminata_jallow_innovation_excellence_team.jpg",
+  "bubacarr bah":
+    "/candidates_profiles/itca/innovationandexcellenceteam/bubacarr_bah_innovation_excellence_team.jpg",
+  "cherno basiru jallow":
+    "/candidates_profiles/itca/innovationandexcellenceteam/cherno_basiru_jallow_innovation_excellence_team.jpg",
+  "goodness adewuyi":
+    "/candidates_profiles/itca/innovationandexcellenceteam/goodness__adewuyi_innovation_excellence_team.jpg",
+  "jordan nwabuike":
+    "/candidates_profiles/itca/innovationandexcellenceteam/jordan_nwabuike_innovation_excellence_team.jpg",
+  "divinehelp ezeh":
+    "/candidates_profiles/itca/innovationandexcellenceteam/divinehelp_ezeh_innovation_excellence_team.jpg",
+  "joshua achebe":
+    "/candidates_profiles/itca/innovationandexcellenceteam/joshua_achebe_innovation_exellence_team.jpg",
+  "sirre mohammed taal":
+    "/candidates_profiles/itca/innovationandexcellenceteam/sirre_taal_innovation_excellence_team.jpg",
+  "sirre taal":
+    "/candidates_profiles/itca/innovationandexcellenceteam/sirre_taal_innovation_excellence_team.jpg",
 };
 
 export const UNKNOWN_AVATAR = "/unknown-avatar.png";

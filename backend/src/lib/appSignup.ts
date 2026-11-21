@@ -51,24 +51,61 @@ export async function ensureAppSignupCounted(opts: {
   return true;
 }
 
-/** Open elections for a home association (ITCA, etc.). */
+function openAndNotExpired() {
+  const now = new Date();
+  return {
+    status: "open" as const,
+    AND: [
+      {
+        OR: [{ closesAt: null }, { closesAt: { gt: now } }],
+      },
+    ],
+  };
+}
+
+/**
+ * Elections that should count a new app account:
+ * - open home-association race(s)
+ * - open UTGSU race(s) (every signed-in student)
+ */
 export async function findOpenElectionsForHomeUnit(homeUnit: string) {
   const home = homeUnit.trim().toUpperCase();
-  const now = new Date();
-  return prisma.election.findMany({
+  const open = openAndNotExpired();
+
+  const rows = await prisma.election.findMany({
     where: {
-      status: "open",
+      ...open,
       OR: [
         { type: { equals: home, mode: "insensitive" } },
         { title: { equals: home, mode: "insensitive" } },
         { title: { startsWith: home, mode: "insensitive" } },
-      ],
-      AND: [
-        {
-          OR: [{ closesAt: null }, { closesAt: { gt: now } }],
-        },
+        { type: { equals: "UTGSU", mode: "insensitive" } },
+        { title: { equals: "UTGSU", mode: "insensitive" } },
       ],
     },
     select: { id: true, type: true, title: true, year: true },
   });
+
+  const seen = new Set<string>();
+  return rows.filter((e) => {
+    if (seen.has(e.id)) return false;
+    seen.add(e.id);
+    return true;
+  });
+}
+
+/** Recompute registeredVoters from AppSignup audit markers (source of truth). */
+export async function syncRegisteredVotersFromSignups(electionId: string) {
+  const count = await prisma.auditLog.count({
+    where: {
+      action: "voter.app_signup",
+      entityType: "AppSignup",
+      entityId: { startsWith: `${electionId}:` },
+    },
+  });
+  await prisma.election.update({
+    where: { id: electionId },
+    data: { registeredVoters: count },
+  });
+  return count;
 }

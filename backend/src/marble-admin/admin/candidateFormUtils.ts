@@ -43,6 +43,7 @@ export const PARTY_PREVIEW_COLORS: Record<string, string> = {
   "Team Blue": "#1565c0",
   "Team Dynamic": "#d50000",
   "Team Alliance": "#d50000",
+  "Innovation and Excellence": "#1565c0",
   "Innovation and Excellence Team": "#1565c0",
 };
 

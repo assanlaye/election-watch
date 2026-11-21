@@ -73,12 +73,14 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.9.2",
     "vaul": "^1.1.2",
+    "web-push": "^3.6.7",
     "zod": "^4.1.11"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "devDependencies": {
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.23.15"
   },
   "allowScripts": {

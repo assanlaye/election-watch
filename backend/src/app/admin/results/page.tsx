@@ -116,6 +116,7 @@ const PARTY_COLORS: Record<string, string> = {
   "Team Red": TEAM_RED,
   "Team Blue": TEAM_BLUE,
   "Team Dynamic": TEAM_RED,
+  "Innovation and Excellence": TEAM_BLUE,
   "Innovation and Excellence Team": TEAM_BLUE,
 };
 
@@ -323,7 +324,7 @@ export default function AdminResultsPage() {
     return all.filter((c) => c.position === selectedPosition);
   }, [data?.live.candidates, selectedPosition]);
 
-  /** Top two camps for compare/radar (UTGSU Alliance/Coalition or ITCA Team Red/Blue). */
+  /** Top two camps for compare/radar (UTGSU / ITCA / association slates). */
   const campPair = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of data?.live.candidates ?? []) {
@@ -333,6 +334,7 @@ export default function AdminResultsPage() {
     }
     const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     const preferred = [
+      ["Team Dynamic", "Innovation and Excellence"],
       ["Team Red", "Team Blue"],
       ["Alliance", "Coalition"],
     ] as const;
@@ -346,8 +348,8 @@ export default function AdminResultsPage() {
         };
       }
     }
-    const left = ranked[0]?.[0] || "Team Red";
-    const right = ranked[1]?.[0] || "Team Blue";
+    const left = ranked[0]?.[0] || "Team Dynamic";
+    const right = ranked[1]?.[0] || "Innovation and Excellence";
     return {
       left,
       right,

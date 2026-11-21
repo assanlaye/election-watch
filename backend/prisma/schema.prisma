@@ -158,6 +158,8 @@ model Candidate {
   manifestoPdfName    String?
   achievementsJson    String   @default("[]")
   yearLevel           String   @default("")
+  /// Sole candidate for the seat — listed on Candidates/Results, not on the ballot.
+  unopposed           Boolean  @default(false)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 

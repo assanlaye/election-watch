@@ -1,37 +1,51 @@
 /**
- * One-shot: rename ITCA parties to Team Red / Team Blue on existing rows.
- * Run: npx tsx prisma/rename-itca-parties.ts
+ * Rename ITCA parties: Team Red → Team Dynamic,
+ * Team Blue → Innovation and Excellence.
+ *
+ * Usage: npx tsx prisma/rename-itca-parties.ts
  */
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-const RENAMES: { from: string; to: string; shortName: string; color: string }[] =
-  [
-    {
-      from: "Team Dynamic",
-      to: "Team Red",
-      shortName: "RED",
-      color: "#d50000",
-    },
-    {
-      from: "Team Alliance",
-      to: "Team Red",
-      shortName: "RED",
-      color: "#d50000",
-    },
-    {
-      from: "Innovation and Excellence Team",
-      to: "Team Blue",
-      shortName: "BLUE",
-      color: "#1565c0",
-    },
-  ];
+const RENAMES: {
+  from: string;
+  to: string;
+  shortName: string;
+  color: string;
+  motto: string;
+}[] = [
+  {
+    from: "Team Red",
+    to: "Team Dynamic",
+    shortName: "DYNAMIC",
+    color: "#d50000",
+    motto: "ITCA Team Dynamic",
+  },
+  {
+    from: "Team Blue",
+    to: "Innovation and Excellence",
+    shortName: "IE",
+    color: "#1565c0",
+    motto: "ITCA Innovation and Excellence",
+  },
+  // Legacy labels that may still exist
+  {
+    from: "Innovation and Excellence Team",
+    to: "Innovation and Excellence",
+    shortName: "IE",
+    color: "#1565c0",
+    motto: "ITCA Innovation and Excellence",
+  },
+];
 
 async function main() {
-  for (const { from, to, shortName, color } of RENAMES) {
+  for (const { from, to, shortName, color, motto } of RENAMES) {
     const candidates = await prisma.candidate.updateMany({
-      where: { party: from, election: { OR: [{ type: "ITCA" }, { title: "ITCA" }] } },
+      where: {
+        party: from,
+        election: { OR: [{ type: "ITCA" }, { title: "ITCA" }] },
+      },
       data: { party: to },
     });
     const camps = await prisma.partyCamp.updateMany({
@@ -39,7 +53,7 @@ async function main() {
         name: from,
         election: { OR: [{ type: "ITCA" }, { title: "ITCA" }] },
       },
-      data: { name: to, shortName, color },
+      data: { name: to, shortName, color, motto },
     });
     console.log(
       `${from} → ${to}: ${candidates.count} candidates, ${camps.count} camps`,

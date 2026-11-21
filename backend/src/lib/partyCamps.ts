@@ -1,7 +1,6 @@
 import { Prisma } from "@prisma/client";
 
 import {
-  ASSOCIATION_PARTIES,
   INDEPENDENT_PARTY,
   isForeignPartyCamp,
   isIndependentParty,
@@ -21,9 +20,33 @@ export type DefaultCampSeed = {
   color: string;
 };
 
+const CAMP_META: Record<
+  string,
+  { shortName: string; color: string; motto?: string }
+> = {
+  Alliance: {
+    shortName: "ALLIANCE",
+    color: "#d50000",
+    motto: "Unity and progress",
+  },
+  Coalition: {
+    shortName: "COALITION",
+    color: "#1565c0",
+    motto: "Progress with purpose",
+  },
+  "Team Red": { shortName: "RED", color: "#d50000" },
+  "Team Blue": { shortName: "BLUE", color: "#1565c0" },
+  "Team Dynamic": { shortName: "DYNAMIC", color: "#d50000" },
+  "Innovation and Excellence": {
+    shortName: "IE",
+    color: "#1565c0",
+  },
+};
+
 /**
  * Default camps for a new election.
- * UTGSU → Alliance/Coalition only. Every other union → Team Red/Team Blue only.
+ * UTGSU → Alliance/Coalition. ITCA → Team Dynamic / Innovation and Excellence.
+ * Other associations → Team Red / Team Blue.
  */
 export function defaultCampsForElectionType(
   election: ElectionRef,
@@ -44,20 +67,17 @@ export function defaultCampsForElectionType(
       },
     ];
   }
-  return [
-    {
-      name: ASSOCIATION_PARTIES[0],
-      shortName: "RED",
-      motto: `${election.type || election.title || "Association"} Team Red`,
-      color: "#d50000",
-    },
-    {
-      name: ASSOCIATION_PARTIES[1],
-      shortName: "BLUE",
-      motto: `${election.type || election.title || "Association"} Team Blue`,
-      color: "#1565c0",
-    },
-  ];
+
+  const union = (election.type || election.title || "Association").trim();
+  return partiesForElection(election).map((name) => {
+    const meta = CAMP_META[name];
+    return {
+      name,
+      shortName: meta?.shortName ?? name.slice(0, 8).toUpperCase(),
+      motto: meta?.motto ?? `${union} ${name}`,
+      color: meta?.color ?? "#64748B",
+    };
+  });
 }
 
 function missingDefaultCamps(

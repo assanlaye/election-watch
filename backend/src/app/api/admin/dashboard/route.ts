@@ -98,7 +98,8 @@ export async function GET(req: NextRequest) {
           recordedTotalVotes: live.ballotCount,
           publishedVotes: release?.ballotCount ?? 0,
           recordedInvalidVotes: 0,
-          registeredVoters: Math.max(full.registeredVoters, live.ballotCount),
+          // App account sign-ups only — never inflate with ballot totals.
+          registeredVoters: Math.max(0, full.registeredVoters),
           pendingSubmissions: 0,
           pendingAnnouncements,
           candidateCount: projection.candidates.length,

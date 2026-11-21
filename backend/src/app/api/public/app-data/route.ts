@@ -28,7 +28,10 @@ function emptyTallies(): Tallies {
   };
 }
 
-function talliesFromSnapshot(raw: string | null | undefined): Tallies | null {
+function talliesFromSnapshot(raw: string | null | undefined): {
+  tallies: Tallies;
+  recordedInvalidVotes: number;
+} | null {
   if (!raw?.trim()) return null;
   try {
     const snap = JSON.parse(raw) as Partial<UserAppData> & {
@@ -45,13 +48,19 @@ function talliesFromSnapshot(raw: string | null | undefined): Tallies | null {
     // short-circuit the live aggregate fallback — that zeroed the UI.
     if (!hasCandidateVotes) return null;
     return {
-      votesByCandidate,
-      totalsByStationName: snap.approvedStationVoteTotalsByName ?? {},
-      totalsByStationId: {},
-      ballotCount:
-        ballotCount ||
-        Object.values(votesByCandidate).reduce((a, b) => a + b, 0),
-      includedBallotIds: [],
+      tallies: {
+        votesByCandidate,
+        totalsByStationName: snap.approvedStationVoteTotalsByName ?? {},
+        totalsByStationId: {},
+        ballotCount:
+          ballotCount ||
+          Object.values(votesByCandidate).reduce((a, b) => a + b, 0),
+        includedBallotIds: [],
+      },
+      recordedInvalidVotes: Math.max(
+        0,
+        Math.floor(Number(snap.recordedInvalidVotes) || 0),
+      ),
     };
   } catch {
     return null;
@@ -78,6 +87,7 @@ async function buildAppData(params: {
     election.status === "closed";
 
   let tallies = emptyTallies();
+  let recordedInvalidVotes = 0;
   if (revealVotes) {
     if (published) {
       const snapRow = await prisma.election.findUnique({
@@ -86,11 +96,17 @@ async function buildAppData(params: {
       });
       const fromElection = talliesFromSnapshot(snapRow?.resultsSnapshotJson);
       if (fromElection) {
-        tallies = fromElection;
+        tallies = fromElection.tallies;
+        recordedInvalidVotes = fromElection.recordedInvalidVotes;
       } else {
         const release = await latestReleaseSnapshot(election.id);
         const fromRelease = talliesFromSnapshot(release?.snapshotJson);
-        tallies = fromRelease ?? (await aggregateLiveTallies(election.id));
+        if (fromRelease) {
+          tallies = fromRelease.tallies;
+          recordedInvalidVotes = fromRelease.recordedInvalidVotes;
+        } else {
+          tallies = await aggregateLiveTallies(election.id);
+        }
       }
     } else {
       tallies = await aggregateLiveTallies(election.id);
@@ -102,6 +118,7 @@ async function buildAppData(params: {
     data: projectUserAppData(election, tallies, {
       published,
       revealVotes,
+      recordedInvalidVotes,
     }),
   };
 }

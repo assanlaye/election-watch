@@ -19,8 +19,8 @@ export function OPTIONS(req: NextRequest) {
 }
 
 /**
- * After a new student completes Clerk sign-up, bump registeredVoters on the
- * open election(s) for their home association (e.g. ITCA).
+ * After a new student completes Clerk sign-up, bump registeredVoters on open
+ * home-association + UTGSU elections. Count = app accounts, not ballots.
  */
 export async function POST(req: NextRequest) {
   const ip = clientIp(req.headers) || "anon";

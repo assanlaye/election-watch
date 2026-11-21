@@ -41,10 +41,13 @@ export function VoteCandidateCard({
       }}
     >
       <Image
-        source={resolveCandidatePhoto(candidate.photo, "box")}
+        source={resolveCandidatePhoto(candidate.photo, "box", candidate.name)}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
         contentFit="cover"
         contentPosition="top"
+        cachePolicy="memory-disk"
+        recyclingKey={candidate.id}
+        transition={0}
       />
 
       <LinearGradient

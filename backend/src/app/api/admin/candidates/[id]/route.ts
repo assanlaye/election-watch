@@ -42,6 +42,7 @@ const patchSchema = z.object({
   manifestoPdfDataUrl: z.string().nullable().optional(),
   manifestoPdfName: z.string().nullable().optional(),
   yearLevel: z.string().optional(),
+  unopposed: z.boolean().optional(),
   achievementsJson: z.string().optional(),
 });
 

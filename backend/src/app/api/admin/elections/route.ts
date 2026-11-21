@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
             location: type,
           },
         },
-        // SU defaults to Alliance + Coalition; associations get Team Red/Blue.
+        // SU → Alliance/Coalition; ITCA → Dynamic/IE; other associations → Red/Blue.
         partyCamps: {
           create: defaultCamps.map((camp) => ({
             name: camp.name,

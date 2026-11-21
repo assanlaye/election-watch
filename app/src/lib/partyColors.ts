@@ -22,15 +22,15 @@ export const INDEPENDENT_COLORS = [
 export const TEAM_RED = "#d50000";
 export const TEAM_BLUE = "#1565c0";
 
-/** Known party display colors (UTGSU + ITCA). */
+/** Known party display colors (UTGSU + ITCA + associations). */
 export const PARTY_COLOR_BY_NAME: Record<string, string> = {
   Alliance: BrandColors.alliance,
   Coalition: BrandColors.coalition,
   "Team Red": TEAM_RED,
   "Team Blue": TEAM_BLUE,
-  // Legacy ITCA names (pre-rename)
   "Team Dynamic": TEAM_RED,
   "Team Alliance": TEAM_RED,
+  "Innovation and Excellence": TEAM_BLUE,
   "Innovation and Excellence Team": TEAM_BLUE,
 };
 

@@ -1,10 +1,9 @@
 import { memo } from "react";
 import { Pressable, View } from "react-native";
-import { Image } from "expo-image";
 
 import { AppText } from "@/components/AppText";
+import { CandidatePhoto } from "@/components/CandidatePhoto";
 import { getFacultyAcronym } from "@/constants/faculties";
-import { resolveCandidatePhoto } from "@/constants/images";
 import type { Candidate } from "@/data/types";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
@@ -45,10 +44,12 @@ function CandidateCardComponent({
         }}
       >
         <Pressable onPress={onPhotoPress}>
-          <Image
-            source={resolveCandidatePhoto(candidate.photo, "box")}
+          <CandidatePhoto
+            name={candidate.name}
+            photo={candidate.photo}
+            fallback="box"
+            recyclingKey={candidate.id}
             style={{ width: 60, height: 72, borderRadius: 11 }}
-            contentFit="cover"
           />
         </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -140,6 +141,27 @@ function CandidateCardComponent({
                 {candidate.party || "Independent"}
               </AppText>
             </View>
+            {candidate.unopposed ? (
+              <View
+                style={{
+                  borderRadius: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  backgroundColor: colors.muted,
+                }}
+              >
+                <AppText
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 10,
+                    lineHeight: 12,
+                    color: colors.mutedForeground,
+                  }}
+                >
+                  Unopposed
+                </AppText>
+              </View>
+            ) : null}
           </View>
         </View>
       </Pressable>
@@ -156,10 +178,12 @@ function CandidateCardComponent({
       }}
     >
       <Pressable onPress={onPhotoPress}>
-        <Image
-          source={resolveCandidatePhoto(candidate.photo, "box")}
-          style={{ width: 78, height: 92, borderRadius: 14 }}
-          contentFit="cover"
+        <CandidatePhoto
+          name={candidate.name}
+          photo={candidate.photo}
+          fallback="box"
+          recyclingKey={candidate.id}
+            style={{ width: 78, height: 92, borderRadius: 14 }}
         />
       </Pressable>
       <View className="min-w-0 flex-1">
@@ -224,6 +248,22 @@ function CandidateCardComponent({
               {candidate.party || "Independent"}
             </AppText>
           </View>
+          {candidate.unopposed ? (
+            <View
+              className="rounded-sm px-3.5 py-1.5"
+              style={{ backgroundColor: colors.muted }}
+            >
+              <AppText
+                className="text-xs leading-none"
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  color: colors.mutedForeground,
+                }}
+              >
+                Unopposed
+              </AppText>
+            </View>
+          ) : null}
         </View>
       </View>
     </Pressable>

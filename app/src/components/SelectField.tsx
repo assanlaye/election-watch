@@ -255,9 +255,11 @@ export function PhotoPreviewModal({
       >
         {uri !== null && uri !== undefined ? (
           <Image
-            source={resolveCandidatePhoto(uri)}
+            source={resolveCandidatePhoto(uri, "circle", alt)}
             style={{ width: "100%", height: "70%", borderRadius: 12 }}
             contentFit="contain"
+            cachePolicy="memory-disk"
+            transition={0}
             accessibilityLabel={alt}
           />
         ) : null}
