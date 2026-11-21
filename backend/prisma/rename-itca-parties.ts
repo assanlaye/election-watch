@@ -25,7 +25,7 @@ const RENAMES: {
   {
     from: "Team Blue",
     to: "Innovation and Excellence",
-    shortName: "IE",
+    shortName: "Excellence",
     color: "#1565c0",
     motto: "ITCA Innovation and Excellence",
   },
@@ -33,7 +33,7 @@ const RENAMES: {
   {
     from: "Innovation and Excellence Team",
     to: "Innovation and Excellence",
-    shortName: "IE",
+    shortName: "Excellence",
     color: "#1565c0",
     motto: "ITCA Innovation and Excellence",
   },

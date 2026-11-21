@@ -26,7 +26,7 @@ export const itca2026Data: UserAppData = {
     {
       id: "local-itca-ie",
       name: "Innovation and Excellence",
-      shortName: "IE",
+      shortName: "Excellence",
       motto: "ITCA Innovation and Excellence",
       color: "#1565c0",
       flagBearerName: "",

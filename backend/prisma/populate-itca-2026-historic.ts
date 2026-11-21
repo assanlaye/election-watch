@@ -356,7 +356,7 @@ async function main() {
         {
           electionId,
           name: "Innovation and Excellence",
-          shortName: "IE",
+          shortName: "Excellence",
           motto: "ITCA Innovation and Excellence",
           color: "#1565c0",
           flagBearerName: "Ebrima Mbye",

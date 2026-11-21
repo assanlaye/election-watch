@@ -7,6 +7,7 @@ import { getFacultyAcronym } from "@/constants/faculties";
 import type { Candidate } from "@/data/types";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getCandidateBarColor } from "@/lib/partyColors";
+import { getPartyChipLabel } from "@/lib/partyLabels";
 import { formatYearLevel } from "@/lib/yearLevel";
 
 type Props = {
@@ -138,7 +139,7 @@ function CandidateCardComponent({
                   color: badgeColor,
                 }}
               >
-                {candidate.party || "Independent"}
+                {getPartyChipLabel(candidate.party)}
               </AppText>
             </View>
             {candidate.unopposed ? (
@@ -245,7 +246,7 @@ function CandidateCardComponent({
                 color: badgeColor,
               }}
             >
-              {candidate.party || "Independent"}
+              {getPartyChipLabel(candidate.party)}
             </AppText>
           </View>
           {candidate.unopposed ? (
