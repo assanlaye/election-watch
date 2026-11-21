@@ -12,9 +12,12 @@ export function electionRequiresEligibleVoters(election: {
   return election.requiresEligibleVoters;
 }
 
-/** Candidates may only be added/edited/deleted while the election is draft. */
+/**
+ * TEMP (testing): allow candidate add/edit/delete while draft OR open.
+ * Re-tighten to draft-only before production when asked.
+ */
 export function electionAllowsCandidateMutations(election: {
   status: string;
 }): boolean {
-  return election.status === "draft";
+  return election.status === "draft" || election.status === "open";
 }
