@@ -145,13 +145,19 @@ export function resolveCandidatePhotoUrl(
   name: string,
   photoUrl?: string | null,
 ) {
-  if (photoUrl && photoUrl.trim()) {
-    // Migrate old /candidates/... seed paths to the fuller profiles set.
-    const byName = PHOTO_BY_NAME[normalizeCandidateName(name)];
-    if (byName) return byName;
-    return photoUrl;
+  const byName = PHOTO_BY_NAME[normalizeCandidateName(name)];
+  const raw = photoUrl?.trim() || "";
+  if (!raw) return byName ?? UNKNOWN_AVATAR;
+
+  // Media routes are fine when the API confirmed bytes exist; never treat a
+  // bare "/api/..." placeholder as better than a known portrait / avatar.
+  if (raw.startsWith("/api/")) {
+    return raw;
   }
-  return PHOTO_BY_NAME[normalizeCandidateName(name)] ?? UNKNOWN_AVATAR;
+
+  // Migrate old /candidates/... seed paths to the fuller profiles set.
+  if (byName) return byName;
+  return raw;
 }
 
 export function seedPhotoFor(name: string) {

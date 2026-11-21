@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -52,12 +53,25 @@ export async function GET(req: NextRequest) {
       updatedAt: true,
     },
   });
+  const ids = camps.map((c) => c.id);
+  const withLogo =
+    ids.length === 0
+      ? []
+      : await prisma.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "PartyCamp"
+          WHERE id IN (${Prisma.join(ids)})
+            AND "logoDataUrl" IS NOT NULL
+            AND length("logoDataUrl") > 0
+        `;
+  const logoIds = new Set(withLogo.map((r) => r.id));
   return withCors(
     req,
     Response.json({
       camps: camps.map((c) => ({
         ...c,
-        logoDataUrl: `/api/public/camps/${c.id}/logo`,
+        logoDataUrl: logoIds.has(c.id)
+          ? `/api/public/camps/${c.id}/logo`
+          : null,
       })),
     }),
   );

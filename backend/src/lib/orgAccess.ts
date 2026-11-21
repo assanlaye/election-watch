@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { requireAuth, type SessionPayload } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { cacheGetOrSet } from "@/lib/ttlCache";
 import type { AdminRole, Election } from "@prisma/client";
 
 export type AssignmentDto = {
@@ -28,19 +29,21 @@ export type AuthContext = {
 };
 
 export async function loadAssignments(adminId: string): Promise<AssignmentDto[]> {
-  const rows = await prisma.adminAssignment.findMany({
-    where: { adminId, isActive: true, unit: { isActive: true } },
-    include: { unit: true },
-    orderBy: { unit: { code: "asc" } },
+  return cacheGetOrSet(`assignments:${adminId}`, 60_000, async () => {
+    const rows = await prisma.adminAssignment.findMany({
+      where: { adminId, isActive: true, unit: { isActive: true } },
+      include: { unit: true },
+      orderBy: { unit: { code: "asc" } },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      unitId: row.unitId,
+      unitCode: row.unit.code,
+      unitName: row.unit.name,
+      unitKind: row.unit.kind,
+      role: row.role,
+    }));
   });
-  return rows.map((row) => ({
-    id: row.id,
-    unitId: row.unitId,
-    unitCode: row.unit.code,
-    unitName: row.unit.name,
-    unitKind: row.unit.kind,
-    role: row.role,
-  }));
 }
 
 /**

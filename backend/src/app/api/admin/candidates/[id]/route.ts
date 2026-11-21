@@ -15,6 +15,7 @@ import {
   isIndependentParty,
 } from "@/lib/partyCamps";
 import { prisma } from "@/lib/prisma";
+import { cacheDel } from "@/lib/ttlCache";
 import { formatYearLevel } from "@/lib/yearLevel";
 import { pickRandomIndependentColor } from "@/marble-admin/admin/candidateFormUtils";
 
@@ -277,6 +278,10 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     unitCode: election.type || election.title,
   });
 
+  cacheDel("app-data:");
+  cacheDel("dashboard:");
+  cacheDel(`tallies:${before.electionId}:`);
+
   return withCors(req, Response.json({ candidate }));
 }
 
@@ -334,6 +339,10 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
       ip: clientIp(req.headers),
       unitCode: election.type || election.title,
     });
+
+    cacheDel("app-data:");
+    cacheDel("dashboard:");
+    cacheDel(`tallies:${before.electionId}:`);
 
     return withCors(req, Response.json({ ok: true }));
   } catch (err) {

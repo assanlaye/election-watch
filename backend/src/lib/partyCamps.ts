@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import {
   ASSOCIATION_PARTIES,
   INDEPENDENT_PARTY,
@@ -157,12 +159,25 @@ export async function ensureAndListPartyCamps(
       })()
     : kept;
 
-  return rows
-    .filter((c) => !isForeignPartyCamp(election, c.name))
-    .map((c) => ({
-      ...c,
-      logoDataUrl: `/api/public/camps/${c.id}/logo`,
-    }));
+  const visible = rows.filter((c) => !isForeignPartyCamp(election, c.name));
+  const ids = visible.map((c) => c.id);
+  const withLogo =
+    ids.length === 0
+      ? []
+      : await prisma.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "PartyCamp"
+          WHERE id IN (${Prisma.join(ids)})
+            AND "logoDataUrl" IS NOT NULL
+            AND length("logoDataUrl") > 0
+        `;
+  const logoIds = new Set(withLogo.map((r) => r.id));
+
+  return visible.map((c) => ({
+    ...c,
+    // Only expose the media route when a logo is actually stored.
+    // Otherwise the admin UI falls back to bundled party profiles.
+    logoDataUrl: logoIds.has(c.id) ? `/api/public/camps/${c.id}/logo` : null,
+  }));
 }
 
 /** Back-compat: ensure defaults without requiring the returned list. */

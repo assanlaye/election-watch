@@ -21,6 +21,7 @@ import {
   isPositionAllowedForElection,
 } from "@/lib/electionRules";
 import { prisma, withDb } from "@/lib/prisma";
+import { cacheGetOrSet } from "@/lib/ttlCache";
 import { formatYearLevel } from "@/lib/yearLevel";
 
 /**
@@ -453,100 +454,104 @@ export async function loadBallots(electionId: string) {
 /**
  * Fast live tallies via SQL (no shipping every ballot row over the wire).
  * One round-trip: votes + per-station counts + station names.
+ * Cached briefly — admin dashboard + app poll far faster than Virginia RTT.
  */
 export async function aggregateLiveTallies(
   electionId: string,
   options?: { stationId?: string | null },
 ): Promise<Tallies> {
   const stationId = options?.stationId?.trim() || null;
+  const cacheKey = `tallies:${electionId}:${stationId ?? "all"}`;
 
-  return withDb(async (db) => {
-    const rows = await db.$queryRaw<
-      {
-        candidateId: string | null;
-        votes: number;
-        stationId: string | null;
-        stationName: string | null;
-        stationBallots: number | null;
-        ballotCount: number;
-      }[]
-    >`
-      WITH scoped AS (
-        SELECT b.id, b."stationId", b."selectionsJson"
-        FROM "Ballot" b
-        WHERE b."electionId" = ${electionId}
-        ${stationId ? Prisma.sql`AND b."stationId" = ${stationId}` : Prisma.empty}
-      ),
-      totals AS (
-        SELECT COUNT(*)::int AS "ballotCount" FROM scoped
-      ),
-      votes AS (
-        SELECT sel.value AS "candidateId", COUNT(*)::int AS votes
-        FROM scoped s,
-        LATERAL jsonb_each_text(s."selectionsJson"::jsonb) AS sel
-        WHERE sel.value IS NOT NULL AND sel.value <> ''
-        GROUP BY sel.value
-      ),
-      by_station AS (
+  return cacheGetOrSet(cacheKey, 4_000, () =>
+    withDb(async (db) => {
+      const rows = await db.$queryRaw<
+        {
+          candidateId: string | null;
+          votes: number;
+          stationId: string | null;
+          stationName: string | null;
+          stationBallots: number | null;
+          ballotCount: number;
+        }[]
+      >`
+        WITH scoped AS (
+          SELECT b.id, b."stationId", b."selectionsJson"
+          FROM "Ballot" b
+          WHERE b."electionId" = ${electionId}
+          ${stationId ? Prisma.sql`AND b."stationId" = ${stationId}` : Prisma.empty}
+        ),
+        totals AS (
+          SELECT COUNT(*)::int AS "ballotCount" FROM scoped
+        ),
+        votes AS (
+          SELECT sel.value AS "candidateId", COUNT(*)::int AS votes
+          FROM scoped s,
+          LATERAL jsonb_each_text(s."selectionsJson"::jsonb) AS sel
+          WHERE sel.value IS NOT NULL AND sel.value <> ''
+          GROUP BY sel.value
+        ),
+        by_station AS (
+          SELECT
+            s."stationId",
+            COALESCE(ps.name, s."stationId") AS "stationName",
+            COUNT(*)::int AS "stationBallots"
+          FROM scoped s
+          LEFT JOIN "PollingStation" ps ON ps.id = s."stationId"
+          GROUP BY s."stationId", ps.name
+        )
         SELECT
-          s."stationId",
-          COALESCE(ps.name, s."stationId") AS "stationName",
-          COUNT(*)::int AS "stationBallots"
-        FROM scoped s
-        LEFT JOIN "PollingStation" ps ON ps.id = s."stationId"
-        GROUP BY s."stationId", ps.name
-      )
-      SELECT
-        v."candidateId",
-        v.votes,
-        NULL::text AS "stationId",
-        NULL::text AS "stationName",
-        NULL::int AS "stationBallots",
-        t."ballotCount"
-      FROM votes v
-      CROSS JOIN totals t
-      UNION ALL
-      SELECT
-        NULL::text,
-        0,
-        bs."stationId",
-        bs."stationName",
-        bs."stationBallots",
-        t."ballotCount"
-      FROM by_station bs
-      CROSS JOIN totals t
-      UNION ALL
-      SELECT NULL, 0, NULL, NULL, NULL, t."ballotCount"
-      FROM totals t
-      WHERE NOT EXISTS (SELECT 1 FROM votes)
-        AND NOT EXISTS (SELECT 1 FROM by_station)
-    `;
+          v."candidateId",
+          v.votes,
+          NULL::text AS "stationId",
+          NULL::text AS "stationName",
+          NULL::int AS "stationBallots",
+          t."ballotCount"
+        FROM votes v
+        CROSS JOIN totals t
+        UNION ALL
+        SELECT
+          NULL::text,
+          0,
+          bs."stationId",
+          bs."stationName",
+          bs."stationBallots",
+          t."ballotCount"
+        FROM by_station bs
+        CROSS JOIN totals t
+        UNION ALL
+        SELECT NULL, 0, NULL, NULL, NULL, t."ballotCount"
+        FROM totals t
+        WHERE NOT EXISTS (SELECT 1 FROM votes)
+          AND NOT EXISTS (SELECT 1 FROM by_station)
+      `;
 
-    const votesByCandidate: Record<string, number> = {};
-    const totalsByStationId: Record<string, number> = {};
-    const totalsByStationName: Record<string, number> = {};
-    let ballotCount = 0;
+      const votesByCandidate: Record<string, number> = {};
+      const totalsByStationId: Record<string, number> = {};
+      const totalsByStationName: Record<string, number> = {};
+      let ballotCount = 0;
 
-    for (const row of rows) {
-      ballotCount = row.ballotCount;
-      if (row.candidateId) {
-        votesByCandidate[row.candidateId] = row.votes;
+      for (const row of rows) {
+        ballotCount = row.ballotCount;
+        if (row.candidateId) {
+          votesByCandidate[row.candidateId] = row.votes;
+        }
+        if (row.stationId) {
+          totalsByStationId[row.stationId] = row.stationBallots ?? 0;
+          const name = row.stationName || row.stationId;
+          totalsByStationName[name] = row.stationBallots ?? 0;
+        }
       }
-      if (row.stationId) {
-        totalsByStationId[row.stationId] = row.stationBallots ?? 0;
-        const name = row.stationName || row.stationId;
-        totalsByStationName[name] = row.stationBallots ?? 0;
-      }
-    }
 
-    return {
-      votesByCandidate,
-      totalsByStationId,
-      totalsByStationName,
-      ballotCount,
-      includedBallotIds: [],
-    };
-  });
+      return {
+        votesByCandidate,
+        totalsByStationId,
+        totalsByStationName,
+        ballotCount,
+        includedBallotIds: [],
+      };
+    }),
+  );
 }
 
 /** Latest release metadata (no snapshotJson / ballot-id dump). */

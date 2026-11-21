@@ -72,7 +72,10 @@ export async function requireAuth(
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   const user = await withDb((db) =>
-    db.adminUser.findUnique({ where: { id: session.sub } }),
+    db.adminUser.findUnique({
+      where: { id: session.sub },
+      select: { id: true, isActive: true },
+    }),
   );
   if (!user || !user.isActive) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });

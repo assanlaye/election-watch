@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -13,13 +14,13 @@ import {
 import {
   requireAdminContext,
   requireElectionAccess,
-  scopedElectionWhere,
 } from "@/lib/orgAccess";
 import {
   activeCampsForElection,
   isIndependentParty,
 } from "@/lib/partyCamps";
 import { prisma } from "@/lib/prisma";
+import { cacheDel } from "@/lib/ttlCache";
 import { formatYearLevel } from "@/lib/yearLevel";
 import { pickRandomIndependentColor } from "@/marble-admin/admin/candidateFormUtils";
 
@@ -37,41 +38,91 @@ export async function GET(req: NextRequest) {
     if (access instanceof Response) return withCors(req, access);
   }
 
-  // List without PDF/photo/banner blobs — those are served via media routes.
-  const candidates = await prisma.candidate.findMany({
-    where: electionId
-      ? { electionId }
-      : { election: scopedElectionWhere(ctx) },
-    orderBy: [{ position: "asc" }, { name: "asc" }],
-    select: {
-      id: true,
-      electionId: true,
-      name: true,
-      position: true,
-      department: true,
-      faculty: true,
-      party: true,
-      gender: true,
-      independentColor: true,
-      shortManifesto: true,
-      manifesto: true,
-      manifestoPdfName: true,
-      achievementsJson: true,
-      yearLevel: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+  // One round-trip: metadata + hasPhoto/hasBanner flags (never load image blobs).
+  const scoped = electionId
+    ? Prisma.sql`c."electionId" = ${electionId}`
+    : Prisma.sql`c."electionId" IN (
+        SELECT e.id FROM "Election" e
+        WHERE e.type IN (${Prisma.join(ctx.allowedUnitCodes)})
+           OR e.title IN (${Prisma.join(ctx.allowedUnitCodes)})
+      )`;
+
+  const rows = await prisma.$queryRaw<
+    {
+      id: string;
+      electionId: string;
+      name: string;
+      position: string;
+      department: string;
+      faculty: string;
+      party: string;
+      gender: string;
+      independentColor: string | null;
+      shortManifesto: string;
+      manifesto: string;
+      manifestoPdfName: string | null;
+      achievementsJson: string;
+      yearLevel: string;
+      createdAt: Date;
+      updatedAt: Date;
+      hasPhoto: boolean;
+      hasBanner: boolean;
+    }[]
+  >`
+    SELECT
+      c.id,
+      c."electionId",
+      c.name,
+      c.position,
+      c.department,
+      c.faculty,
+      c.party,
+      c.gender,
+      c."independentColor",
+      c."shortManifesto",
+      c.manifesto,
+      c."manifestoPdfName",
+      c."achievementsJson",
+      c."yearLevel",
+      c."createdAt",
+      c."updatedAt",
+      (
+        c."photoUrl" IS NOT NULL AND length(c."photoUrl") > 0
+      ) AS "hasPhoto",
+      (
+        c."bannerImageUrl" IS NOT NULL AND length(c."bannerImageUrl") > 0
+      ) AS "hasBanner"
+    FROM "Candidate" c
+    WHERE ${scoped}
+    ORDER BY c.position ASC, c.name ASC
+  `;
+
   return withCors(
     req,
     Response.json({
-      candidates: candidates.map((c) => ({
-        ...c,
-        // Always return catalog seat names so slate fill counts match.
+      candidates: rows.map((c) => ({
+        id: c.id,
+        electionId: c.electionId,
+        name: c.name,
         position: canonicalizePosition(c.position),
-        // Media URLs keep the admin table/edit form light.
-        photoUrl: `/api/public/candidates/${c.id}/photo`,
-        bannerImageUrl: `/api/public/candidates/${c.id}/banner`,
+        department: c.department,
+        faculty: c.faculty,
+        party: c.party,
+        gender: c.gender,
+        independentColor: c.independentColor,
+        shortManifesto: c.shortManifesto,
+        manifesto: c.manifesto,
+        manifestoPdfName: c.manifestoPdfName,
+        achievementsJson: c.achievementsJson,
+        yearLevel: c.yearLevel,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        photoUrl: c.hasPhoto
+          ? `/api/public/candidates/${c.id}/photo`
+          : null,
+        bannerImageUrl: c.hasBanner
+          ? `/api/public/candidates/${c.id}/banner`
+          : null,
         manifestoPdfDataUrl: c.manifestoPdfName
           ? `/api/public/candidates/${c.id}/manifesto-pdf`
           : null,
@@ -264,5 +315,8 @@ export async function POST(req: NextRequest) {
     unitCode: election.type || election.title,
     ip: clientIp(req.headers),
   });
+  cacheDel("app-data:");
+  cacheDel("dashboard:");
+  cacheDel(`tallies:${parsed.data.electionId}:`);
   return withCors(req, Response.json({ candidate }, { status: 201 }));
 }

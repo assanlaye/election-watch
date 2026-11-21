@@ -15,6 +15,7 @@ import {
   requireAdminContext,
 } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
+import { cacheGetOrSet } from "@/lib/ttlCache";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -36,93 +37,98 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // One slim election load + parallel tallies/audit (avoid double full fetch).
-  const full = await findElectionForPublic({
-    electionId: election.id,
-    slim: true,
-    requireCandidates: false,
-  });
-  if (!full) {
+  const payload = await cacheGetOrSet(
+    `dashboard:${election.id}:${ctx.userId}`,
+    5_000,
+    async () => {
+      const full = await findElectionForPublic({
+        electionId: election.id,
+        slim: true,
+        requireCandidates: false,
+      });
+      if (!full) return null;
+
+      const [live, release, pendingAnnouncements, recentAudit] =
+        await Promise.all([
+          aggregateLiveTallies(full.id),
+          latestRelease(full.id),
+          prisma.announcement.count({
+            where: { electionId: full.id, approvalStatus: "pending" },
+          }),
+          (async () => {
+            const auditWhere = await scopedAuditLogWhere(ctx, {
+              includeLegacyEntityScope: false,
+            });
+            return prisma.auditLog.findMany({
+              where: auditWhere,
+              orderBy: { createdAt: "desc" },
+              take: 10,
+              select: {
+                id: true,
+                action: true,
+                summary: true,
+                createdAt: true,
+                actorUsername: true,
+                entityType: true,
+                entityId: true,
+              },
+            });
+          })(),
+        ]);
+
+      const projection = projectUserAppData(full, live, { published: true });
+
+      return {
+        election: {
+          id: full.id,
+          title: full.title,
+          year: full.year,
+          type: full.type,
+          status: full.status,
+          resultsPublishedAt: full.resultsPublishedAt,
+          resultsSnapshotHash: full.resultsSnapshotHash,
+          closesAt: full.closesAt,
+        },
+        scope: {
+          isUniversityAdmin: ctx.isUniversityAdmin,
+          assignments: ctx.assignments,
+          activeUnitCode: full.type || full.title,
+        },
+        metrics: {
+          recordedTotalVotes: live.ballotCount,
+          publishedVotes: release?.ballotCount ?? 0,
+          recordedInvalidVotes: 0,
+          registeredVoters: Math.max(full.registeredVoters, live.ballotCount),
+          pendingSubmissions: 0,
+          pendingAnnouncements,
+          candidateCount: projection.candidates.length,
+          stationCount: full.stations.length,
+        },
+        topCandidates: [...projection.candidates]
+          .sort((a, b) => b.votes - a.votes)
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            position: c.position,
+            party: c.party,
+            photo: resolveCandidatePhotoUrl(c.name, c.photo) ?? c.photo,
+            votes: c.votes,
+            share:
+              live.ballotCount > 0
+                ? Math.round((c.votes / live.ballotCount) * 1000) / 10
+                : 0,
+          })),
+        recentAudit,
+      };
+    },
+  );
+
+  if (!payload) {
     return withCors(
       req,
       Response.json({ error: "No election found" }, { status: 404 }),
     );
   }
 
-  // Fast audit scope only — full legacy entity dump made localhost→Render hang.
-  const [live, release, pendingAnnouncements, recentAudit] = await Promise.all([
-    aggregateLiveTallies(full.id),
-    latestRelease(full.id),
-    prisma.announcement.count({
-      where: { electionId: full.id, approvalStatus: "pending" },
-    }),
-    (async () => {
-      const auditWhere = await scopedAuditLogWhere(ctx, {
-        includeLegacyEntityScope: false,
-      });
-      return prisma.auditLog.findMany({
-        where: auditWhere,
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        select: {
-          id: true,
-          action: true,
-          summary: true,
-          createdAt: true,
-          actorUsername: true,
-          entityType: true,
-          entityId: true,
-        },
-      });
-    })(),
-  ]);
-
-  const projection = projectUserAppData(full, live, { published: true });
-
-  return withCors(
-    req,
-    Response.json({
-      election: {
-        id: full.id,
-        title: full.title,
-        year: full.year,
-        type: full.type,
-        status: full.status,
-        resultsPublishedAt: full.resultsPublishedAt,
-        resultsSnapshotHash: full.resultsSnapshotHash,
-        closesAt: full.closesAt,
-      },
-      scope: {
-        isUniversityAdmin: ctx.isUniversityAdmin,
-        assignments: ctx.assignments,
-        activeUnitCode: full.type || full.title,
-      },
-      metrics: {
-        recordedTotalVotes: live.ballotCount,
-        publishedVotes: release?.ballotCount ?? 0,
-        recordedInvalidVotes: 0,
-        // Never show votes / 0 when ballots exist — signup count can lag cast.
-        registeredVoters: Math.max(full.registeredVoters, live.ballotCount),
-        pendingSubmissions: 0,
-        pendingAnnouncements,
-        candidateCount: projection.candidates.length,
-        stationCount: full.stations.length,
-      },
-      topCandidates: [...projection.candidates]
-        .sort((a, b) => b.votes - a.votes)
-        .map((c) => ({
-          id: c.id,
-          name: c.name,
-          position: c.position,
-          party: c.party,
-          photo: resolveCandidatePhotoUrl(c.name, c.photo) ?? c.photo,
-          votes: c.votes,
-          share:
-            live.ballotCount > 0
-              ? Math.round((c.votes / live.ballotCount) * 1000) / 10
-              : 0,
-        })),
-      recentAudit,
-    }),
-  );
+  return withCors(req, Response.json(payload));
 }

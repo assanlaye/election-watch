@@ -12,6 +12,7 @@ import {
 } from "@/lib/electionLogic";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
+import { cacheGetOrSet } from "@/lib/ttlCache";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -47,12 +48,62 @@ function talliesFromSnapshot(raw: string | null | undefined): Tallies | null {
       votesByCandidate,
       totalsByStationName: snap.approvedStationVoteTotalsByName ?? {},
       totalsByStationId: {},
-      ballotCount: ballotCount || Object.values(votesByCandidate).reduce((a, b) => a + b, 0),
+      ballotCount:
+        ballotCount ||
+        Object.values(votesByCandidate).reduce((a, b) => a + b, 0),
       includedBallotIds: [],
     };
   } catch {
     return null;
   }
+}
+
+async function buildAppData(params: {
+  electionId: string | null;
+  year: string | null;
+  type: string | null;
+}): Promise<{ data: UserAppData; published: boolean } | null> {
+  const election = await findElectionForPublic({
+    electionId: params.electionId,
+    year: params.year,
+    type: params.type,
+    slim: true,
+  });
+  if (!election) return null;
+
+  const published = Boolean(election.resultsPublishedAt);
+  const revealVotes =
+    published ||
+    election.status === "open" ||
+    election.status === "closed";
+
+  let tallies = emptyTallies();
+  if (revealVotes) {
+    if (published) {
+      const snapRow = await prisma.election.findUnique({
+        where: { id: election.id },
+        select: { resultsSnapshotJson: true },
+      });
+      const fromElection = talliesFromSnapshot(snapRow?.resultsSnapshotJson);
+      if (fromElection) {
+        tallies = fromElection;
+      } else {
+        const release = await latestReleaseSnapshot(election.id);
+        const fromRelease = talliesFromSnapshot(release?.snapshotJson);
+        tallies = fromRelease ?? (await aggregateLiveTallies(election.id));
+      }
+    } else {
+      tallies = await aggregateLiveTallies(election.id);
+    }
+  }
+
+  return {
+    published,
+    data: projectUserAppData(election, tallies, {
+      published,
+      revealVotes,
+    }),
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -72,61 +123,27 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  // Slim include: no PDF/logo blobs. Position typos are canonicalized in projection.
-  const election = await findElectionForPublic({
-    electionId: searchParams.get("electionId"),
-    year: searchParams.get("year"),
-    type: searchParams.get("type") || searchParams.get("unit"),
-    slim: true,
-  });
-  if (!election) {
+  const electionId = searchParams.get("electionId");
+  const year = searchParams.get("year");
+  const type = searchParams.get("type") || searchParams.get("unit");
+
+  const cacheKey = `app-data:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
+  // Published history can cache longer; live races stay short.
+  const bundled = await cacheGetOrSet(cacheKey, 8_000, () =>
+    buildAppData({ electionId, year, type }),
+  );
+
+  if (!bundled) {
     return withCors(
       req,
       Response.json({ error: "No election found" }, { status: 404 }),
     );
   }
 
-  const published = Boolean(election.resultsPublishedAt);
-  // Open = live; closed/published = show tallies (never blank a closed race).
-  // Draft stays hidden.
-  const revealVotes =
-    published ||
-    election.status === "open" ||
-    election.status === "closed";
-
-  let tallies = emptyTallies();
-  if (revealVotes) {
-    if (published) {
-      // Slim election load omits snapshot — fetch only that scalar when published.
-      const snapRow = await prisma.election.findUnique({
-        where: { id: election.id },
-        select: { resultsSnapshotJson: true },
-      });
-      const fromElection = talliesFromSnapshot(snapRow?.resultsSnapshotJson);
-      if (fromElection) {
-        tallies = fromElection;
-      } else {
-        const release = await latestReleaseSnapshot(election.id);
-        const fromRelease = talliesFromSnapshot(release?.snapshotJson);
-        // Bad/legacy snapshot → live SQL aggregate so totals never flash to 0.
-        tallies = fromRelease ?? (await aggregateLiveTallies(election.id));
-      }
-    } else {
-      // Open or closed-but-unpublished: aggregate ballots in SQL.
-      tallies = await aggregateLiveTallies(election.id);
-    }
-  }
-
-  const data = projectUserAppData(election, tallies, {
-    published,
-    revealVotes,
-  });
-
-  const res = Response.json({ data, source: "api" });
-  // Short cache — cuts refresh storms without serving stale live tallies for long.
+  const res = Response.json({ data: bundled.data, source: "api" });
   res.headers.set(
     "Cache-Control",
-    published
+    bundled.published
       ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
       : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
   );

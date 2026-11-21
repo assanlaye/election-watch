@@ -45,6 +45,8 @@ function createPrismaClient() {
 export function getPrisma(): PrismaClient {
   if (!globalForPrisma.prisma) {
     globalForPrisma.prisma = createPrismaClient();
+    // Warm the first socket so the initial admin/app request is not a cold TLS hit.
+    void globalForPrisma.prisma.$connect().catch(() => undefined);
   }
   return globalForPrisma.prisma;
 }

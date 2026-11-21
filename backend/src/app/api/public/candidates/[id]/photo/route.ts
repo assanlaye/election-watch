@@ -1,6 +1,10 @@
 import { NextRequest } from "next/server";
 
-import { preflight } from "@/lib/cors";
+import { preflight, withCors } from "@/lib/cors";
+import {
+  seedPhotoFor,
+  UNKNOWN_AVATAR,
+} from "@/lib/candidatePhotos";
 import { prisma } from "@/lib/prisma";
 import { mediaResponse } from "@/lib/publicMedia";
 
@@ -14,7 +18,16 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
   const { id } = await routeCtx.params;
   const candidate = await prisma.candidate.findUnique({
     where: { id },
-    select: { photoUrl: true },
+    select: { photoUrl: true, name: true },
   });
-  return mediaResponse(req, candidate?.photoUrl, "image/jpeg");
+
+  const stored = candidate?.photoUrl?.trim();
+  if (stored) {
+    return mediaResponse(req, stored, "image/jpeg");
+  }
+
+  // No upload — fall back to bundled portrait or unknown avatar (never 404).
+  const fallback =
+    (candidate?.name ? seedPhotoFor(candidate.name) : null) || UNKNOWN_AVATAR;
+  return withCors(req, Response.redirect(new URL(fallback, req.url), 302));
 }
