@@ -233,15 +233,26 @@ export function positionsForElection(
   election: ElectionRef,
   allPositions: readonly string[],
 ) {
-  const base = allPositions.filter((p) =>
-    isPositionAllowedForElection(election, p),
-  );
+  const base = allPositions
+    .map((p) => canonicalizePosition(p))
+    .filter((p) => isPositionAllowedForElection(election, p));
+  // De-dupe after alias collapse (e.g. Logistic → Logistics).
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const p of base) {
+    const key = p.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(p);
+  }
   const config = associationConfigFor(election);
-  if (!config) return base;
-  const extras = config.extraPositions.filter(
-    (p) => !base.some((b) => b.trim().toLowerCase() === p.trim().toLowerCase()),
-  );
-  return [...base, ...extras];
+  if (!config) return unique;
+  const extras = config.extraPositions
+    .map((p) => canonicalizePosition(p))
+    .filter(
+      (p) => !unique.some((b) => b.trim().toLowerCase() === p.trim().toLowerCase()),
+    );
+  return [...unique, ...extras];
 }
 
 export function resolvePositionForElection(

@@ -5,6 +5,8 @@ import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
+  canonicalizePosition,
+  positionsMatch,
   resolveFacultyForElection,
   resolvePositionForElection,
 } from "@/lib/electionRules";
@@ -65,6 +67,8 @@ export async function GET(req: NextRequest) {
     Response.json({
       candidates: candidates.map((c) => ({
         ...c,
+        // Always return catalog seat names so slate fill counts match.
+        position: canonicalizePosition(c.position),
         // Media URLs keep the admin table/edit form light.
         photoUrl: `/api/public/candidates/${c.id}/photo`,
         bannerImageUrl: `/api/public/candidates/${c.id}/banner`,
@@ -158,15 +162,8 @@ export async function POST(req: NextRequest) {
   const [camps, conflictRows] = await Promise.all([
     activeCampsForElection(parsed.data.electionId, election),
     prisma.candidate.findMany({
-      where: {
-        electionId: parsed.data.electionId,
-        OR: [
-          { position: positionResolved.position },
-          ...(independent
-            ? [{ party: { equals: party, mode: "insensitive" as const } }]
-            : []),
-        ],
-      },
+      // Full slate — position aliases (Logistic vs Logistics) are compared in JS.
+      where: { electionId: parsed.data.electionId },
       select: { id: true, name: true, party: true, position: true },
     }),
   ]);
@@ -202,7 +199,7 @@ export async function POST(req: NextRequest) {
 
   const partyTaken = conflictRows.find(
     (c) =>
-      c.position === positionResolved.position &&
+      positionsMatch(c.position, positionResolved.position) &&
       c.party.trim().toLowerCase() === partyLower,
   );
   if (partyTaken) {

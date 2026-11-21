@@ -49,7 +49,7 @@ export const positions = [
   "Information & Communications Minister",
   "Education & Research Minister",
   "Welfare & Culture Minister",
-  "Technical & Logistic Minister",
+  "Technical & Logistics Minister",
   "Agriculture & Environment Minister",
   "Gender & Health Minister",
   "Sports Minister",

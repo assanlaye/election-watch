@@ -27,13 +27,16 @@ import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import {
   buildUtgEmail,
+  CLERK_TEST_OTP,
   clampMatNumberInput,
+  isClerkDevEmailLimitError,
+  isClerkTestInstance,
   isUtgEmail,
   isValidMatNumber,
   MAT_NUMBER_LENGTH,
-  normalizeEmail,
   normalizeMatNumber,
   parseStudentName,
+  toClerkTestEmail,
   toProductionEmail,
   UTG_EMAIL_DOMAIN,
 } from "@/lib/auth";
@@ -69,6 +72,7 @@ export default function SignInScreen() {
   const [derivedEmail, setDerivedEmail] = useState("");
   const [code, setCode] = useState("");
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
+  const [usingTestInbox, setUsingTestInbox] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const lastAutoVerified = useRef("");
@@ -248,9 +252,15 @@ export default function SignInScreen() {
         signUpErrors?.fields?.firstName?.message ||
         signUpErrors?.fields?.lastName?.message;
 
-  const openCodeStep = (nextMode: "signIn" | "signUp") => {
+  const openCodeStep = (nextMode: "signIn" | "signUp", testInbox: boolean) => {
     setMode(nextMode);
+    setUsingTestInbox(testInbox);
     setStep("code");
+    if (testInbox) {
+      lastAutoVerified.current = "";
+      setCode(CLERK_TEST_OTP);
+      return;
+    }
     setCode("");
     lastAutoVerified.current = "";
   };
@@ -298,8 +308,11 @@ export default function SignInScreen() {
     setLocalError(null);
     const parsed = parseStudentName(fullName);
     const mat = normalizeMatNumber(matNumber);
-    // Always the real mailbox — never +clerk_test / fixed 424242.
-    const address = toProductionEmail(email);
+    const baseAddress = toProductionEmail(email);
+    // Dev (pk_test_): use Clerk test inbox — no real email; OTP is always 424242.
+    const address = isClerkTestInstance()
+      ? toClerkTestEmail(baseAddress)
+      : baseAddress;
 
     if (!parsed) {
       setLocalError("Enter your full name (first and last).");
@@ -309,21 +322,39 @@ export default function SignInScreen() {
       setLocalError(`Mat number must be ${MAT_NUMBER_LENGTH} digits.`);
       return;
     }
-    if (!address) {
+    if (!baseAddress) {
       setLocalError("Enter your university email.");
       return;
     }
-    if (!isUtgEmail(address)) {
+    if (!isUtgEmail(baseAddress)) {
       setLocalError(`Email must end with @${UTG_EMAIL_DOMAIN}.`);
       return;
     }
 
     setDerivedEmail(address);
-    setEmail(address);
+    setEmail(baseAddress);
+    setUsingTestInbox(false);
 
     const first = await attemptWithAddress(address, parsed, mat);
     if (first.ok) {
-      openCodeStep(first.mode);
+      openCodeStep(first.mode, isClerkTestInstance());
+      return;
+    }
+
+    // Extra fallback if a non-test send hit the monthly cap.
+    if (isClerkTestInstance() && isClerkDevEmailLimitError(first.error)) {
+      await signUp.reset();
+      const testAddress = toClerkTestEmail(baseAddress);
+      setDerivedEmail(testAddress);
+      const second = await attemptWithAddress(testAddress, parsed, mat);
+      if (second.ok) {
+        openCodeStep(second.mode, true);
+        return;
+      }
+      setLocalError(
+        second.error.message ||
+          "Could not continue with a Clerk test email. Use code 424242.",
+      );
       return;
     }
 
@@ -336,9 +367,31 @@ export default function SignInScreen() {
       mode === "signIn"
         ? await signIn.emailCode.sendCode()
         : await signUp.verifications.sendEmailCode();
-    if (result.error) {
-      setLocalError(result.error.message || "Could not resend code.");
+    if (!result.error) return;
+
+    if (
+      !usingTestInbox &&
+      isClerkTestInstance() &&
+      isClerkDevEmailLimitError(result.error)
+    ) {
+      const parsed = parseStudentName(fullName);
+      const mat = normalizeMatNumber(matNumber);
+      const address = toProductionEmail(email);
+      if (parsed && isValidMatNumber(mat) && address) {
+        await signUp.reset();
+        const testAddress = toClerkTestEmail(address);
+        setDerivedEmail(testAddress);
+        const second = await attemptWithAddress(testAddress, parsed, mat);
+        if (second.ok) {
+          openCodeStep(second.mode, true);
+          return;
+        }
+        setLocalError(second.error.message || "Could not resend code.");
+        return;
+      }
     }
+
+    setLocalError(result.error.message || "Could not resend code.");
   };
 
   return (
@@ -415,7 +468,9 @@ export default function SignInScreen() {
             >
               {step === "details"
                 ? "Use your full name and mat number. We’ll send a one-time code to your UTG email."
-                : `We sent a code to ${derivedEmail}.`}
+                : usingTestInbox
+                  ? "Development test mode: no email was sent. Your code is 424242."
+                  : `We sent a code to ${derivedEmail}.`}
             </AppText>
 
             {step === "details" ? (
@@ -527,6 +582,7 @@ export default function SignInScreen() {
                     setCode("");
                     setLocalError(null);
                     setMode("signIn");
+                    setUsingTestInbox(false);
                   }}
                   hitSlop={8}
                 >

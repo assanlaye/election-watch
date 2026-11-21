@@ -5,6 +5,7 @@ import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
+  positionsMatch,
   resolveFacultyForElection,
   resolvePositionForElection,
 } from "@/lib/electionRules";
@@ -143,22 +144,10 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
     seatChanged || needsIndependentCheck
       ? prisma.candidate.findMany({
+          // Full slate — position aliases compared with positionsMatch in JS.
           where: {
             electionId: before.electionId,
             NOT: { id },
-            OR: [
-              ...(seatChanged ? [{ position: nextPosition }] : []),
-              ...(needsIndependentCheck
-                ? [
-                    {
-                      party: {
-                        equals: nextParty,
-                        mode: "insensitive" as const,
-                      },
-                    },
-                  ]
-                : []),
-            ],
           },
           select: { id: true, name: true, party: true, position: true },
         })
@@ -206,7 +195,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
   if (seatChanged) {
     const partyTaken = conflictRows.find(
       (c) =>
-        c.position === nextPosition &&
+        positionsMatch(c.position, nextPosition) &&
         c.party.trim().toLowerCase() === nextPartyLower,
     );
     if (partyTaken) {

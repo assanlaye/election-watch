@@ -26,11 +26,13 @@ import {
   associationConfigFor,
   facultiesForElection,
   isAssociationElection,
+  isIndependentParty,
   partiesForElection,
+  canonicalizePosition,
   positionsForElection,
+  positionsMatch,
   UTGSU_PARTIES,
 } from "@/lib/electionRules";
-import { isIndependentParty } from "@/lib/electionRules";
 import {
   PARTY_PREVIEW_COLORS,
   partyProfileSrc,
@@ -324,7 +326,7 @@ export default function CandidatesPage() {
     const want = normParty(partyName);
     return candidates.some(
       (c) =>
-        c.position === positionName &&
+        positionsMatch(c.position, positionName) &&
         normParty(c.party) === want &&
         c.id !== editingId,
     );
@@ -364,11 +366,14 @@ export default function CandidatesPage() {
     partyName: string,
     list: Candidate[] = candidates,
   ) {
-    const want = normParty(partyName);
+    const want = normParty(partyName).toLowerCase();
+    const filledSeats = new Set<string>();
+    for (const c of list) {
+      if (normParty(c.party).toLowerCase() !== want) continue;
+      filledSeats.add(canonicalizePosition(c.position).toLowerCase());
+    }
     return electionSeats.filter((pos) =>
-      list.some(
-        (c) => c.position === pos && normParty(c.party) === want,
-      ),
+      filledSeats.has(canonicalizePosition(pos).toLowerCase()),
     ).length;
   }
 
@@ -412,7 +417,8 @@ export default function CandidatesPage() {
         (p) =>
           !candidates.some(
             (c) =>
-              c.position === p && normParty(c.party) === nextParty,
+              positionsMatch(c.position, p) &&
+              normParty(c.party) === nextParty,
           ),
       ) ?? "";
     setPosition(nextPosition);
@@ -429,12 +435,12 @@ export default function CandidatesPage() {
   /** Current seat stays valid while editing that nominee (testing + production). */
   function positionIsAssignable(positionName: string) {
     if (!positionName) return false;
-    if (openPositions.includes(positionName)) return true;
+    if (openPositions.some((p) => positionsMatch(p, positionName))) return true;
     if (!editingId) return false;
     const self = candidates.find((c) => c.id === editingId);
     return (
       Boolean(self) &&
-      self!.position === positionName &&
+      positionsMatch(self!.position, positionName) &&
       normParty(self!.party) === normParty(party)
     );
   }
@@ -452,15 +458,15 @@ export default function CandidatesPage() {
   ) {
     if (
       extraFill &&
-      extraFill.position === positionName &&
-      extraFill.party === partyName
+      positionsMatch(extraFill.position, positionName) &&
+      normParty(extraFill.party) === normParty(partyName)
     ) {
       return true;
     }
     return candidates.some(
       (c) =>
-        c.position === positionName &&
-        normParty(c.party) === partyName &&
+        positionsMatch(c.position, positionName) &&
+        normParty(c.party) === normParty(partyName) &&
         c.id !== editingId,
     );
   }
@@ -1175,10 +1181,10 @@ export default function CandidatesPage() {
                         const nextOpen =
                           electionSeats.find(
                             (p) =>
-                              p !== position &&
+                              !positionsMatch(p, position) &&
                               !candidates.some(
                                 (c) =>
-                                  c.position === p &&
+                                  positionsMatch(c.position, p) &&
                                   normParty(c.party) === nextParty &&
                                   c.id !== editingId,
                               ),
