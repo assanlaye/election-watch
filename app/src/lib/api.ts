@@ -256,7 +256,32 @@ export async function recordAppSignup(params: {
     counted: number;
     homeUnit: string | null;
     elections: string[];
+    reason?: string;
   };
+}
+
+/**
+ * Wait for a Clerk session token, then count the account toward registeredVoters.
+ * Retries briefly — right after OTP the first getToken() often returns null.
+ */
+export async function recordAppSignupWithTokenRetry(params: {
+  getToken: () => Promise<string | null>;
+  homeUnit?: string | null;
+  attempts?: number;
+}) {
+  const attempts = params.attempts ?? 8;
+  let token: string | null = null;
+  for (let i = 0; i < attempts && !token; i++) {
+    token = await params.getToken();
+    if (!token) await new Promise((r) => setTimeout(r, 300));
+  }
+  if (!token) {
+    throw new Error("No session token for app signup count");
+  }
+  return recordAppSignup({
+    accessToken: token,
+    homeUnit: params.homeUnit,
+  });
 }
 
 export async function castBallot(payload: CastBallotPayload) {

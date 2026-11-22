@@ -31,7 +31,7 @@ import { PillArrowButton } from "@/components/PillArrowButton";
 import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
-import { recordAppSignup } from "@/lib/api";
+import { recordAppSignupWithTokenRetry } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   homeUnitFromClerkMetadata,
@@ -40,17 +40,20 @@ import {
 } from "@/lib/homeUnit";
 import { useBallotStore } from "@/store/ballotStore";
 
-/** One tile color per association (same palette as the original 9 stations). */
+/** One tile color per association (order matches HOME_ASSOCIATIONS). */
 const ASSOC_TILES = [
   { bg: BrandColors.electionNavy, fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // LSA
   { bg: "#F2D6C4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // ITCA
+  { bg: "#A8C5D4", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SSA
   { bg: "#D7E4F2", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // SoSHSA
   { bg: "#F07A2A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // AESSA
   { bg: "#2E9E3E", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // ECOMANSA
   { bg: "#7B5EA7", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // AESA
   { bg: "#E8C547", fg: "#0f1729", chip: "#0f1729", chipIcon: "#ffffff" }, // EDUSA
   { bg: "#1F8A8A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // JSA
+  { bg: "#5B8C5A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // SAPEH
   { bg: "#C45C7A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // UNIGAMSA
+  { bg: "#6B4C7A", fg: "#ffffff", chip: "#ffffff", chipIcon: "#0f1729" }, // UTG-NSA
 ] as const;
 
 const HERO_RADIUS = 44;
@@ -229,10 +232,10 @@ export default function VoteStationScreen() {
         setStation(station, station);
         if (isSignedIn) {
           try {
-            const token = await getToken();
-            if (token) {
-              await recordAppSignup({ accessToken: token, homeUnit: station });
-            }
+            await recordAppSignupWithTokenRetry({
+              getToken,
+              homeUnit: station,
+            });
           } catch {
             // Non-blocking — association still saved on the user.
           }

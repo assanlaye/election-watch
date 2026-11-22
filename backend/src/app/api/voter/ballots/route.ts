@@ -20,6 +20,10 @@ import {
   positionsMatch,
 } from "@/lib/electionRules";
 import { hashVoterKey } from "@/lib/electionLogic";
+import {
+  isUtgsuCampusStation,
+  utgsuStationForHome,
+} from "@/lib/homeAssociations";
 import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
@@ -391,27 +395,70 @@ export async function POST(req: NextRequest) {
       );
     }
     voterKeyHash = hashVoterKey(voterKey);
-    // Ungated races: don't call Clerk again after cast — voterKey is enough.
-    signupUserId = `vk:${voterKeyHash.slice(0, 32)}`;
+    // Prefer Clerk user id when signed in so we don't double-count against
+    // /api/public/app-signup (which keys off identity.userId).
+    const identity = await requireClerkVoter(req);
+    if (!(identity instanceof Response)) {
+      signupUserId = identity.userId;
+    } else {
+      signupUserId = `vk:${voterKeyHash.slice(0, 32)}`;
+    }
   }
 
   // Association races (ITCA, …): one station named after the union.
-  // UTGSU: station = voter's home association so Results can filter by faculty.
+  // UTGSU: campus school code from home association (ITCA → SITC, …).
   const typeCode = (election.type || election.title || "").trim();
   const isUtgsu = typeCode.toUpperCase() === "UTGSU";
-  const requestedName = isUtgsu
-    ? parsed.data.homeUnit?.trim() ||
-      parsed.data.stationName?.trim() ||
-      null
-    : typeCode ||
-      parsed.data.stationName?.trim() ||
-      parsed.data.homeUnit?.trim() ||
-      null;
+  const homeUnitName = parsed.data.homeUnit?.trim() || null;
+  const rawStationName = parsed.data.stationName?.trim() || null;
+  const stationNameIsUnion =
+    Boolean(rawStationName) &&
+    rawStationName!.toUpperCase() === typeCode.toUpperCase();
 
+  const mappedCampus = isUtgsu ? utgsuStationForHome(homeUnitName) : null;
+  const clientCampus =
+    isUtgsu &&
+    rawStationName &&
+    !stationNameIsUnion &&
+    isUtgsuCampusStation(rawStationName)
+      ? rawStationName
+      : null;
+
+  const requestedName = isUtgsu
+    ? mappedCampus || clientCampus || null
+    : typeCode || rawStationName || homeUnitName;
+
+  if (isUtgsu && !homeUnitName) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Home association is required to cast a UTGSU ballot (virtual polling station).",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  if (isUtgsu && !requestedName) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: `Unknown home association "${homeUnitName}" — cannot resolve campus polling station.`,
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  // For UTGSU never honor a client stationId that points at the union blob
+  // station — that would defeat the faculty filter.
   let station =
-    (parsed.data.stationId
-      ? stations.find((s) => s.id === parsed.data.stationId)
-      : undefined) || null;
+    !isUtgsu && parsed.data.stationId
+      ? stations.find((s) => s.id === parsed.data.stationId) || null
+      : null;
 
   if (!station && requestedName) {
     const want = requestedName.toLowerCase();
@@ -419,7 +466,7 @@ export async function POST(req: NextRequest) {
       stations.find((s) => s.name.trim().toLowerCase() === want) || null;
   }
 
-  // Ensure the ITCA (or other union) station exists so online cast succeeds.
+  // Ensure the home-association / union station exists.
   if (!station && requestedName) {
     try {
       station = await prisma.pollingStation.create({
@@ -440,7 +487,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (!station) {
+  // Association races may fall back to the sole union station; UTGSU must not
+  // collapse onto a generic "UTGSU" station when home association is known.
+  if (!station && !isUtgsu) {
     station = stations[0] || null;
   }
 
@@ -527,14 +576,22 @@ export async function POST(req: NextRequest) {
     const electionId = election.id;
     const unitCode = election.type || election.title;
     const homeUnit =
-      parsed.data.homeUnit || election.type || election.title;
+      parsed.data.homeUnit?.trim().toUpperCase() ||
+      (isUtgsu ? stationName : null) ||
+      election.type ||
+      election.title;
     void Promise.all([
       writeAudit({
         action: "ballot.cast",
         entityType: "Ballot",
         entityId: ballot.id,
         summary: `Online ballot cast at ${stationName}`,
-        after: { stationId: station.id, electionId },
+        after: {
+          stationId: station.id,
+          electionId,
+          homeUnit,
+          stationName,
+        },
         unitCode,
         ip,
       }),

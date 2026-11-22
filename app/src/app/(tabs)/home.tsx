@@ -42,7 +42,7 @@ import { useIsOnline } from "@/hooks/useIsOnline";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { recordAppSignup } from "@/lib/api";
+import { recordAppSignupWithTokenRetry } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   backfillHomeUnitToClerk,
@@ -111,6 +111,7 @@ const unions = [
   { value: "EDUSA", label: "EDUSA (Coming Soon)", disabled: true },
   { value: "JSA", label: "JSA (Coming Soon)", disabled: true },
   { value: "LSA", label: "LSA (Coming Soon)", disabled: true },
+  { value: "SSA", label: "SSA (Coming Soon)", disabled: true },
   { value: "SoSHSA", label: "SoSHSA", disabled: false },
   { value: "SAPEH", label: "SAPEH (Coming Soon)", disabled: true },
   { value: "UTG-DA", label: "UTG-DA (Coming Soon)", disabled: true },
@@ -258,19 +259,25 @@ export default function HomeScreen() {
     void syncCast();
   }, [isOnline, electionId, voterKey, matNumber, syncCastFromServer]);
 
-  // Catch signups whose post-OTP count call raced the session token.
+  // Count this account toward registeredVoters (open UTGSU + home association).
+  // Only mark done after a successful API call — a null token used to skip forever.
   useEffect(() => {
-    if (!isSignedIn || !homeUnitCode || signupCountedRef.current) return;
-    signupCountedRef.current = true;
+    if (!isSignedIn || signupCountedRef.current) return;
+    let cancelled = false;
     void (async () => {
       try {
-        const token = await getToken();
-        if (!token) return;
-        await recordAppSignup({ accessToken: token, homeUnit: homeUnitCode });
+        await recordAppSignupWithTokenRetry({
+          getToken,
+          homeUnit: homeUnitCode,
+        });
+        if (!cancelled) signupCountedRef.current = true;
       } catch {
-        signupCountedRef.current = false;
+        // Retry on next effect (e.g. after homeUnit hydrates / token ready).
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [getToken, homeUnitCode, isSignedIn]);
 
   const leaderboardPositions = useMemo(() => {

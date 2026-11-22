@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { utgsuStationForHome } from "@/constants/homeAssociations";
 import {
   castBallot,
   fetchEligibleElections,
@@ -350,16 +351,34 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     }
     const homeUnit = get().homeUnitCode;
     const publicData = usePublicStore.getState().data;
-    // Prefer union code (ITCA) so campus ballots land on that station.
-    const stationName =
-      stationNameOverride ||
+    const electionType = (
       publicData.electionType ||
-      get().pollingStation ||
-      homeUnit;
+      get().targetElectionType ||
+      ""
+    )
+      .trim()
+      .toUpperCase();
+    // UTGSU: campus school code from home association (ITCA → SITC, …).
+    // Association races: station is the union code itself.
     if (!homeUnit) {
       set({ submitError: "Confirm your home association first." });
       return;
     }
+    const campusStation =
+      electionType === "UTGSU" ? utgsuStationForHome(homeUnit) : null;
+    if (electionType === "UTGSU" && !campusStation) {
+      set({
+        submitError: `Unknown home association "${homeUnit}" for UTGSU station.`,
+      });
+      return;
+    }
+    const stationName =
+      electionType === "UTGSU"
+        ? campusStation
+        : stationNameOverride ||
+          electionType ||
+          get().pollingStation ||
+          homeUnit;
     if (!voterKey) {
       set({ submitError: "Sign in is required to cast a ballot." });
       return;

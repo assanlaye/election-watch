@@ -9,6 +9,7 @@ import {
 import { requireClerkVoter } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
 import { rateLimit } from "@/lib/rateLimit";
+import { cacheDel } from "@/lib/ttlCache";
 
 const bodySchema = z.object({
   homeUnit: z.string().min(1).max(32).optional(),
@@ -51,17 +52,13 @@ export async function POST(req: NextRequest) {
   }
 
   const homeUnit = parsed.data.homeUnit?.trim().toUpperCase() || null;
-  if (!homeUnit) {
-    return withCors(
-      req,
-      Response.json(
-        { ok: true, counted: 0, reason: "home_unit_required" },
-        { status: 200 },
-      ),
-    );
-  }
 
-  const elections = await findOpenElectionsForHomeUnit(homeUnit);
+  // With a home association: count that race + open UTGSU.
+  // Without one yet: still count open UTGSU so account creation is never missed.
+  const elections = homeUnit
+    ? await findOpenElectionsForHomeUnit(homeUnit)
+    : await findOpenElectionsForHomeUnit("UTGSU");
+
   let counted = 0;
   for (const election of elections) {
     const applied = await ensureAppSignupCounted({
@@ -73,6 +70,10 @@ export async function POST(req: NextRequest) {
     if (applied) counted += 1;
   }
 
+  if (counted > 0) {
+    cacheDel("app-data:");
+  }
+
   return withCors(
     req,
     Response.json({
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
       counted,
       homeUnit,
       elections: elections.map((e) => e.id),
+      reason: elections.length ? undefined : "no_open_elections",
     }),
   );
 }

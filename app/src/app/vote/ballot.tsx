@@ -906,16 +906,12 @@ export default function VoteBallotScreen() {
                       );
                       return;
                     }
-                    const station =
-                      ballotData?.electionType ||
-                      ballotData?.pollingStations?.[0]?.name ||
-                      pollingStation ||
-                      homeUnitCode ||
-                      undefined;
+                    // UTGSU uses home association as the virtual polling station.
+                    // Do not pass "UTGSU" here — that collapsed all faculty filters.
                     void (async () => {
                       try {
                         const token = await getToken();
-                        await submit(voterKey, station ?? undefined, {
+                        await submit(voterKey, homeUnitCode ?? undefined, {
                           accessToken: token,
                           matNumber: matNumber || undefined,
                         });

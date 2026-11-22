@@ -1,16 +1,15 @@
 import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { getHomeUnit, setHomeUnit } from "@/lib/storage";
 
-const VALID = new Set(
-  HOME_ASSOCIATIONS.map((a) => a.code.trim().toUpperCase()),
-);
-
 export function normalizeHomeUnit(
   value: string | null | undefined,
 ): string | null {
   const code = (value || "").trim().toUpperCase();
-  if (!code || !VALID.has(code)) return null;
-  return code;
+  if (!code) return null;
+  const match = HOME_ASSOCIATIONS.find(
+    (a) => a.code.trim().toUpperCase() === code,
+  );
+  return match ? match.code : null;
 }
 
 /** Read home association from Clerk unsafeMetadata. */

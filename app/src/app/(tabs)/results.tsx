@@ -38,7 +38,10 @@ import type { Candidate } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
+import {
+  HOME_ASSOCIATIONS,
+  utgsuStationForHome,
+} from "@/constants/homeAssociations";
 import { isUtgsuUnion } from "@/lib/electionIsolation";
 import {
   BAR_FADE_LOCATIONS,
@@ -69,7 +72,7 @@ const CHART_VIEWS: {
   { id: "bars", label: "Race bars", icon: BarChart3 },
   { id: "compare", label: "Compare", icon: Columns3 },
   { id: "donut", label: "Donut", icon: ChartPie },
-  { id: "seats", label: "Seats", icon: Trophy },
+  { id: "seats", label: "Positions", icon: Trophy },
 ];
 
 const normalizeLocationName = (value: string) =>
@@ -86,12 +89,22 @@ function votesForHomeFilter(
   if (filterValue === "all") return candidate.votes;
   const byStation = candidate.votesByStation;
   if (!byStation) return 0;
-  if (typeof byStation[filterValue] === "number") {
-    return byStation[filterValue]!;
+
+  // Association filter (ITCA) → campus station (SITC); shared stations
+  // (SSA/SoSHSA → SAS, UNIGAMSA/SAPEH/UTG-NSA → SMAHS) share totals.
+  const campus = utgsuStationForHome(filterValue);
+  const keysToTry = campus
+    ? [campus, filterValue]
+    : [filterValue];
+
+  for (const key of keysToTry) {
+    if (typeof byStation[key] === "number") return byStation[key]!;
   }
-  const want = normalizeLocationName(filterValue);
-  for (const [key, n] of Object.entries(byStation)) {
-    if (normalizeLocationName(key) === want) return n;
+  for (const key of keysToTry) {
+    const want = normalizeLocationName(key);
+    for (const [station, n] of Object.entries(byStation)) {
+      if (normalizeLocationName(station) === want) return n;
+    }
   }
   return 0;
 }
@@ -349,7 +362,7 @@ function SeatsView({
               key={party.name}
               onPress={() => onSelectParty(party.name)}
               accessibilityRole="radio"
-              accessibilityLabel={`${party.name} seats`}
+              accessibilityLabel={`${party.name} positions`}
               accessibilityState={{ selected: active }}
               style={{
                 flexDirection: "row",
@@ -404,7 +417,7 @@ function SeatsView({
                     color: colors.mutedForeground,
                   }}
                 >
-                  {party.seats} seat{party.seats === 1 ? "" : "s"}
+                  {party.seats} position{party.seats === 1 ? "" : "s"}
                 </AppText>
               </View>
               <AppText
@@ -458,7 +471,7 @@ function SeatsView({
               color: activeColor,
             }}
           >
-            {winners.length} seat{winners.length === 1 ? "" : "s"}
+            {winners.length} position{winners.length === 1 ? "" : "s"}
           </AppText>
         </View>
 
@@ -470,7 +483,7 @@ function SeatsView({
                 color: colors.mutedForeground,
               }}
             >
-              No seats yet for {selectedParty}.
+              No positions yet for {selectedParty}.
             </AppText>
           </View>
         ) : (
@@ -1399,7 +1412,7 @@ export default function ResultsScreen() {
       : campPair.left;
 
   const seatsLabel =
-    electionStatus === "final" ? "Seats won" : "Seats leading";
+    electionStatus === "final" ? "Positions won" : "Positions leading";
 
   const donutTitle =
     selectedPosition === "all"
@@ -1495,7 +1508,7 @@ export default function ResultsScreen() {
                     color: colors.mutedForeground,
                   }}
                 >
-                  Seat standings will appear once parties are contesting races.
+                  Position standings will appear once parties are contesting races.
                 </AppText>
               )
             ) : null}

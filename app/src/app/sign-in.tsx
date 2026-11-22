@@ -40,7 +40,7 @@ import {
   toProductionEmail,
   UTG_EMAIL_DOMAIN,
 } from "@/lib/auth";
-import { recordAppSignup } from "@/lib/api";
+import { recordAppSignupWithTokenRetry } from "@/lib/api";
 import {
   backfillHomeUnitToClerk,
   homeUnitFromClerkMetadata,
@@ -169,16 +169,13 @@ export default function SignInScreen() {
           await syncProfile();
           try {
             const home = await getHomeUnit();
-            let token: string | null = null;
-            for (let i = 0; i < 6 && !token; i++) {
-              token = await getToken();
-              if (!token) await new Promise((r) => setTimeout(r, 250));
-            }
-            if (token && home) {
-              await recordAppSignup({ accessToken: token, homeUnit: home });
-            }
+            await recordAppSignupWithTokenRetry({
+              getToken,
+              homeUnit: home,
+            });
           } catch {
             // Don't block entering the app if the count request fails.
+            // Home catch-up will retry once the session is ready.
           }
           navigateAfterAuth();
         },
