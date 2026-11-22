@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
   // No uploaded logo — use bundled Alliance/Coalition art when available.
   const fallback = camp?.name ? partyProfileSrc(camp.name) : null;
   if (fallback) {
-    return withCors(req, Response.redirect(new URL(fallback, req.url), 302));
+    return mediaResponse(req, fallback, "image/png");
   }
 
   // Association / Independent with no logo: tiny transparent PNG (no broken icon).

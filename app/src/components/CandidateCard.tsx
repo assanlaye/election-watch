@@ -191,19 +191,22 @@ function CandidateCardComponent({
         <View className="flex-row items-start justify-between gap-2">
           <View className="min-w-0 flex-1" style={{ gap: 2 }}>
             <AppText
-              numberOfLines={1}
-              className="text-base"
+              numberOfLines={2}
               style={{
                 fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 14,
+                lineHeight: 18,
                 color: colors.foreground,
               }}
             >
               {candidate.name}
             </AppText>
             <AppText
-              className="text-sm"
+              numberOfLines={1}
               style={{
                 fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 11,
+                lineHeight: 14,
                 color: colors.foreground,
               }}
             >

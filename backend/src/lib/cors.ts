@@ -71,9 +71,20 @@ export function corsHeaders(req: NextRequest) {
 }
 
 export function withCors(req: NextRequest, res: Response) {
-  const headers = corsHeaders(req);
-  headers.forEach((value, key) => res.headers.set(key, value));
-  return res;
+  const cors = corsHeaders(req);
+  // Redirect / opaque responses have immutable headers — rebuild instead of set().
+  try {
+    cors.forEach((value, key) => res.headers.set(key, value));
+    return res;
+  } catch {
+    const merged = new Headers(res.headers);
+    cors.forEach((value, key) => merged.set(key, value));
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: merged,
+    });
+  }
 }
 
 export function preflight(req: NextRequest) {

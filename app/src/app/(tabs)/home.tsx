@@ -710,7 +710,6 @@ export default function HomeScreen() {
                 </AppText>
                 <Pressable
                   onPress={() => router.push("/candidates")}
-                  className="flex-row items-center gap-0.5"
                   hitSlop={8}
                 >
                   <AppText
@@ -722,7 +721,6 @@ export default function HomeScreen() {
                   >
                     View all
                   </AppText>
-                  <ChevronRight size={18} color={accent} />
                 </Pressable>
               </View>
               <View style={{ gap: 12 }}>

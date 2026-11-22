@@ -29,9 +29,13 @@ export const PARTY_COLOR_BY_NAME: Record<string, string> = {
   "Team Red": TEAM_RED,
   "Team Blue": TEAM_BLUE,
   "Team Dynamic": TEAM_RED,
+  DYNAMIC: TEAM_RED,
+  Dynamic: TEAM_RED,
   "Team Alliance": TEAM_RED,
   "Innovation and Excellence": TEAM_BLUE,
   "Innovation and Excellence Team": TEAM_BLUE,
+  IE: TEAM_BLUE,
+  Excellence: TEAM_BLUE,
 };
 
 /**

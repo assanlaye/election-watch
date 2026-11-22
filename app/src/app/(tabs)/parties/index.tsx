@@ -99,12 +99,17 @@ export default function PartiesScreen() {
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
       if (isForeignPartyForUnion(electionType, camp.name)) continue;
       const key = camp.name.toLowerCase();
-      // Prefer bundled logos; API always sends a relative /api/.../logo path
-      // which fails on device unless rewritten to the backend absolute URL.
+      // Bundled logos (Alliance/Coalition) win. Otherwise, if we know a brand
+      // color, skip the API "logo" — associations often get a 1×1 transparent PNG.
       const local = localPartyLogo(camp.name, camp.shortName, camp.id);
+      const brandColor =
+        getPartyColor(camp.name) ||
+        getPartyColor(camp.shortName) ||
+        camp.color ||
+        undefined;
       const logo: PartyLogo | undefined = local
         ? local
-        : camp.logoDataUrl
+        : !brandColor && camp.logoDataUrl
           ? { uri: absolutePhotoUri(camp.logoDataUrl) }
           : undefined;
       map.set(key, {
@@ -112,9 +117,7 @@ export default function PartiesScreen() {
         name: camp.name,
         shortName: camp.shortName || toShortName(camp.name),
         logo,
-        // Name wins over stored camp.color so slate colors never drift.
-        placeholderBg:
-          getPartyColor(camp.name) || camp.color || undefined,
+        placeholderBg: brandColor,
         placeholderText: camp.shortName || camp.name,
       });
     }

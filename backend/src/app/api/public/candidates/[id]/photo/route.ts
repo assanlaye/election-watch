@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 
-import { preflight, withCors } from "@/lib/cors";
+import { preflight } from "@/lib/cors";
 import {
   seedPhotoFor,
   UNKNOWN_AVATAR,
@@ -29,5 +29,5 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
   // No upload — fall back to bundled portrait or unknown avatar (never 404).
   const fallback =
     (candidate?.name ? seedPhotoFor(candidate.name) : null) || UNKNOWN_AVATAR;
-  return withCors(req, Response.redirect(new URL(fallback, req.url), 302));
+  return mediaResponse(req, fallback, "image/jpeg");
 }
