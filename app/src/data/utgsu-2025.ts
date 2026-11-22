@@ -486,8 +486,28 @@ const STATION_KEYS = [
   "Brikama",
 ] as const;
 
+/** Map 2025 polling centres onto home-association filter codes where possible. */
+const STATION_TO_HOME: Record<string, string> = {
+  ITCA: "ITCA",
+  AESSA: "AESSA",
+  EDUSA: "EDUSA",
+  SMASH: "UNIGAMSA",
+  "SBPA 1": "ECOMANSA",
+  "SBPA 2": "ECOMANSA",
+  "SAS 1": "SoSHSA",
+  "SAS 2": "SoSHSA",
+  GTTI: "AESA",
+};
+
 const candidates2025: Candidate[] = RAW.map((row) => {
   const votes = sumStations(row.stations);
+  const votesByStation: Record<string, number> = {};
+  for (const [station, n] of Object.entries(row.stations)) {
+    if (!n) continue;
+    votesByStation[station] = (votesByStation[station] ?? 0) + n;
+    const home = STATION_TO_HOME[station];
+    if (home) votesByStation[home] = (votesByStation[home] ?? 0) + n;
+  }
   return {
     id: `2025-${slug(row.position)}-${slug(row.name)}`,
     name: row.name,
@@ -499,6 +519,7 @@ const candidates2025: Candidate[] = RAW.map((row) => {
     shortManifesto: `${row.party} candidate for ${row.position} (UTGSU 2025).`,
     manifesto: `${row.name} contested the ${row.position} race for ${row.party} in the 2025 UTGSU election.`,
     votes,
+    votesByStation,
     year: "2025",
   };
 });

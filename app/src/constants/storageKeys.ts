@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   ballotStation: "election_watch_ballot_station_v3",
   /** Saved cast selections (position → candidateId) for read-only Review. */
   ballotSelections: "election_watch_ballot_selections_v2",
+  /** In-progress ballot draft (selections + step) so remounts don't snap to 8%. */
+  ballotDraft: "election_watch_ballot_draft_v1",
   /** Confirmed home association for casting (e.g. ITCA). */
   homeUnit: "election_watch_home_unit_v1",
   /** Timestamp when the user dismissed the PWA install prompt. */

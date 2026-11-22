@@ -79,6 +79,41 @@ export async function setBallotSelections(
   );
 }
 
+export type BallotDraft = {
+  selections: Record<string, string>;
+  positionIndex: number;
+};
+
+/** Mid-vote draft — survives remount / election re-resolve races. */
+export async function getBallotDraft(): Promise<BallotDraft | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.ballotDraft);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BallotDraft>;
+    if (!parsed || typeof parsed !== "object") return null;
+    const selections: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed.selections ?? {})) {
+      if (typeof v === "string" && v.trim()) selections[k] = v;
+    }
+    const positionIndex = Math.max(
+      0,
+      Math.floor(Number(parsed.positionIndex) || 0),
+    );
+    if (!Object.keys(selections).length && positionIndex === 0) return null;
+    return { selections, positionIndex };
+  } catch {
+    return null;
+  }
+}
+
+export async function setBallotDraft(draft: BallotDraft): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEYS.ballotDraft, JSON.stringify(draft));
+}
+
+export async function clearBallotDraft(): Promise<void> {
+  await AsyncStorage.removeItem(STORAGE_KEYS.ballotDraft);
+}
+
 export async function getHomeUnit(): Promise<string | null> {
   return AsyncStorage.getItem(STORAGE_KEYS.homeUnit);
 }
@@ -93,6 +128,7 @@ export async function clearCastFlags(): Promise<void> {
     STORAGE_KEYS.ballotCast,
     STORAGE_KEYS.ballotStation,
     STORAGE_KEYS.ballotSelections,
+    STORAGE_KEYS.ballotDraft,
   ]);
 }
 
@@ -103,6 +139,7 @@ export async function clearBallotCast(): Promise<void> {
     STORAGE_KEYS.ballotCast,
     STORAGE_KEYS.ballotStation,
     STORAGE_KEYS.ballotSelections,
+    STORAGE_KEYS.ballotDraft,
   ]);
 }
 

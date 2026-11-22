@@ -21,6 +21,7 @@ export function OPTIONS(req: NextRequest) {
 function emptyTallies(): Tallies {
   return {
     votesByCandidate: {},
+    votesByCandidateByStation: {},
     totalsByStationName: {},
     totalsByStationId: {},
     ballotCount: 0,
@@ -36,10 +37,26 @@ function talliesFromSnapshot(raw: string | null | undefined): {
   try {
     const snap = JSON.parse(raw) as Partial<UserAppData> & {
       ballotCount?: number;
+      candidates?: Array<{
+        id?: string;
+        votes?: number;
+        votesByStation?: Record<string, number>;
+      }>;
     };
     const votesByCandidate: Record<string, number> = {};
+    const votesByCandidateByStation: Record<
+      string,
+      Record<string, number>
+    > = {};
     for (const c of snap.candidates ?? []) {
-      if (c?.id) votesByCandidate[c.id] = Number(c.votes) || 0;
+      if (!c?.id) continue;
+      votesByCandidate[c.id] = Number(c.votes) || 0;
+      for (const [station, n] of Object.entries(c.votesByStation ?? {})) {
+        const votes = Number(n) || 0;
+        if (votes <= 0) continue;
+        const bucket = (votesByCandidateByStation[station] ??= {});
+        bucket[c.id] = votes;
+      }
     }
     const ballotCount =
       Number(snap.recordedTotalVotes) || Number(snap.ballotCount) || 0;
@@ -50,6 +67,7 @@ function talliesFromSnapshot(raw: string | null | undefined): {
     return {
       tallies: {
         votesByCandidate,
+        votesByCandidateByStation,
         totalsByStationName: snap.approvedStationVoteTotalsByName ?? {},
         totalsByStationId: {},
         ballotCount:
@@ -107,6 +125,18 @@ async function buildAppData(params: {
         } else {
           tallies = await aggregateLiveTallies(election.id);
         }
+      }
+      // Older snapshots omit per-station candidate votes — fill from live ballots.
+      if (Object.keys(tallies.votesByCandidateByStation).length === 0) {
+        const live = await aggregateLiveTallies(election.id);
+        tallies = {
+          ...tallies,
+          votesByCandidateByStation: live.votesByCandidateByStation,
+          totalsByStationName:
+            Object.keys(live.totalsByStationName).length > 0
+              ? live.totalsByStationName
+              : tallies.totalsByStationName,
+        };
       }
     } else {
       tallies = await aggregateLiveTallies(election.id);

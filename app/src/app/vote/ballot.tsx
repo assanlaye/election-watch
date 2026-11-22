@@ -38,6 +38,16 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { useBallotStore } from "@/store/ballotStore";
 import { usePublicStore } from "@/store/publicStore";
 
+function hasSelectionFor(
+  map: Record<string, string>,
+  position: string,
+) {
+  return (
+    Boolean(map[position]) ||
+    Object.keys(map).some((k) => positionsMatch(k, position))
+  );
+}
+
 export default function VoteBallotScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -264,27 +274,64 @@ export default function VoteBallotScreen() {
   };
 
   const onVoteFor = (candidateId: string) => {
-    if (!currentPosition) return;
-    selectCandidate(currentPosition, candidateId);
+    // Always read fresh store state — stale closures were a source of
+    // skipped advances when the ballot remounted mid-vote.
+    const store = useBallotStore.getState();
+    if (store.cast) return;
+    const idx = store.positionIndex;
+    const position = ballotPositions[idx];
+    if (!position) return;
+
+    selectCandidate(position, candidateId);
     const nextSelections = {
-      ...selections,
-      [currentPosition]: candidateId,
+      ...store.selections,
+      [position]: candidateId,
     };
     const allChosen =
       ballotPositions.length > 0 &&
-      ballotPositions.every((pos) => {
-        if (nextSelections[pos]) return true;
-        return Object.keys(nextSelections).some((k) => positionsMatch(k, pos));
-      });
+      ballotPositions.every((pos) => hasSelectionFor(nextSelections, pos));
     // Only open Review when every contested seat has a choice.
     if (allChosen) {
       goReview();
       return;
     }
-    if (positionIndex < ballotPositions.length - 1) {
-      setPositionIndex(positionIndex + 1);
+    const nextOpen = ballotPositions.findIndex(
+      (pos, i) => i > idx && !hasSelectionFor(nextSelections, pos),
+    );
+    if (nextOpen >= 0) {
+      setPositionIndex(nextOpen);
+      return;
+    }
+    if (idx < ballotPositions.length - 1) {
+      setPositionIndex(idx + 1);
     }
   };
+
+  // Recover from a mid-vote snap-back to step 1 (~8%) when draft selections
+  // still exist (async election re-resolve / remount races).
+  useEffect(() => {
+    if (phase !== "ballot" || cast || ballotPositions.length < 2) return;
+    if (positionIndex !== 0) return;
+    if (!Object.keys(selections).length) return;
+    const firstOpen = ballotPositions.findIndex(
+      (pos) => !hasSelectionFor(selections, pos),
+    );
+    if (firstOpen > 0) {
+      setPositionIndex(firstOpen);
+      return;
+    }
+    if (firstOpen < 0) {
+      goReview();
+    }
+  }, [
+    ballotPositions,
+    cast,
+    goReview,
+    phase,
+    positionIndex,
+    selections,
+    setPositionIndex,
+  ]);
 
   const onShare = async () => {
     try {

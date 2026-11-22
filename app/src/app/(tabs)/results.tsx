@@ -38,6 +38,7 @@ import type { Candidate } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { isUtgsuUnion } from "@/lib/electionIsolation";
 import {
   BAR_FADE_LOCATIONS,
@@ -76,6 +77,24 @@ const normalizeLocationName = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+
+/** Votes for a candidate from a given home association / station filter. */
+function votesForHomeFilter(
+  candidate: Candidate,
+  filterValue: string,
+): number {
+  if (filterValue === "all") return candidate.votes;
+  const byStation = candidate.votesByStation;
+  if (!byStation) return 0;
+  if (typeof byStation[filterValue] === "number") {
+    return byStation[filterValue]!;
+  }
+  const want = normalizeLocationName(filterValue);
+  for (const [key, n] of Object.entries(byStation)) {
+    if (normalizeLocationName(key) === want) return n;
+  }
+  return 0;
+}
 
 function shortPosition(position: string) {
   return position
@@ -526,14 +545,12 @@ function SeatsView({
 function RaceBarsView({
   visiblePositions,
   candidates,
-  selectedStationConfig,
   displayProgress,
   colors,
   animKey,
 }: {
   visiblePositions: string[];
   candidates: Candidate[];
-  selectedStationConfig: { value: string; label: string };
   displayProgress: number;
   colors: ReturnType<typeof useThemeColors>["colors"];
   animKey: string;
@@ -543,13 +560,6 @@ function RaceBarsView({
       {visiblePositions.map((position, posIndex) => {
         const positionCandidates = candidates
           .filter((c) => positionsMatch(c.position, position))
-          .filter((candidate) => {
-            if (selectedStationConfig.value === "all") return true;
-            return (
-              normalizeLocationName(candidate.faculty) ===
-              normalizeLocationName(selectedStationConfig.value)
-            );
-          })
           .sort((a, b) => b.votes - a.votes);
         const totalVotes = positionCandidates.reduce(
           (sum, c) => sum + c.votes,
@@ -1201,7 +1211,18 @@ export default function ResultsScreen() {
 
   const animKey = `${selectedYear}-${selectedPosition}-${selectedStation}-${chartView}-${animTick}`;
 
+  // UTGSU: faculties = home associations students pick at signup (ITCA, …).
   const pollingStationOptions = useMemo(() => {
+    if (showFacultyFilter) {
+      return [
+        { value: "all", label: "All Faculties" },
+        ...HOME_ASSOCIATIONS.map((assoc) => ({
+          value: assoc.code,
+          label: assoc.label,
+        })),
+      ];
+    }
+
     const stationLabels =
       adminPollingStations.length > 0
         ? adminPollingStations.map((station) => station.name)
@@ -1215,7 +1236,7 @@ export default function ResultsScreen() {
       { value: "all", label: "All Faculties" },
       ...uniqueStationLabels.map((label) => ({ value: label, label })),
     ];
-  }, [adminPollingStations, candidates]);
+  }, [adminPollingStations, candidates, showFacultyFilter]);
 
   const orderedPositions = useMemo(
     () =>
@@ -1229,15 +1250,23 @@ export default function ResultsScreen() {
       ) ?? { value: "all", label: "All Faculties" })
     : { value: "all", label: "All Faculties" };
 
+  // Keep every candidate; when a home association is selected, show only
+  // votes cast by students from that association (UTGSU faculty filter).
   const filteredCandidates = useMemo(() => {
-    return candidates.filter((candidate) => {
-      if (selectedStationConfig.value === "all") return true;
-      return (
+    const filter = selectedStationConfig.value;
+    if (filter === "all") return candidates;
+    if (showFacultyFilter) {
+      return candidates.map((candidate) => ({
+        ...candidate,
+        votes: votesForHomeFilter(candidate, filter),
+      }));
+    }
+    return candidates.filter(
+      (candidate) =>
         normalizeLocationName(candidate.faculty) ===
-        normalizeLocationName(selectedStationConfig.value)
-      );
-    });
-  }, [candidates, selectedStationConfig.value]);
+        normalizeLocationName(filter),
+    );
+  }, [candidates, selectedStationConfig.value, showFacultyFilter]);
 
   const visiblePositions =
     selectedPosition === "all"
@@ -1422,8 +1451,7 @@ export default function ResultsScreen() {
             {chartView === "bars" ? (
               <RaceBarsView
                 visiblePositions={visiblePositions}
-                candidates={candidates}
-                selectedStationConfig={selectedStationConfig}
+                candidates={filteredCandidates}
                 displayProgress={displayProgress}
                 colors={colors}
                 animKey={animKey}

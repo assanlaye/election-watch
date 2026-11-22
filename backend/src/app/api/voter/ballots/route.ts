@@ -395,15 +395,18 @@ export async function POST(req: NextRequest) {
     signupUserId = `vk:${voterKeyHash.slice(0, 32)}`;
   }
 
-  // Campus / association elections (e.g. ITCA) use the union code as the
-  // single polling station name — not a free-form client label.
-  const unionStation =
-    (election.type || election.title || "").trim() || null;
-  const requestedName =
-    unionStation ||
-    parsed.data.stationName?.trim() ||
-    parsed.data.homeUnit?.trim() ||
-    null;
+  // Association races (ITCA, …): one station named after the union.
+  // UTGSU: station = voter's home association so Results can filter by faculty.
+  const typeCode = (election.type || election.title || "").trim();
+  const isUtgsu = typeCode.toUpperCase() === "UTGSU";
+  const requestedName = isUtgsu
+    ? parsed.data.homeUnit?.trim() ||
+      parsed.data.stationName?.trim() ||
+      null
+    : typeCode ||
+      parsed.data.stationName?.trim() ||
+      parsed.data.homeUnit?.trim() ||
+      null;
 
   let station =
     (parsed.data.stationId

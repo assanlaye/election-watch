@@ -24,6 +24,8 @@ export interface Candidate {
   shortManifesto: string;
   achievements?: CandidateAchievement[];
   votes: number;
+  /** Votes from each home association / polling station (UTGSU faculty filter). */
+  votesByStation?: Record<string, number>;
   year: string;
   /** Sole candidate for the seat — shown on Candidates/Results, not on the ballot. */
   unopposed?: boolean;

@@ -83,6 +83,8 @@ type PublicCandidate = {
   shortManifesto: string;
   achievements?: unknown[];
   votes: number;
+  /** Votes cast from each home-association / polling station. */
+  votesByStation?: Record<string, number>;
   year: string;
   /** Sole candidate for the seat — not shown on the vote ballot. */
   unopposed?: boolean;
@@ -114,6 +116,8 @@ type PublicCamp = {
 
 export type Tallies = {
   votesByCandidate: Record<string, number>;
+  /** Per polling-station (home association) candidate vote counts. */
+  votesByCandidateByStation: Record<string, Record<string, number>>;
   totalsByStationName: Record<string, number>;
   totalsByStationId: Record<string, number>;
   ballotCount: number;
@@ -403,6 +407,7 @@ export function tallyBallots(
   const perCaps = options?.perStationCaps ?? {};
   const stationTaken: Record<string, number> = {};
   const votesByCandidate: Record<string, number> = {};
+  const votesByCandidateByStation: Record<string, Record<string, number>> = {};
   const totalsByStationName: Record<string, number> = {};
   const totalsByStationId: Record<string, number> = {};
   const includedBallotIds: string[] = [];
@@ -426,20 +431,24 @@ export function tallyBallots(
 
     const selections = parseSelections(ballot.selectionsJson);
     const candidateIds = [...new Set(Object.values(selections).filter(Boolean))];
+    const stationName = ballot.station.name;
+    const stationVotes = (votesByCandidateByStation[stationName] ??= {});
     for (const candidateId of candidateIds) {
       votesByCandidate[candidateId] = (votesByCandidate[candidateId] ?? 0) + 1;
+      stationVotes[candidateId] = (stationVotes[candidateId] ?? 0) + 1;
     }
 
     stationTaken[ballot.stationId] = taken + 1;
     totalsByStationId[ballot.stationId] =
       (totalsByStationId[ballot.stationId] ?? 0) + 1;
-    totalsByStationName[ballot.station.name] =
-      (totalsByStationName[ballot.station.name] ?? 0) + 1;
+    totalsByStationName[stationName] =
+      (totalsByStationName[stationName] ?? 0) + 1;
     includedBallotIds.push(ballot.id);
   }
 
   return {
     votesByCandidate,
+    votesByCandidateByStation,
     totalsByStationName,
     totalsByStationId,
     ballotCount: includedBallotIds.length,
@@ -471,6 +480,7 @@ export async function aggregateLiveTallies(
     withDb(async (db) => {
       const rows = await db.$queryRaw<
         {
+          kind: string;
           candidateId: string | null;
           votes: number;
           stationId: string | null;
@@ -495,6 +505,17 @@ export async function aggregateLiveTallies(
           WHERE sel.value IS NOT NULL AND sel.value <> ''
           GROUP BY sel.value
         ),
+        votes_by_station AS (
+          SELECT
+            COALESCE(ps.name, s."stationId") AS "stationName",
+            sel.value AS "candidateId",
+            COUNT(*)::int AS votes
+          FROM scoped s
+          LEFT JOIN "PollingStation" ps ON ps.id = s."stationId",
+          LATERAL jsonb_each_text(s."selectionsJson"::jsonb) AS sel
+          WHERE sel.value IS NOT NULL AND sel.value <> ''
+          GROUP BY 1, 2
+        ),
         by_station AS (
           SELECT
             s."stationId",
@@ -505,6 +526,7 @@ export async function aggregateLiveTallies(
           GROUP BY s."stationId", ps.name
         )
         SELECT
+          'vote'::text AS kind,
           v."candidateId",
           v.votes,
           NULL::text AS "stationId",
@@ -515,6 +537,18 @@ export async function aggregateLiveTallies(
         CROSS JOIN totals t
         UNION ALL
         SELECT
+          'station_vote'::text,
+          vs."candidateId",
+          vs.votes,
+          NULL::text,
+          vs."stationName",
+          NULL::int,
+          t."ballotCount"
+        FROM votes_by_station vs
+        CROSS JOIN totals t
+        UNION ALL
+        SELECT
+          'station'::text,
           NULL::text,
           0,
           bs."stationId",
@@ -524,23 +558,35 @@ export async function aggregateLiveTallies(
         FROM by_station bs
         CROSS JOIN totals t
         UNION ALL
-        SELECT NULL, 0, NULL, NULL, NULL, t."ballotCount"
+        SELECT 'empty'::text, NULL, 0, NULL, NULL, NULL, t."ballotCount"
         FROM totals t
         WHERE NOT EXISTS (SELECT 1 FROM votes)
           AND NOT EXISTS (SELECT 1 FROM by_station)
       `;
 
       const votesByCandidate: Record<string, number> = {};
+      const votesByCandidateByStation: Record<
+        string,
+        Record<string, number>
+      > = {};
       const totalsByStationId: Record<string, number> = {};
       const totalsByStationName: Record<string, number> = {};
       let ballotCount = 0;
 
       for (const row of rows) {
         ballotCount = row.ballotCount;
-        if (row.candidateId) {
+        if (row.kind === "vote" && row.candidateId) {
           votesByCandidate[row.candidateId] = row.votes;
         }
-        if (row.stationId) {
+        if (
+          row.kind === "station_vote" &&
+          row.candidateId &&
+          row.stationName
+        ) {
+          const bucket = (votesByCandidateByStation[row.stationName] ??= {});
+          bucket[row.candidateId] = row.votes;
+        }
+        if (row.kind === "station" && row.stationId) {
           totalsByStationId[row.stationId] = row.stationBallots ?? 0;
           const name = row.stationName || row.stationId;
           totalsByStationName[name] = row.stationBallots ?? 0;
@@ -549,6 +595,7 @@ export async function aggregateLiveTallies(
 
       return {
         votesByCandidate,
+        votesByCandidateByStation,
         totalsByStationId,
         totalsByStationName,
         ballotCount,
@@ -603,6 +650,7 @@ export function talliesFromRelease(
   if (!release) {
     return {
       votesByCandidate: {},
+      votesByCandidateByStation: {},
       totalsByStationName: {},
       totalsByStationId: {},
       ballotCount: 0,
@@ -767,6 +815,16 @@ export function projectUserAppData(
         shortManifesto: c.shortManifesto,
         achievements,
         votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
+        votesByStation: revealVotes
+          ? Object.fromEntries(
+              Object.entries(tallies.votesByCandidateByStation || {}).map(
+                ([station, byCandidate]) => [
+                  station,
+                  byCandidate[c.id] ?? 0,
+                ],
+              ).filter(([, n]) => (n as number) > 0),
+            )
+          : undefined,
         year: formatYearLevel(c.yearLevel),
         unopposed: Boolean(c.unopposed),
       };
