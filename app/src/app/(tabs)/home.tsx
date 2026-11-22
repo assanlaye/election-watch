@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Pressable,
   ScrollView,
@@ -230,29 +237,26 @@ export default function HomeScreen() {
   }, [hydrateBallot, user]);
 
   // One-vote rule follows the server: wipe unlocks Vote; a real ballot stays Voted.
-  useEffect(() => {
+  // Keep getToken out of effect deps — its identity churn was re-firing sync and
+  // wiping mid-ballot drafts (progress jumping back to step 1 / ~8%).
+  const syncCast = useEffectEvent(async () => {
     if (!isOnline || !electionId || !voterKey) return;
-    void (async () => {
-      try {
-        const token = await getToken();
-        await syncCastFromServer({
-          electionId,
-          voterKey,
-          matNumber: matNumber || undefined,
-          accessToken: token,
-        });
-      } catch {
-        // Keep local state on failure.
-      }
-    })();
-  }, [
-    isOnline,
-    electionId,
-    voterKey,
-    matNumber,
-    getToken,
-    syncCastFromServer,
-  ]);
+    try {
+      const token = await getToken();
+      await syncCastFromServer({
+        electionId,
+        voterKey,
+        matNumber: matNumber || undefined,
+        accessToken: token,
+      });
+    } catch {
+      // Keep local state on failure.
+    }
+  });
+
+  useEffect(() => {
+    void syncCast();
+  }, [isOnline, electionId, voterKey, matNumber, syncCastFromServer]);
 
   // Catch signups whose post-OTP count call raced the session token.
   useEffect(() => {

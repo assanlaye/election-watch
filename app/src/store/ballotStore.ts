@@ -373,15 +373,19 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       });
 
       if (!mine) {
-        // Server has no ballot for this voter (e.g. wiped for retest).
-        await clearCastFlags();
-        set({
-          cast: false,
-          selections: {},
-          positionIndex: 0,
-          phase: "ballot",
-          submitError: null,
-        });
+        // No server ballot is normal while drafting. Only wipe local state when
+        // unlocking a previously cast vote (admin wipe / retest) — never reset
+        // mid-ballot progress (positionIndex / selections).
+        if (get().cast) {
+          await clearCastFlags();
+          set({
+            cast: false,
+            selections: {},
+            positionIndex: 0,
+            phase: "ballot",
+            submitError: null,
+          });
+        }
         return;
       }
 

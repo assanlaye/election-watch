@@ -227,16 +227,17 @@ export default function VoteBallotScreen() {
   }, [candidates, electionType]);
 
   const currentPosition = ballotPositions[positionIndex];
-  const positionCandidates = useMemo(
-    () =>
-      currentPosition
-        ? candidates.filter(
-            (c) =>
-              positionsMatch(c.position, currentPosition) && !c.unopposed,
-          )
-        : [],
-    [candidates, currentPosition],
-  );
+  const positionCandidates = useMemo(() => {
+    if (!currentPosition) return [];
+    return candidates
+      .filter(
+        (c) =>
+          positionsMatch(c.position, currentPosition) && !c.unopposed,
+      )
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      );
+  }, [candidates, currentPosition]);
 
   // Hooks must run unconditionally (before phase early returns).
   const [listHeight, setListHeight] = useState(0);
