@@ -12,6 +12,8 @@ export const STORAGE_KEYS = {
   ballotDraft: "election_watch_ballot_draft_v1",
   /** Confirmed home association for casting (e.g. ITCA). */
   homeUnit: "election_watch_home_unit_v1",
+  /** ITCA academic program (CS / IS / TELECOM) for virtual polling station. */
+  itcaProgram: "election_watch_itca_program_v1",
   /** Timestamp when the user dismissed the PWA install prompt. */
   pwaInstallDismissed: "election_watch_pwa_install_dismissed_v1",
   /** Timestamp when the user dismissed the notification enable soft prompt. */

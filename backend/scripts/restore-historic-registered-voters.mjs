@@ -10,6 +10,7 @@ const prisma = new PrismaClient();
 const HISTORIC = [
   { type: "UTGSU", year: "2026", registeredVoters: 5200 },
   { type: "UTGSU", year: "2025", registeredVoters: 4500 },
+  { type: "ITCA", year: "2026", registeredVoters: 313 },
 ];
 
 async function main() {
@@ -25,16 +26,6 @@ async function main() {
     console.log(`${u.type} ${u.year} → ${u.registeredVoters} (rows ${r.count})`);
   }
 
-  const itca = await prisma.election.findFirst({
-    where: {
-      year: "2026",
-      OR: [{ type: "ITCA" }, { title: "ITCA" }],
-    },
-    select: { id: true, registeredVoters: true, status: true },
-  });
-  console.log(
-    `ITCA 2026 registeredVoters=${itca?.registeredVoters ?? "missing"} status=${itca?.status ?? "?"}`,
-  );
 }
 
 main()

@@ -122,6 +122,14 @@ export async function setHomeUnit(code: string): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.homeUnit, code);
 }
 
+export async function getItcaProgram(): Promise<string | null> {
+  return AsyncStorage.getItem(STORAGE_KEYS.itcaProgram);
+}
+
+export async function setItcaProgram(code: string): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEYS.itcaProgram, code);
+}
+
 /** Clears local cast lock + saved selections (keeps home association). */
 export async function clearCastFlags(): Promise<void> {
   await AsyncStorage.multiRemove([

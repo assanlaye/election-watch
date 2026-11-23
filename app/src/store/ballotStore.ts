@@ -1,6 +1,9 @@
 import { create } from "zustand";
 
-import { utgsuStationForHome } from "@/constants/homeAssociations";
+import {
+  normalizeItcaProgram,
+  utgsuStationForHome,
+} from "@/constants/homeAssociations";
 import {
   castBallot,
   fetchEligibleElections,
@@ -18,10 +21,12 @@ import {
   getBallotDraft,
   getBallotSelections,
   getHomeUnit,
+  getItcaProgram,
   setBallotCast,
   setBallotDraft,
   setBallotSelections,
   setHomeUnit as persistHomeUnit,
+  setItcaProgram as persistItcaProgram,
 } from "@/lib/storage";
 import { notifyVoteRecorded } from "@/lib/voteNotification";
 import { syncWebPushHomeUnit } from "@/lib/webPush";
@@ -65,6 +70,8 @@ function resolveElectionId(
 type BallotStore = {
   pollingStation: string | null;
   homeUnitCode: string | null;
+  /** ITCA academic program code (CS / IS / TELECOM) used as polling station. */
+  itcaProgram: string | null;
   electionId: string | null;
   /** Union the user started Vote from on Home (e.g. ITCA) — skips the chooser. */
   targetElectionType: string | null;
@@ -82,6 +89,7 @@ type BallotStore = {
   reset: () => void;
   setTargetElectionType: (type: string | null) => void;
   setStation: (station: string, homeUnit: string) => void;
+  setItcaProgram: (code: string) => void;
   setElectionId: (electionId: string) => void;
   loadEligibleElections: () => Promise<void>;
   selectCandidate: (position: string, candidateId: string) => void;
@@ -111,6 +119,7 @@ type BallotStore = {
 const initial = {
   pollingStation: null as string | null,
   homeUnitCode: null as string | null,
+  itcaProgram: null as string | null,
   electionId: null as string | null,
   targetElectionType: null as string | null,
   eligibleElections: [] as EligibleElection[],
@@ -127,12 +136,14 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   submitError: null,
 
   hydrate: async (clerkHome?: string | null) => {
-    const [cast, localHome, selections, draft] = await Promise.all([
-      getBallotCast(),
-      getHomeUnit(),
-      getBallotSelections(),
-      getBallotDraft(),
-    ]);
+    const [cast, localHome, selections, draft, localProgram] =
+      await Promise.all([
+        getBallotCast(),
+        getHomeUnit(),
+        getBallotSelections(),
+        getBallotDraft(),
+        getItcaProgram(),
+      ]);
     let homeUnit = localHome?.trim() ? localHome.trim().toUpperCase() : null;
     const fromClerk = clerkHome?.trim()
       ? clerkHome.trim().toUpperCase()
@@ -142,6 +153,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       await persistHomeUnit(fromClerk);
       homeUnit = fromClerk;
     }
+    const itcaProgram = normalizeItcaProgram(localProgram);
     // Prefer cast receipt selections; else restore in-progress draft so a remount
     // / election re-resolve cannot snap voters back to step 1 (~8%).
     const draftSelections = draft?.selections ?? {};
@@ -161,6 +173,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       cast,
       homeUnitCode: homeUnit,
       pollingStation: homeUnit,
+      itcaProgram,
       selections: restoredSelections,
       positionIndex: restoredIndex,
       hydrated: true,
@@ -174,6 +187,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       // Association is permanent — never wipe it when resetting a ballot draft.
       homeUnitCode: get().homeUnitCode,
       pollingStation: get().pollingStation ?? get().homeUnitCode,
+      itcaProgram: get().itcaProgram,
       // Keep the election the user started from Home across association confirm.
       targetElectionType: get().targetElectionType,
       phase: "ballot",
@@ -218,6 +232,13 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       phase: "ballot",
       submitError: null,
     });
+  },
+
+  setItcaProgram: (code) => {
+    const program = normalizeItcaProgram(code);
+    if (!program) return;
+    void persistItcaProgram(program);
+    set({ itcaProgram: program, submitError: null });
   },
 
   setElectionId: (electionId) => {
@@ -359,7 +380,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       .trim()
       .toUpperCase();
     // UTGSU: campus school code from home association (ITCA → SITC, …).
-    // Association races: station is the union code itself.
+    // ITCA: academic program (CS / IS / TELECOM) as virtual polling station.
+    // Other associations: station is the union code itself.
     if (!homeUnit) {
       set({ submitError: "Confirm your home association first." });
       return;
@@ -372,13 +394,25 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       });
       return;
     }
+    const itcaProgram =
+      electionType === "ITCA"
+        ? normalizeItcaProgram(get().itcaProgram || stationNameOverride)
+        : null;
+    if (electionType === "ITCA" && !itcaProgram) {
+      set({
+        submitError: "Select your ITCA program before casting a ballot.",
+      });
+      return;
+    }
     const stationName =
       electionType === "UTGSU"
         ? campusStation
-        : stationNameOverride ||
-          electionType ||
-          get().pollingStation ||
-          homeUnit;
+        : electionType === "ITCA"
+          ? itcaProgram
+          : stationNameOverride ||
+            electionType ||
+            get().pollingStation ||
+            homeUnit;
     if (!voterKey) {
       set({ submitError: "Sign in is required to cast a ballot." });
       return;
@@ -479,11 +513,13 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   clearCastForTesting: async () => {
     const home = get().homeUnitCode;
+    const program = get().itcaProgram;
     await clearBallotCast();
     set({
       ...initial,
       homeUnitCode: home,
       pollingStation: home,
+      itcaProgram: program,
       cast: false,
       hydrated: true,
       phase: "ballot",

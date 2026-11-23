@@ -73,3 +73,27 @@ export function normalizeHomeAssociationCode(
   if (upper === "SOSHSA") return "SoSHSA";
   return null;
 }
+
+/**
+ * ITCA program → PollingStation.name (keep in sync with app constants).
+ */
+export const ITCA_PROGRAMS = [
+  { code: "CS", label: "Computer Science" },
+  { code: "IS", label: "Information Systems" },
+  { code: "TELECOM", label: "Telecommunications" },
+] as const;
+
+export type ItcaProgramCode = (typeof ITCA_PROGRAMS)[number]["code"];
+
+export function normalizeItcaProgram(
+  value: string | null | undefined,
+): ItcaProgramCode | null {
+  const want = (value || "").trim().toUpperCase();
+  if (!want) return null;
+  const hit = ITCA_PROGRAMS.find((p) => p.code === want);
+  return hit?.code ?? null;
+}
+
+export function isItcaProgram(value: string | null | undefined): boolean {
+  return normalizeItcaProgram(value) != null;
+}
