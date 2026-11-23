@@ -1,11 +1,15 @@
 /**
  * Keep UTGSU and association election families isolated on the client.
- * Alliance/Coalition = UTGSU only. Association slates (Team Red/Blue,
- * Team Dynamic / Innovation and Excellence) stay off UTGSU.
+ * Alliance/Coalition = UTGSU only. ITCA = Team Dynamic / Innovation and
+ * Excellence only (never Team Red/Blue). ECOMANSA/SoSHSA = Team Red/Blue.
  */
 
 export function isUtgsuUnion(union: string | null | undefined): boolean {
   return (union || "").trim().toUpperCase() === "UTGSU";
+}
+
+export function isItcaUnion(union: string | null | undefined): boolean {
+  return (union || "").trim().toUpperCase() === "ITCA";
 }
 
 export function isIndependentPartyName(name: string | null | undefined): boolean {
@@ -31,7 +35,23 @@ export function isForeignPartyForUnion(
       key === "team alliance"
     );
   }
-  return key === "alliance" || key === "coalition";
+  // ITCA only: Team Dynamic / Innovation and Excellence — never Red/Blue.
+  if (isItcaUnion(union)) {
+    return (
+      key === "alliance" ||
+      key === "coalition" ||
+      key === "team red" ||
+      key === "team blue"
+    );
+  }
+  // Other associations: never Alliance/Coalition or ITCA-only camps.
+  return (
+    key === "alliance" ||
+    key === "coalition" ||
+    key === "team dynamic" ||
+    key === "innovation and excellence" ||
+    key === "innovation and excellence team"
+  );
 }
 
 export function filterCampsForUnion<T extends { name: string }>(

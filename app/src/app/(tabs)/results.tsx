@@ -93,7 +93,11 @@ function votesForStationFilter(
 ): number {
   if (filterValue === "all") return candidate.votes;
   const byStation = candidate.votesByStation;
-  if (!byStation || Object.keys(byStation).length === 0) return 0;
+  // Older API builds omit per-station candidate tallies. Prefer election
+  // totals over blank Results charts when a campus/program is selected.
+  if (!byStation || Object.keys(byStation).length === 0) {
+    return candidate.votes;
+  }
 
   // UTGSU dropdown is campus codes; still accept association aliases (ITCA → SITC).
   const stationKey =
@@ -262,7 +266,7 @@ function AnimatedFillBar({
       progress.value = withDelay(
         delayMs,
         withTiming(target, {
-          duration: 900,
+          duration: 420,
           easing: BAR_WIDTH_EASE,
         }),
       );
@@ -593,7 +597,7 @@ function RaceBarsView({
         return (
           <FadeInOnly
             key={`${animKey}-${position}`}
-            delayMs={posIndex * 60}
+            delayMs={posIndex * 35}
             durationMs={420}
             style={{
               borderRadius: 12,
@@ -685,7 +689,7 @@ function RaceBarsView({
                       ? Math.round((animatedVotes / animatedTotal) * 100)
                       : 0;
                   const label = `${animatedVotes.toLocaleString()}(${pct}%)`;
-                  const barDelay = i * 80 + posIndex * 40;
+                  const barDelay = i * 35 + posIndex * 20;
 
                   return (
                     <View key={candidate.id} style={{ gap: 6 }}>
@@ -885,7 +889,7 @@ function CompareView({
                     >
                       <AnimatedFillBar
                         pct={leftPct}
-                        delayMs={80 + i * 60}
+                        delayMs={40 + i * 30}
                         color={campPair.leftColor}
                         height={20}
                         animKey={animKey}
@@ -908,7 +912,7 @@ function CompareView({
                     >
                       <AnimatedFillBar
                         pct={rightPct}
-                        delayMs={220 + i * 60}
+                        delayMs={100 + i * 30}
                         color={campPair.rightColor}
                         height={20}
                         animKey={animKey}
@@ -963,8 +967,8 @@ function DonutView({
 
   useEffect(() => {
     setGrow(0);
-    const duration = 1200;
-    const begin = 60;
+    const duration = 520;
+    const begin = 40;
     const startedAt = Date.now() + begin;
     let frame = 0;
 
@@ -1109,8 +1113,8 @@ function DonutView({
               return (
                 <FadeInOnly
                   key={`${animKey}-legend-${entry.id}`}
-                  delayMs={80 + i * 70}
-                  durationMs={400}
+                  delayMs={40 + i * 35}
+                  durationMs={280}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -1175,6 +1179,7 @@ export default function ResultsScreen() {
       candidates,
       positions,
       pollingStations: adminPollingStations,
+      approvedStationVoteTotalsByName,
       status: electionStatus,
       electionYear,
       electionType,
@@ -1222,11 +1227,20 @@ export default function ResultsScreen() {
     if (
       showItcaProgramFilter &&
       selectedStation !== "all" &&
-      !ITCA_PROGRAMS.some((p) => p.code === selectedStation)
+      !ITCA_PROGRAMS.some((p) => p.code === selectedStation) &&
+      !Object.keys(approvedStationVoteTotalsByName ?? {}).some(
+        (name) => name.toUpperCase() === selectedStation.toUpperCase(),
+      ) &&
+      !adminPollingStations.some(
+        (station) =>
+          station.name.toUpperCase() === selectedStation.toUpperCase(),
+      )
     ) {
       setSelectedStation("all");
     }
   }, [
+    adminPollingStations,
+    approvedStationVoteTotalsByName,
     selectedStation,
     showStationFilter,
     showUtgsuFacultyFilter,
@@ -1240,8 +1254,8 @@ export default function ResultsScreen() {
       setDisplayProgress(0);
       setAnimTick((n) => n + 1);
 
-      // Admin donut ~1200ms ease-out; labels share this curve.
-      const duration = 1200;
+      // Labels / bars share this ease-out curve.
+      const duration = 520;
       const start = Date.now();
       let frame = 0;
 
@@ -1279,12 +1293,35 @@ export default function ResultsScreen() {
     }
 
     if (showItcaProgramFilter) {
+      const programCodes = new Set(
+        ITCA_PROGRAMS.map((program) => program.code.toUpperCase()),
+      );
+      // Legacy ballots may sit on a union-named station ("ITCA") from before
+      // the program picker — surface them so Results can show those votes.
+      const extras = [
+        ...adminPollingStations.map((station) => station.name),
+        ...Object.keys(approvedStationVoteTotalsByName ?? {}),
+      ]
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .filter((name, index, all) => {
+          const upper = name.toUpperCase();
+          if (programCodes.has(upper)) return false;
+          return all.findIndex((n) => n.toUpperCase() === upper) === index;
+        })
+        .map((name) => ({
+          value: name,
+          label:
+            name.toUpperCase() === "ITCA" ? "Unspecified program" : name,
+        }));
+
       return [
         { value: "all", label: "All Programs" },
         ...ITCA_PROGRAMS.map((program) => ({
           value: program.code,
           label: program.label,
         })),
+        ...extras,
       ];
     }
 
@@ -1303,6 +1340,7 @@ export default function ResultsScreen() {
     ];
   }, [
     adminPollingStations,
+    approvedStationVoteTotalsByName,
     candidates,
     showUtgsuFacultyFilter,
     showItcaProgramFilter,

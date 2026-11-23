@@ -476,8 +476,8 @@ export async function aggregateLiveTallies(
   options?: { stationId?: string | null; bypassCache?: boolean },
 ): Promise<Tallies> {
   const stationId = options?.stationId?.trim() || null;
-  // v2: includes per-candidate votes_by_station (campus filter needs this).
-  const cacheKey = `tallies:v2:${electionId}:${stationId ?? "all"}`;
+  // v3: includes per-candidate votes_by_station (campus / ITCA program filters).
+  const cacheKey = `tallies:v3:${electionId}:${stationId ?? "all"}`;
 
   const load = () =>
     withDb(async (db) => {

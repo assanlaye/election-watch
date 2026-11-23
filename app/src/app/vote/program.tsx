@@ -156,6 +156,8 @@ export default function VoteProgramScreen() {
                   {row.map((program) => {
                     const tile = PROGRAM_TILES[program.code];
                     const selected = pending === program.code;
+                    const fullWidth = row.length === 1;
+                    const width = fullWidth ? gridWidth : tileSize;
                     return (
                       <TouchableOpacity
                         key={program.code}
@@ -164,7 +166,7 @@ export default function VoteProgramScreen() {
                         style={[
                           styles.tile,
                           {
-                            width: tileSize,
+                            width,
                             height: Math.round(tileSize * 0.92),
                             backgroundColor: tile.bg,
                             borderWidth: selected ? 3 : 0,
@@ -206,9 +208,6 @@ export default function VoteProgramScreen() {
                       </TouchableOpacity>
                     );
                   })}
-                  {row.length === 1 ? (
-                    <View style={{ width: tileSize }} />
-                  ) : null}
                 </View>
               ))
             : null}

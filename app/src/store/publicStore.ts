@@ -252,9 +252,14 @@ function mergeApiData(
   // Rebuild per-candidate station votes from the root map when the API
   // omitted candidate.votesByStation (older Render deploys).
   const rootByStation = apiData.votesByCandidateByStation ?? {};
+  const stationTotals = apiData.approvedStationVoteTotalsByName ?? {};
+  const activeStations = Object.entries(stationTotals)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([name]) => name);
   const hydrateVotesByStation = (
     candidateId: string,
     existing: Record<string, number> | undefined,
+    candidateVotes: number,
   ): Record<string, number> | undefined => {
     if (existing && Object.keys(existing).length > 0) return existing;
     const rebuilt: Record<string, number> = {};
@@ -262,7 +267,13 @@ function mergeApiData(
       const n = byCandidate?.[candidateId];
       if (typeof n === "number" && n > 0) rebuilt[station] = n;
     }
-    return Object.keys(rebuilt).length > 0 ? rebuilt : existing;
+    if (Object.keys(rebuilt).length > 0) return rebuilt;
+    // Sole active station: attribute this candidate's total there so ITCA
+    // program / UTGSU campus filters reflect Home station vote counts.
+    if (candidateVotes > 0 && activeStations.length === 1) {
+      return { [activeStations[0]!]: candidateVotes };
+    }
+    return existing;
   };
 
   // Photos may fall back to seed assets — never seed/fake vote totals.
@@ -275,11 +286,12 @@ function mergeApiData(
         const seedMatch = seedByName.get(c.name);
         const local = candidatePhotoFor(c.name);
         const photo = local ?? seedMatch?.photo ?? c.photo;
+        const votes = typeof c.votes === "number" ? c.votes : 0;
         return {
           ...c,
           photo,
-          votes: typeof c.votes === "number" ? c.votes : 0,
-          votesByStation: hydrateVotesByStation(c.id, c.votesByStation),
+          votes,
+          votesByStation: hydrateVotesByStation(c.id, c.votesByStation, votes),
         };
       }),
   );

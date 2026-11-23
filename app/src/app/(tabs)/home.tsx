@@ -379,7 +379,7 @@ export default function HomeScreen() {
     setDisplayProgress(0);
 
     const readyTimer = setTimeout(() => setBarsReady(true), 32);
-    const duration = 1400;
+    const duration = 520;
     const start = Date.now();
     let frame = 0;
 
