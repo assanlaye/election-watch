@@ -167,7 +167,8 @@ export default function HomeScreen() {
   );
   const { isSignedIn, getToken, userId } = useAuth();
   const { user } = useUser();
-  const signupCountedRef = useRef(false);
+  /** Last homeUnit we successfully reported to app-signup (null = not yet). */
+  const signupCountedForRef = useRef<string | null>(null);
 
   const matNumber =
     typeof user?.unsafeMetadata?.matNumber === "string"
@@ -267,25 +268,32 @@ export default function HomeScreen() {
   }, [isOnline, electionId, voterKey, matNumber, syncCastFromServer]);
 
   // Count this account toward registeredVoters (open UTGSU + home association).
-  // Only mark done after a successful API call — a null token used to skip forever.
+  // Re-run when homeUnit arrives — counting with null home only hits UTGSU and
+  // used to permanently skip the association race.
   useEffect(() => {
-    if (!isSignedIn || signupCountedRef.current) return;
+    if (!isSignedIn) return;
+    const homeKey = (homeUnitCode || "").trim().toUpperCase();
+    // Wait for association when possible so ITCA/etc. open races get the +1.
+    if (!homeKey && !ballotHydrated) return;
+    if (signupCountedForRef.current === (homeKey || "UTGSU")) return;
     let cancelled = false;
     void (async () => {
       try {
         await recordAppSignupWithTokenRetry({
           getToken,
-          homeUnit: homeUnitCode,
+          homeUnit: homeKey || null,
         });
-        if (!cancelled) signupCountedRef.current = true;
+        if (!cancelled) {
+          signupCountedForRef.current = homeKey || "UTGSU";
+        }
       } catch {
-        // Retry on next effect (e.g. after homeUnit hydrates / token ready).
+        // Retry on next effect (e.g. after token ready).
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [getToken, homeUnitCode, isSignedIn]);
+  }, [ballotHydrated, getToken, homeUnitCode, isSignedIn]);
 
   const leaderboardPositions = useMemo(() => {
     const seen = new Set<string>();

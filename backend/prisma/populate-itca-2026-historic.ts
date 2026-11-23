@@ -531,21 +531,14 @@ async function main() {
     }),
   );
 
-  // registeredVoters = app signups only (AppSignup audits) — never ballot turnout.
-  const signupCount = await prisma.auditLog.count({
-    where: {
-      action: "voter.app_signup",
-      entityType: "AppSignup",
-      entityId: { startsWith: `${electionId}:` },
-    },
-  });
-
+  // Historic published turnout (valid + invalid). Live elections you create
+  // still use AppSignup counts — this seed is archive data only.
   await withRetry("publish", () =>
     prisma.election.update({
       where: { id: electionId },
       data: {
         status: "closed",
-        registeredVoters: signupCount,
+        registeredVoters: TOTAL_CAST,
         requiresEligibleVoters: false,
         closesAt: new Date("2026-05-01T18:00:00.000Z"),
         resultsPublishedAt: release.createdAt,
@@ -577,7 +570,7 @@ async function main() {
   console.log("  ballots", ballotRows.length);
   console.log("  valid (max seat)", recordedTotalVotes);
   console.log("  invalid (headline)", recordedInvalidVotes);
-  console.log("  registeredVoters (app signups)", signupCount);
+  console.log("  registeredVoters (historic turnout)", TOTAL_CAST);
   console.log(
     "  President:",
     snapCandidates.filter((c) => c.position === "President"),

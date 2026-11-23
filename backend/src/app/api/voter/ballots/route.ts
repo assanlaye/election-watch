@@ -620,12 +620,18 @@ export async function POST(req: NextRequest) {
         unitCode,
         ip,
       }),
-      ensureAppSignupCounted({
-        electionId,
-        clerkUserId: signupUserId || `vk:${voterKeyHash.slice(0, 32)}`,
-        homeUnit,
-        ip,
-      }),
+      // Catch-up only for real Clerk accounts — never invent vk: "users".
+      // registeredVoters = app signups, not ballot turnout.
+      ...(signupUserId && !signupUserId.startsWith("vk:")
+        ? [
+            ensureAppSignupCounted({
+              electionId,
+              clerkUserId: signupUserId,
+              homeUnit,
+              ip,
+            }),
+          ]
+        : []),
     ]).catch((err) => {
       console.error("post-cast side effects failed:", err);
     });
