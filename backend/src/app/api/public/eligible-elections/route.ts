@@ -39,8 +39,7 @@ export async function GET(req: NextRequest) {
       closesAt: e.closesAt,
       votingOpen:
         e.status === "open" &&
-        (!e.closesAt || e.closesAt.getTime() > Date.now()) &&
-        !e.resultsPublishedAt,
+        (!e.closesAt || e.closesAt.getTime() > Date.now()),
     })),
   });
   res.headers.set(

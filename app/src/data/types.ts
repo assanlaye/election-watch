@@ -77,9 +77,10 @@ export type UserAppData = {
   electionYear?: string;
   /** Organization / union code (UTGSU, ITCA, …). */
   electionType?: string;
-  /** live = current voting cycle; final = archived published results. */
+  /** live = election status open (voting may continue even if results are published). */
   status?: "live" | "final";
   electionId?: string;
+  /** Frozen public Results snapshot; new ballots stay unpublished until republish. */
   resultsPublishedAt?: string | null;
   /** When online voting ends (ISO). */
   closesAt?: string | null;

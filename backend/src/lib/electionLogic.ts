@@ -280,10 +280,10 @@ export async function findElectionForPublic(params?: {
     recent: T[],
   ): T | null => {
     const now = new Date();
+    // Publishing results must not block voting — only status/closesAt matter.
     const votingOpen = recent.find(
       (e) =>
         e.status === "open" &&
-        !e.resultsPublishedAt &&
         e.closesAt != null &&
         e.closesAt.getTime() > now.getTime(),
     );
@@ -854,18 +854,17 @@ export function projectUserAppData(
     }));
 
   const closesAtIso = election.closesAt?.toISOString() ?? null;
+  // Published results freeze the public tally snapshot; they do not close voting.
   const votingOpen =
     election.status === "open" &&
     Boolean(election.closesAt) &&
-    election.closesAt!.getTime() > Date.now() &&
-    !published;
+    election.closesAt!.getTime() > Date.now();
 
   return {
     electionId: election.id,
     electionYear: election.year,
     electionType: election.type || election.title,
-    status:
-      election.status === "open" && !published ? "live" : "final",
+    status: election.status === "open" ? "live" : "final",
     resultsPublishedAt: election.resultsPublishedAt?.toISOString() ?? null,
     closesAt: closesAtIso,
     votingOpen,

@@ -50,11 +50,11 @@ export async function GET(req: NextRequest) {
 
   const elections = rows.map((e) => {
     const type = (e.type || e.title || "").trim();
+    // Results publish freezes the public snapshot; voting stays open until status/closesAt.
     const votingOpen =
       e.status === "open" &&
       Boolean(e.closesAt) &&
-      e.closesAt!.getTime() > now.getTime() &&
-      !e.resultsPublishedAt;
+      e.closesAt!.getTime() > now.getTime();
     return {
       id: e.id,
       title: e.title,
