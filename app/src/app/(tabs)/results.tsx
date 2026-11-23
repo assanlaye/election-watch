@@ -40,6 +40,7 @@ import { usePublicStore } from "@/store/publicStore";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import {
+  ITCA_PROGRAMS,
   UTGSU_STATION_FILTER_OPTIONS,
   utgsuStationForHome,
 } from "@/constants/homeAssociations";
@@ -82,8 +83,11 @@ const normalizeLocationName = (value: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-/** Votes for a candidate at a campus station (SITC, SBPA, …). */
-function votesForHomeFilter(
+/**
+ * Votes for a candidate at a virtual polling station
+ * (UTGSU campus codes SITC/SBPA/… or ITCA programs CS/IS/TELECOM).
+ */
+function votesForStationFilter(
   candidate: Candidate,
   filterValue: string,
 ): number {
@@ -91,19 +95,19 @@ function votesForHomeFilter(
   const byStation = candidate.votesByStation;
   if (!byStation || Object.keys(byStation).length === 0) return 0;
 
-  // Dropdown is campus codes; still accept association aliases (ITCA → SITC).
-  const campus =
+  // UTGSU dropdown is campus codes; still accept association aliases (ITCA → SITC).
+  const stationKey =
     utgsuStationForHome(filterValue) || filterValue.trim() || null;
-  if (!campus) return 0;
+  if (!stationKey) return 0;
 
-  if (typeof byStation[campus] === "number") return byStation[campus]!;
+  if (typeof byStation[stationKey] === "number") return byStation[stationKey]!;
 
-  const want = normalizeLocationName(campus);
+  const want = normalizeLocationName(stationKey);
   let total = 0;
   let matched = false;
   for (const [station, n] of Object.entries(byStation)) {
     const norm = normalizeLocationName(station);
-    // Exact campus match, or historic keys like "SBPA 1" / "SBPA 2".
+    // Exact match, or historic keys like "SBPA 1" / "SBPA 2".
     if (
       norm === want ||
       norm.startsWith(`${want} `) ||
@@ -1191,7 +1195,10 @@ export default function ResultsScreen() {
   const [displayProgress, setDisplayProgress] = useState(0);
   const [animTick, setAnimTick] = useState(0);
 
-  const showFacultyFilter = isUtgsuUnion(electionType);
+  const showUtgsuFacultyFilter = isUtgsuUnion(electionType);
+  const showItcaProgramFilter =
+    (electionType || "").trim().toUpperCase() === "ITCA";
+  const showStationFilter = showUtgsuFacultyFilter || showItcaProgramFilter;
 
   useEffect(() => {
     setSelectedPosition("all");
@@ -1199,19 +1206,32 @@ export default function ResultsScreen() {
   }, [selectedYear, electionType]);
 
   useEffect(() => {
-    if (!showFacultyFilter && selectedStation !== "all") {
+    if (!showStationFilter && selectedStation !== "all") {
       setSelectedStation("all");
       return;
     }
-    // Drop stale association values (ITCA) after switching to campus codes (SITC).
+    // Drop stale values when switching between campus / program option sets.
     if (
-      showFacultyFilter &&
+      showUtgsuFacultyFilter &&
       selectedStation !== "all" &&
       !UTGSU_STATION_FILTER_OPTIONS.some((s) => s.code === selectedStation)
     ) {
       setSelectedStation("all");
+      return;
     }
-  }, [selectedStation, showFacultyFilter]);
+    if (
+      showItcaProgramFilter &&
+      selectedStation !== "all" &&
+      !ITCA_PROGRAMS.some((p) => p.code === selectedStation)
+    ) {
+      setSelectedStation("all");
+    }
+  }, [
+    selectedStation,
+    showStationFilter,
+    showUtgsuFacultyFilter,
+    showItcaProgramFilter,
+  ]);
 
   // Restart when the Results tab is focused (tabs stay mounted) and when
   // filters / chart type change while focused.
@@ -1246,14 +1266,24 @@ export default function ResultsScreen() {
 
   const animKey = `${selectedYear}-${selectedPosition}-${selectedStation}-${chartView}-${animTick}`;
 
-  // UTGSU: filter by campus polling station (SITC, SBPA, …), not association names.
+  // UTGSU: campus stations. ITCA: academic programs. Else: faculty labels.
   const pollingStationOptions = useMemo(() => {
-    if (showFacultyFilter) {
+    if (showUtgsuFacultyFilter) {
       return [
         { value: "all", label: "All Faculties" },
         ...UTGSU_STATION_FILTER_OPTIONS.map((station) => ({
           value: station.code,
           label: station.label,
+        })),
+      ];
+    }
+
+    if (showItcaProgramFilter) {
+      return [
+        { value: "all", label: "All Programs" },
+        ...ITCA_PROGRAMS.map((program) => ({
+          value: program.code,
+          label: program.label,
         })),
       ];
     }
@@ -1271,7 +1301,12 @@ export default function ResultsScreen() {
       { value: "all", label: "All Faculties" },
       ...uniqueStationLabels.map((label) => ({ value: label, label })),
     ];
-  }, [adminPollingStations, candidates, showFacultyFilter]);
+  }, [
+    adminPollingStations,
+    candidates,
+    showUtgsuFacultyFilter,
+    showItcaProgramFilter,
+  ]);
 
   const orderedPositions = useMemo(
     () =>
@@ -1279,21 +1314,25 @@ export default function ResultsScreen() {
     [positions],
   );
 
-  const selectedStationConfig = showFacultyFilter
+  const allStationsLabel = showItcaProgramFilter
+    ? "All Programs"
+    : "All Faculties";
+
+  const selectedStationConfig = showStationFilter
     ? (pollingStationOptions.find(
         (station) => station.value === selectedStation,
-      ) ?? { value: "all", label: "All Faculties" })
-    : { value: "all", label: "All Faculties" };
+      ) ?? { value: "all", label: allStationsLabel })
+    : { value: "all", label: allStationsLabel };
 
-  // Keep every candidate; when a campus station is selected (e.g. SITC), show
-  // only votes cast at that virtual polling station.
+  // Keep every candidate; when a station/program is selected, show only
+  // votes cast at that virtual polling station.
   const filteredCandidates = useMemo(() => {
     const filter = selectedStationConfig.value;
     if (filter === "all") return candidates;
-    if (showFacultyFilter) {
+    if (showStationFilter) {
       return candidates.map((candidate) => ({
         ...candidate,
-        votes: votesForHomeFilter(candidate, filter),
+        votes: votesForStationFilter(candidate, filter),
       }));
     }
     return candidates.filter(
@@ -1301,7 +1340,7 @@ export default function ResultsScreen() {
         normalizeLocationName(candidate.faculty) ===
         normalizeLocationName(filter),
     );
-  }, [candidates, selectedStationConfig.value, showFacultyFilter]);
+  }, [candidates, selectedStationConfig.value, showStationFilter]);
 
   const visiblePositions =
     selectedPosition === "all"
@@ -1472,7 +1511,7 @@ export default function ResultsScreen() {
                     })),
                   ]}
                 />
-                {showFacultyFilter ? (
+                {showStationFilter ? (
                   <SelectField
                     large
                     value={selectedStation}

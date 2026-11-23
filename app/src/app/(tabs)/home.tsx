@@ -155,6 +155,7 @@ export default function HomeScreen() {
 
   const cast = useBallotStore((s) => s.cast);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
+  const itcaProgram = useBallotStore((s) => s.itcaProgram);
   const ballotHydrated = useBallotStore((s) => s.hydrated);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const syncCastFromServer = useBallotStore((s) => s.syncCastFromServer);
@@ -663,6 +664,13 @@ export default function HomeScreen() {
                           pathname: "/vote",
                           params: { purpose: "vote" },
                         });
+                        return;
+                      }
+                      const target =
+                        (selectedUnion || ELECTION_TITLE || "").toUpperCase();
+                      // ITCA: pick academic program before the ballot (virtual station).
+                      if (target === "ITCA" && !itcaProgram) {
+                        router.push("/vote/program");
                         return;
                       }
                       router.push("/vote/ballot");

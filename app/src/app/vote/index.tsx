@@ -248,6 +248,14 @@ export default function VoteStationScreen() {
             router.replace("/home");
             return;
           }
+          // ITCA needs program (CS/IS/TELECOM) before the ballot.
+          if (
+            target.toUpperCase() === "ITCA" &&
+            !useBallotStore.getState().itcaProgram
+          ) {
+            router.replace("/vote/program");
+            return;
+          }
           router.replace("/vote/ballot");
           return;
         }

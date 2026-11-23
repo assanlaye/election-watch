@@ -18,7 +18,8 @@ export default function VoteLayout() {
   const hydrated = useBallotStore((s) => s.hydrated);
 
   /** Association setup after onboarding is public; casting still requires sign-in. */
-  const onBallot = segments.includes("ballot");
+  const onBallot =
+    segments.includes("ballot") || segments.includes("program");
 
   useEffect(() => {
     void hydrate();
@@ -55,6 +56,7 @@ export default function VoteLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="program" />
       <Stack.Screen name="ballot" />
     </Stack>
   );

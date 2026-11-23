@@ -22,6 +22,7 @@ import {
 import { hashVoterKey } from "@/lib/electionLogic";
 import {
   isUtgsuCampusStation,
+  normalizeItcaProgram,
   utgsuStationForHome,
 } from "@/lib/homeAssociations";
 import { canCastForElectionType } from "@/lib/orgAccess";
@@ -406,15 +407,18 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Association races (ITCA, …): one station named after the union.
+  // Association races: one station named after the union.
+  // ITCA: academic program (CS / IS / TELECOM) as virtual polling station.
   // UTGSU: campus school code from home association (ITCA → SITC, …).
   const typeCode = (election.type || election.title || "").trim();
-  const isUtgsu = typeCode.toUpperCase() === "UTGSU";
+  const typeUpper = typeCode.toUpperCase();
+  const isUtgsu = typeUpper === "UTGSU";
+  const isItca = typeUpper === "ITCA";
   const homeUnitName = parsed.data.homeUnit?.trim() || null;
   const rawStationName = parsed.data.stationName?.trim() || null;
   const stationNameIsUnion =
     Boolean(rawStationName) &&
-    rawStationName!.toUpperCase() === typeCode.toUpperCase();
+    rawStationName!.toUpperCase() === typeUpper;
 
   const mappedCampus = isUtgsu ? utgsuStationForHome(homeUnitName) : null;
   const clientCampus =
@@ -424,10 +428,13 @@ export async function POST(req: NextRequest) {
     isUtgsuCampusStation(rawStationName)
       ? rawStationName
       : null;
+  const itcaProgram = isItca ? normalizeItcaProgram(rawStationName) : null;
 
   const requestedName = isUtgsu
     ? mappedCampus || clientCampus || null
-    : typeCode || rawStationName || homeUnitName;
+    : isItca
+      ? itcaProgram
+      : typeCode || rawStationName || homeUnitName;
 
   if (isUtgsu && !homeUnitName) {
     return withCors(
@@ -454,10 +461,23 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // For UTGSU never honor a client stationId that points at the union blob
-  // station — that would defeat the faculty filter.
+  if (isItca && !requestedName) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "ITCA program is required (Computer Science, Information Systems, or Telecommunications).",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  // For UTGSU / ITCA never honor a client stationId that points at the union
+  // blob station — that would defeat the faculty / program filter.
   let station =
-    !isUtgsu && parsed.data.stationId
+    !isUtgsu && !isItca && parsed.data.stationId
       ? stations.find((s) => s.id === parsed.data.stationId) || null
       : null;
 
@@ -467,7 +487,7 @@ export async function POST(req: NextRequest) {
       stations.find((s) => s.name.trim().toLowerCase() === want) || null;
   }
 
-  // Ensure the home-association / union station exists.
+  // Ensure the home-association / union / program station exists.
   if (!station && requestedName) {
     try {
       station = await prisma.pollingStation.create({
@@ -488,9 +508,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Association races may fall back to the sole union station; UTGSU must not
-  // collapse onto a generic "UTGSU" station when home association is known.
-  if (!station && !isUtgsu) {
+  // Association races may fall back to the sole union station; UTGSU / ITCA
+  // must not collapse onto a generic union station when program/campus is known.
+  if (!station && !isUtgsu && !isItca) {
     station = stations[0] || null;
   }
 

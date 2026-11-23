@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -58,6 +58,7 @@ export default function VoteBallotScreen() {
 
   const pollingStation = useBallotStore((s) => s.pollingStation);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
+  const itcaProgram = useBallotStore((s) => s.itcaProgram);
   const electionId = useBallotStore((s) => s.electionId);
   const targetElectionType = useBallotStore((s) => s.targetElectionType);
   const loadEligibleElections = useBallotStore((s) => s.loadEligibleElections);
@@ -307,10 +308,17 @@ export default function VoteBallotScreen() {
     }
   };
 
-  // Recover from a mid-vote snap-back to step 1 (~8%) when draft selections
-  // still exist (async election re-resolve / remount races).
+  // One-shot recover from a remount that snapped to step 1 (~8%) while draft
+  // selections still exist. Disable after the voter advances past step 0 so
+  // intentional Back to earlier seats is not yanked forward again.
+  const allowSnapRecoverRef = useRef(true);
   useEffect(() => {
     if (phase !== "ballot" || cast || ballotPositions.length < 2) return;
+    if (positionIndex > 0) {
+      allowSnapRecoverRef.current = false;
+      return;
+    }
+    if (!allowSnapRecoverRef.current) return;
     if (positionIndex !== 0) return;
     if (!Object.keys(selections).length) return;
     const firstOpen = ballotPositions.findIndex(
@@ -318,9 +326,11 @@ export default function VoteBallotScreen() {
     );
     if (firstOpen > 0) {
       setPositionIndex(firstOpen);
+      allowSnapRecoverRef.current = false;
       return;
     }
     if (firstOpen < 0) {
+      allowSnapRecoverRef.current = false;
       goReview();
     }
   }, [
@@ -524,6 +534,49 @@ export default function VoteBallotScreen() {
             }}
           >
             Back to associations
+          </AppText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // ITCA ballots require a program (virtual polling station) before voting.
+  if (
+    !cast &&
+    phase !== "done" &&
+    (voteElectionType || "").toUpperCase() === "ITCA" &&
+    !itcaProgram
+  ) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.background,
+          padding: 24,
+        }}
+      >
+        <AppText
+          style={{
+            fontFamily: "PlusJakartaSans_500Medium",
+            color: colors.mutedForeground,
+            textAlign: "center",
+          }}
+        >
+          Select your ITCA program first.
+        </AppText>
+        <Pressable
+          onPress={() => router.replace("/vote/program")}
+          style={{ marginTop: 16 }}
+        >
+          <AppText
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              color: BrandColors.electionNavy,
+            }}
+          >
+            Choose program
           </AppText>
         </Pressable>
       </View>

@@ -188,8 +188,23 @@ export function isForeignPartyCamp(
       key === "team alliance"
     );
   }
-  // Every non-UTGSU union: Alliance/Coalition must never appear.
-  return key === "alliance" || key === "coalition";
+  // ITCA only uses Team Dynamic / Innovation and Excellence — never Red/Blue.
+  if (isItcaElection(election)) {
+    return (
+      key === "alliance" ||
+      key === "coalition" ||
+      key === "team red" ||
+      key === "team blue"
+    );
+  }
+  // Other associations: Alliance/Coalition + ITCA-only camps must never appear.
+  return (
+    key === "alliance" ||
+    key === "coalition" ||
+    key === "team dynamic" ||
+    key === "innovation and excellence" ||
+    key === "innovation and excellence team"
+  );
 }
 
 export function isItcaElection(election: ElectionRef) {

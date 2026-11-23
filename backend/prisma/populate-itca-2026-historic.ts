@@ -10,6 +10,8 @@ import { seedPhotoFor } from "../src/lib/candidatePhotos";
 const prisma = new PrismaClient();
 
 const FACULTY = "School of Information, Technology & Communications";
+/** Valid votes + invalid ballots for every contested seat. */
+const TOTAL_CAST = 313;
 
 type Person = {
   name: string;
@@ -90,7 +92,7 @@ const RESULTS: Row[] = [
       votes: 131,
       gender: "Male",
       yearLevel: "3rd year",
-      department: "Computer Science",
+      department: "Information Systems",
     },
     red: {
       name: "Sulayman Sowe",
@@ -115,7 +117,7 @@ const RESULTS: Row[] = [
       votes: 203,
       gender: "Male",
       yearLevel: "4th year",
-      department: "Computer Science",
+      department: "Information Systems",
     },
     invalid: 10,
   },
@@ -126,7 +128,7 @@ const RESULTS: Row[] = [
       votes: 85,
       gender: "Male",
       yearLevel: "4th year",
-      department: "Information Systems",
+      department: "Computer Science",
     },
     red: {
       name: "Yahya Sarr",
@@ -456,12 +458,21 @@ async function main() {
     );
   }
 
-  const invalidTotal = RESULTS.reduce((s, r) => s + r.invalid, 0);
   const byPos = new Map<string, number>();
   for (const c of created) {
     byPos.set(c.position, (byPos.get(c.position) ?? 0) + c.votes);
   }
+  for (const row of RESULTS) {
+    const valid = (byPos.get(row.position) ?? 0);
+    if (valid + row.invalid !== TOTAL_CAST) {
+      throw new Error(
+        `${row.position}: valid ${valid} + invalid ${row.invalid} ≠ ${TOTAL_CAST}`,
+      );
+    }
+  }
   const recordedTotalVotes = Math.max(...byPos.values(), 0);
+  // Headline invalid = turnout − max valid seat (each seat totals 313).
+  const recordedInvalidVotes = Math.max(0, TOTAL_CAST - recordedTotalVotes);
 
   const snapCandidates = created.map((c) => ({
     id: c.id,
@@ -478,7 +489,7 @@ async function main() {
     status: "final",
     candidates: snapCandidates,
     recordedTotalVotes,
-    recordedInvalidVotes: invalidTotal,
+    recordedInvalidVotes,
     approvedStationVoteTotalsByName: { ITCA: recordedTotalVotes },
     ballotCount: ballotRows.length,
     invalidByPosition: Object.fromEntries(
@@ -520,12 +531,21 @@ async function main() {
     }),
   );
 
+  // registeredVoters = app signups only (AppSignup audits) — never ballot turnout.
+  const signupCount = await prisma.auditLog.count({
+    where: {
+      action: "voter.app_signup",
+      entityType: "AppSignup",
+      entityId: { startsWith: `${electionId}:` },
+    },
+  });
+
   await withRetry("publish", () =>
     prisma.election.update({
       where: { id: electionId },
       data: {
         status: "closed",
-        registeredVoters: recordedTotalVotes + invalidTotal,
+        registeredVoters: signupCount,
         requiresEligibleVoters: false,
         closesAt: new Date("2026-05-01T18:00:00.000Z"),
         resultsPublishedAt: release.createdAt,
@@ -556,8 +576,12 @@ async function main() {
   console.log("  candidates", created.length);
   console.log("  ballots", ballotRows.length);
   console.log("  valid (max seat)", recordedTotalVotes);
-  console.log("  invalid (sum)", invalidTotal);
-  console.log("  President:", snapCandidates.filter((c) => c.position === "President"));
+  console.log("  invalid (headline)", recordedInvalidVotes);
+  console.log("  registeredVoters (app signups)", signupCount);
+  console.log(
+    "  President:",
+    snapCandidates.filter((c) => c.position === "President"),
+  );
 }
 
 main()

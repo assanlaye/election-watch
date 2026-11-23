@@ -30,6 +30,19 @@ function contentTypeForFile(filePath: string, fallback: string) {
   return fallback;
 }
 
+/** Resolve a public/ file across common Next/Render working directories. */
+function resolvePublicFile(relative: string): string | null {
+  const candidates = [
+    path.join(process.cwd(), "public", relative),
+    path.join(process.cwd(), "backend", "public", relative),
+    path.join(process.cwd(), ".next", "standalone", "public", relative),
+  ];
+  for (const filePath of candidates) {
+    if (existsSync(filePath)) return filePath;
+  }
+  return null;
+}
+
 /** Serve a file from `public/` when `dataUrl` is a root-relative public path. */
 function publicFileResponse(
   req: NextRequest,
@@ -43,9 +56,9 @@ function publicFileResponse(
   ) {
     return null;
   }
-  const relative = publicPath.replace(/^\//, "").split("?")[0];
-  const filePath = path.join(process.cwd(), "public", relative);
-  if (!existsSync(filePath)) return null;
+  const relative = publicPath.replace(/^\//, "").split("?")[0] || "";
+  const filePath = resolvePublicFile(relative);
+  if (!filePath) return null;
   const body = readFileSync(filePath);
   return withCors(
     req,
@@ -72,10 +85,20 @@ export function mediaResponse(
     const fromDisk = publicFileResponse(req, dataUrl, fallbackType);
     if (fromDisk) return fromDisk;
 
-    // External / absolute URL — redirect with CORS-safe rebuild.
+    // Absolute http(s) URL — redirect. Relative public paths that are missing
+    // on disk must NOT redirect (that 500s under CORS); serve the avatar instead.
+    if (/^https?:\/\//i.test(dataUrl)) {
+      return withCors(
+        req,
+        Response.redirect(new URL(dataUrl), 302),
+      );
+    }
+
+    const avatar = publicFileResponse(req, "/unknown-avatar.png", fallbackType);
+    if (avatar) return avatar;
     return withCors(
       req,
-      Response.redirect(new URL(dataUrl, req.url), 302),
+      Response.json({ error: "Media not found" }, { status: 404 }),
     );
   }
   const parsed = parseDataUrl(dataUrl);

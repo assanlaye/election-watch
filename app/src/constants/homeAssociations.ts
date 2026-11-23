@@ -98,3 +98,28 @@ export function isUtgsuCampusStation(
   if (!want) return false;
   return UTGSU_CAMPUS_STATIONS.some((s) => s.toUpperCase() === want);
 }
+
+/**
+ * ITCA virtual polling stations = academic program.
+ * Stored on Ballot.station (PollingStation.name) for program-level Results filters.
+ */
+export const ITCA_PROGRAMS = [
+  { code: "CS", label: "Computer Science" },
+  { code: "IS", label: "Information Systems" },
+  { code: "TELECOM", label: "Telecommunications" },
+] as const;
+
+export type ItcaProgramCode = (typeof ITCA_PROGRAMS)[number]["code"];
+
+export function normalizeItcaProgram(
+  value: string | null | undefined,
+): ItcaProgramCode | null {
+  const want = (value || "").trim().toUpperCase();
+  if (!want) return null;
+  const hit = ITCA_PROGRAMS.find((p) => p.code === want);
+  return hit?.code ?? null;
+}
+
+export function isItcaProgram(value: string | null | undefined): boolean {
+  return normalizeItcaProgram(value) != null;
+}

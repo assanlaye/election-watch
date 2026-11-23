@@ -18,8 +18,10 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-function parseHex(hex: string): [number, number, number] {
-  const n = hex.replace("#", "").trim();
+function parseHex(hex: string | null | undefined): [number, number, number] {
+  const n = String(hex || "#0f1729")
+    .replace("#", "")
+    .trim();
   const full =
     n.length === 3
       ? n
