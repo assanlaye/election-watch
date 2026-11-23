@@ -42,7 +42,7 @@ export const HOME_TO_UTGSU_STATION: Record<string, string> = {
   "UTG-NSA": "SMAHS",
 };
 
-/** Campus station codes used on UTGSU ballots. */
+/** Campus station codes used on UTGSU ballots (unique; shared by multiple associations). */
 export const UTGSU_CAMPUS_STATIONS = [
   "FL",
   "SITC",
@@ -53,6 +53,19 @@ export const UTGSU_CAMPUS_STATIONS = [
   "SoE",
   "SJDM",
   "SMAHS",
+] as const;
+
+/** Results faculty filter: campus codes only (not association names). */
+export const UTGSU_STATION_FILTER_OPTIONS = [
+  { code: "FL", label: "FL" },
+  { code: "SITC", label: "SITC" },
+  { code: "SAS", label: "SAS" },
+  { code: "SAES", label: "SAES" },
+  { code: "SBPA", label: "SBPA" },
+  { code: "SAE", label: "SAE" },
+  { code: "SoE", label: "SoE" },
+  { code: "SJDM", label: "SJDM" },
+  { code: "SMAHS", label: "SMAHS" },
 ] as const;
 
 export function normalizeHomeAssociationCode(

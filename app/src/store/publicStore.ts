@@ -168,6 +168,8 @@ type PublicStore = {
   setSelectedYear: (year: string) => void;
   setSelectedUnion: (union: string) => void;
   refresh: () => Promise<void>;
+  /** Reload tallies without the loading shell. Used after a vote and while voting is open. */
+  refreshLive: () => Promise<void>;
 };
 
 export function yearsForUnion(
@@ -247,6 +249,22 @@ function mergeApiData(
   const seedByName = new Map(
     seedOk ? seed.candidates.map((c) => [c.name, c] as const) : [],
   );
+  // Rebuild per-candidate station votes from the root map when the API
+  // omitted candidate.votesByStation (older Render deploys).
+  const rootByStation = apiData.votesByCandidateByStation ?? {};
+  const hydrateVotesByStation = (
+    candidateId: string,
+    existing: Record<string, number> | undefined,
+  ): Record<string, number> | undefined => {
+    if (existing && Object.keys(existing).length > 0) return existing;
+    const rebuilt: Record<string, number> = {};
+    for (const [station, byCandidate] of Object.entries(rootByStation)) {
+      const n = byCandidate?.[candidateId];
+      if (typeof n === "number" && n > 0) rebuilt[station] = n;
+    }
+    return Object.keys(rebuilt).length > 0 ? rebuilt : existing;
+  };
+
   // Photos may fall back to seed assets — never seed/fake vote totals.
   // Strip cross-family parties so Alliance never appears on SoSHSA, etc.
   const candidates = filterCandidatesForUnion(
@@ -261,6 +279,7 @@ function mergeApiData(
           ...c,
           photo,
           votes: typeof c.votes === "number" ? c.votes : 0,
+          votesByStation: hydrateVotesByStation(c.id, c.votesByStation),
         };
       }),
   );
@@ -577,6 +596,52 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         isLoading: false,
         error: err instanceof Error ? err.message : "Failed to load app data",
       });
+    }
+  },
+
+  refreshLive: async () => {
+    if (get().isLoading) return;
+    const requestUnion = get().selectedUnion;
+    const requestYear = get().selectedYear;
+    if (!requestUnion || !get().data.electionId) return;
+
+    try {
+      const res = await fetchPublicAppData({
+        ...(requestYear ? { year: requestYear } : {}),
+        type: requestUnion,
+        fresh: true,
+      });
+      if (get().isLoading) return;
+      if (get().selectedUnion !== requestUnion) return;
+      if (
+        !sameUnion(String(res.data.electionType || ""), requestUnion) ||
+        !matchesRequest(res.data, requestUnion, requestYear || "")
+      ) {
+        return;
+      }
+
+      const apiYear =
+        res.data.electionYear != null ? String(res.data.electionYear) : "";
+      if (requestYear && apiYear && apiYear !== requestYear) return;
+
+      const merged = mergeApiData(
+        requestUnion,
+        requestYear || apiYear || "",
+        res.data,
+      );
+      const finalYear = requestYear || apiYear || get().selectedYear;
+      if (finalYear) {
+        void setCachedAppData(requestUnion, finalYear, merged);
+      }
+      set({
+        data: merged,
+        source: "api",
+        cachedAt: new Date().toISOString(),
+        error: null,
+        selectedYear: finalYear,
+      });
+    } catch {
+      // Keep the totals already on screen.
     }
   },
 }));

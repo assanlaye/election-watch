@@ -27,6 +27,7 @@ import {
 import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
+import { cacheDel } from "@/lib/ttlCache";
 
 const bodySchema = z.object({
   electionId: z.string().min(1).optional(),
@@ -570,6 +571,10 @@ export async function POST(req: NextRequest) {
         selectionsJson: JSON.stringify(normalizedSelections),
       },
     });
+
+    // Drop cached public totals before the client reloads them.
+    cacheDel("app-data:");
+    cacheDel("tallies:");
 
     // Respond immediately — audit + registeredVoters bump must not delay the voter.
     const stationName = station.name;

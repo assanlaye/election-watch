@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   AppScreensCarousel,
-  DataModelDiagram,
+  DatabaseSchemaDiagram,
   SystemArchitectureDiagram,
   VotingStepsDiagram,
 } from "./Diagrams";
@@ -17,7 +17,7 @@ type Slide = {
   bullets?: string[];
   columns?: { heading: string; items: string[] }[];
   table?: { headers: string[]; rows: string[][] };
-  visual?: "architecture" | "datamodel" | "voting" | "screens";
+  visual?: "architecture" | "schema" | "voting" | "screens";
   variant?: "title" | "content";
   footer?: string;
 };
@@ -39,7 +39,7 @@ const SLIDES: Slide[] = [
       "System architecture",
       "Main components and student app screens",
       "Authentication model",
-      "Data model and voting process",
+      "Data model, database schema, and voting process",
       "Security design and planned improvements",
       "Conclusion",
     ],
@@ -71,7 +71,7 @@ const SLIDES: Slide[] = [
     id: "architecture",
     section: "3",
     title: "System architecture",
-    body: "Three packages. One API. One database.",
+    body: "Layered runtime: clients → edge hosts → API services → data & identity.",
     visual: "architecture",
   },
   {
@@ -115,18 +115,99 @@ const SLIDES: Slide[] = [
     visual: "screens",
   },
   {
-    id: "api",
+    id: "api-overview",
     section: "3",
-    title: "API structure",
+    title: "API overview",
+    body: "All clients talk to the backend over HTTPS. Four route groups:",
     table: {
-      headers: ["Route group", "Users", "Purpose"],
+      headers: ["Route group", "Users", "Auth"],
       rows: [
-        ["/api/public/*", "Anyone", "App data, elections, media"],
-        ["/api/voter/*", "Students", "Cast and read own ballot"],
-        ["/api/admin/*", "IEC officers", "Manage elections and publish"],
+        ["/api/public/*", "Anyone / students", "None or Clerk (some)"],
+        ["/api/voter/*", "Students", "Clerk bearer"],
+        ["/api/auth/*", "IEC officers", "Login → JWT"],
+        ["/api/admin/*", "IEC officers", "Admin JWT"],
       ],
     },
-    body: "All clients communicate with the backend over HTTPS. There is no peer-to-peer sync.",
+  },
+  {
+    id: "api-public",
+    section: "3",
+    title: "Public APIs",
+    table: {
+      headers: ["Method", "Route", "Purpose"],
+      rows: [
+        ["GET", "/api/public/app-data", "Bundled election snapshot + tallies"],
+        ["GET", "/api/public/elections", "Election catalog"],
+        ["GET", "/api/public/eligible-elections", "Open races for home unit"],
+        ["GET", "/api/public/voter-eligibility", "Can this voter cast?"],
+        ["POST", "/api/public/app-signup", "Count registered voter (Clerk)"],
+        ["POST", "/api/public/push-token", "Register Expo push token"],
+        ["POST", "/api/public/web-push-subscription", "Register web push"],
+        ["GET", "/api/public/web-push-vapid-public-key", "VAPID public key"],
+        ["GET", "/api/public/candidates/:id/photo", "Candidate photo"],
+        ["GET", "/api/public/candidates/:id/banner", "Candidate banner"],
+        ["GET", "/api/public/candidates/:id/manifesto", "Manifesto text"],
+        ["GET", "/api/public/candidates/:id/manifesto-pdf", "Manifesto PDF"],
+        ["GET", "/api/public/camps/:id/logo", "Party camp logo"],
+      ],
+    },
+  },
+  {
+    id: "api-voter-auth",
+    section: "3",
+    title: "Voter & auth APIs",
+    table: {
+      headers: ["Method", "Route", "Purpose"],
+      rows: [
+        ["GET", "/api/voter/ballots", "Read own ballot / cast status"],
+        ["POST", "/api/voter/ballots", "Cast ballot"],
+        ["POST", "/api/auth/login", "IEC officer login → JWT"],
+        ["GET", "/api/auth/me", "Current officer session"],
+      ],
+    },
+  },
+  {
+    id: "api-admin-1",
+    section: "3",
+    title: "Admin APIs — elections & results",
+    table: {
+      headers: ["Method", "Route", "Purpose"],
+      rows: [
+        ["GET / POST", "/api/admin/elections", "List / create elections"],
+        ["GET / PATCH / DELETE", "/api/admin/elections/:id", "Read / update / delete"],
+        ["PATCH", "/api/admin/elections/:id/status", "Change draft/open/closed"],
+        ["POST", "/api/admin/elections/:id/publish", "Publish results snapshot"],
+        ["POST", "/api/admin/elections/:id/reset-ballots", "Clear ballots"],
+        ["GET / POST", "/api/admin/elections/:id/voters", "Eligible voter roster"],
+        ["GET", "/api/admin/results/live", "Live tallies"],
+        ["POST", "/api/admin/results/publish", "Publish release"],
+        ["POST", "/api/admin/results/unpublish", "Unpublish release"],
+        ["GET", "/api/admin/dashboard", "IEC dashboard stats"],
+        ["GET", "/api/admin/audit-logs", "Audit trail"],
+      ],
+    },
+  },
+  {
+    id: "api-admin-2",
+    section: "3",
+    title: "Admin APIs — candidates, camps & content",
+    table: {
+      headers: ["Method", "Route", "Purpose"],
+      rows: [
+        ["GET / POST", "/api/admin/candidates", "List / create candidates"],
+        ["PATCH / DELETE", "/api/admin/candidates/:id", "Update / delete candidate"],
+        ["GET / POST", "/api/admin/camps", "List / create party camps"],
+        ["PATCH / DELETE", "/api/admin/camps/:id", "Update / delete camp"],
+        ["GET / POST", "/api/admin/stations", "Polling stations"],
+        ["GET / POST", "/api/admin/announcements", "List / create announcements"],
+        ["PATCH", "/api/admin/announcements/:id/approve", "Approve announcement"],
+        ["PATCH", "/api/admin/announcements/:id/reject", "Reject announcement"],
+        ["GET / POST", "/api/admin/submissions", "Candidate submissions"],
+        ["POST", "/api/admin/submissions/:id/approve", "Approve submission"],
+        ["POST", "/api/admin/submissions/:id/reject", "Reject submission"],
+        ["GET / POST", "/api/admin/officers", "List / create officers"],
+      ],
+    },
   },
   {
     id: "auth",
@@ -167,9 +248,21 @@ const SLIDES: Slide[] = [
   {
     id: "datamodel",
     section: "5",
-    title: "Data model (simplified)",
-    body: "Election is the central entity. Related records attach to it.",
-    visual: "datamodel",
+    title: "Data model overview",
+    bullets: [
+      "Election is the aggregate root — candidates, camps, stations, ballots, and releases hang off it",
+      "OrganizationUnit scopes IEC officers via AdminAssignment",
+      "Ballot stores opaque voterKeyHash + selectionsJson; station links campus origin (e.g. SITC)",
+      "ResultsRelease / snapshotHash support published, auditable tallies",
+      "DevicePushToken and WebPushSubscription fan out announcements",
+    ],
+  },
+  {
+    id: "schema",
+    section: "5",
+    title: "Database schema",
+    body: "PostgreSQL via Prisma. Boxes show primary keys, foreign keys, and uniqueness constraints.",
+    visual: "schema",
   },
   {
     id: "voting",
@@ -376,7 +469,7 @@ export default function PresentationPage() {
           ) : null}
 
           {slide.visual === "architecture" ? <SystemArchitectureDiagram /> : null}
-          {slide.visual === "datamodel" ? <DataModelDiagram /> : null}
+          {slide.visual === "schema" ? <DatabaseSchemaDiagram /> : null}
           {slide.visual === "voting" ? <VotingStepsDiagram /> : null}
           {slide.visual === "screens" ? <AppScreensCarousel /> : null}
 

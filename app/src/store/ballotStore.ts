@@ -417,6 +417,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       await clearBallotDraft();
       void notifyVoteRecorded();
       set({ cast: true, selections, phase: "done", submitting: false });
+      void usePublicStore.getState().refreshLive();
     } catch (err) {
       set({
         submitting: false,

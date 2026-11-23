@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-/** Simple diagrams for an academic presentation. */
+/** Diagrams for the academic system-architecture presentation. */
 
 const APP_SCREENS = [
-  { src: "/screenshots/home.png", label: "Home", caption: "Overview, turnout stats, and election filters" },
+  { src: "/screenshots/home-screenshot.png", label: "Home", caption: "Overview, turnout stats, and election filters" },
   { src: "/screenshots/candidates.png", label: "Candidates", caption: "Candidate list with party affiliation" },
   { src: "/screenshots/parties.png", label: "Parties", caption: "Party camps for the selected election" },
   { src: "/screenshots/vote.png", label: "Vote", caption: "Online ballot for eligible races" },
@@ -34,18 +34,13 @@ export function AppScreensCarousel() {
       className="mt-6 flex flex-col items-center gap-5 md:flex-row md:items-start md:justify-center md:gap-10"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="relative mx-auto w-[220px] shrink-0 sm:w-[240px]">
-        <div className="overflow-hidden rounded-[1.75rem] border-[3px] border-[#1a2744] bg-[#1a2744] shadow-md">
-          <div className="flex h-5 items-center justify-center bg-[#1a2744]">
-            <div className="h-1.5 w-12 rounded-full bg-white/25" />
-          </div>
-          <img
-            key={screen.src}
-            src={screen.src}
-            alt={screen.label}
-            className="aspect-[9/19] w-full bg-white object-cover object-top"
-          />
-        </div>
+      <div className="relative mx-auto w-[240px] shrink-0 sm:w-[280px]">
+        <img
+          key={screen.src}
+          src={screen.src}
+          alt={screen.label}
+          className="h-auto w-full object-contain"
+        />
       </div>
 
       <div className="flex w-full max-w-sm flex-col justify-center md:pt-8">
@@ -95,111 +90,294 @@ export function AppScreensCarousel() {
   );
 }
 
-export function SystemArchitectureDiagram() {
+function ArchCard({
+  title,
+  lines,
+  dark,
+}: {
+  title: string;
+  lines: string[];
+  dark?: boolean;
+}) {
   return (
-    <svg
-      viewBox="0 0 900 340"
-      className="mt-6 h-auto w-full max-h-[52vh]"
-      role="img"
-      aria-label="System architecture diagram"
+    <div
+      className={`min-w-0 flex-1 rounded-lg border border-[#1a2744]/20 px-3 py-2.5 shadow-sm ${
+        dark ? "bg-[#1a2744] text-white" : "bg-white text-[#1a2744]"
+      }`}
     >
-      {/* Student */}
-      <rect x="40" y="40" width="180" height="100" rx="4" fill="#fff" stroke="#1a2744" strokeWidth="1.5" />
-      <text x="130" y="82" textAnchor="middle" fill="#1a2744" fontSize="15" fontWeight="700">
-        Student App
-      </text>
-      <text x="130" y="106" textAnchor="middle" fill="#4a5568" fontSize="12">
-        Expo PWA (app/)
-      </text>
-      <text x="130" y="124" textAnchor="middle" fill="#4a5568" fontSize="11">
-        Clerk OTP
-      </text>
-
-      {/* Admin */}
-      <rect x="40" y="200" width="180" height="100" rx="4" fill="#fff" stroke="#1a2744" strokeWidth="1.5" />
-      <text x="130" y="242" textAnchor="middle" fill="#1a2744" fontSize="15" fontWeight="700">
-        IEC Admin
-      </text>
-      <text x="130" y="266" textAnchor="middle" fill="#4a5568" fontSize="12">
-        Next.js (backend/)
-      </text>
-      <text x="130" y="284" textAnchor="middle" fill="#4a5568" fontSize="11">
-        Password JWT
-      </text>
-
-      {/* Arrows in */}
-      <line x1="220" y1="90" x2="300" y2="150" stroke="#1a2744" strokeWidth="1.5" />
-      <polygon points="300,150 292,142 290,152" fill="#1a2744" />
-      <line x1="220" y1="250" x2="300" y2="190" stroke="#1a2744" strokeWidth="1.5" />
-      <polygon points="300,190 290,188 292,198" fill="#1a2744" />
-
-      {/* API hub */}
-      <rect x="310" y="100" width="260" height="140" rx="4" fill="#1a2744" />
-      <text x="440" y="148" textAnchor="middle" fill="#fff" fontSize="16" fontWeight="700">
-        Backend API
-      </text>
-      <text x="440" y="174" textAnchor="middle" fill="#c5d0e0" fontSize="12">
-        Next.js :4000
-      </text>
-      <text x="440" y="198" textAnchor="middle" fill="#c5d0e0" fontSize="12">
-        /public · /voter · /admin
-      </text>
-      <text x="440" y="220" textAnchor="middle" fill="#a8b4c8" fontSize="11">
-        Domain libraries + Prisma
-      </text>
-
-      {/* Arrow out */}
-      <line x1="570" y1="170" x2="640" y2="170" stroke="#1a2744" strokeWidth="1.5" />
-      <polygon points="640,170 632,164 632,176" fill="#1a2744" />
-
-      {/* Data stores */}
-      <rect x="650" y="40" width="210" height="70" rx="4" fill="#fff" stroke="#1a2744" strokeWidth="1.5" />
-      <text x="755" y="70" textAnchor="middle" fill="#1a2744" fontSize="14" fontWeight="700">
-        PostgreSQL
-      </text>
-      <text x="755" y="92" textAnchor="middle" fill="#4a5568" fontSize="11">
-        Source of truth
-      </text>
-
-      <rect x="650" y="135" width="210" height="70" rx="4" fill="#fff" stroke="#1a2744" strokeWidth="1.5" />
-      <text x="755" y="165" textAnchor="middle" fill="#1a2744" fontSize="14" fontWeight="700">
-        Clerk
-      </text>
-      <text x="755" y="187" textAnchor="middle" fill="#4a5568" fontSize="11">
-        Student identity
-      </text>
-
-      <rect x="650" y="230" width="210" height="70" rx="4" fill="#fff" stroke="#1a2744" strokeWidth="1.5" />
-      <text x="755" y="260" textAnchor="middle" fill="#1a2744" fontSize="14" fontWeight="700">
-        Push services
-      </text>
-      <text x="755" y="282" textAnchor="middle" fill="#4a5568" fontSize="11">
-        Expo + Web Push
-      </text>
-
-      <line x1="570" y1="150" x2="640" y2="75" stroke="#1a2744" strokeWidth="1.2" strokeDasharray="4 3" />
-      <line x1="570" y1="190" x2="640" y2="265" stroke="#1a2744" strokeWidth="1.2" strokeDasharray="4 3" />
-    </svg>
+      <p className={`text-[13px] font-bold leading-tight ${dark ? "text-white" : "text-[#1a2744]"}`}>
+        {title}
+      </p>
+      {lines.map((line) => (
+        <p
+          key={line}
+          className={`mt-1 text-[11px] leading-snug ${
+            dark ? "text-white/75" : "text-[#1a2744]/65"
+          }`}
+        >
+          {line}
+        </p>
+      ))}
+    </div>
   );
 }
 
-export function DataModelDiagram() {
-  const boxes = [
-    { t: "OrganizationUnit", d: "UTGSU / associations" },
-    { t: "Election", d: "status, year, closesAt" },
-    { t: "PartyCamp", d: "Alliance / Team Red…" },
-    { t: "Candidate", d: "position, party, manifesto" },
-    { t: "Ballot", d: "voterKeyHash, selections" },
-    { t: "ResultsRelease", d: "snapshot + SHA-256" },
-  ];
+function ArchLayer({
+  label,
+  children,
+  tip,
+}: {
+  label: string;
+  children: ReactNode;
+  tip?: string;
+}) {
   return (
-    <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {boxes.map((b) => (
-        <div key={b.t} className="border border-[#1a2744]/20 bg-white px-4 py-3">
-          <p className="text-sm font-semibold text-[#1a2744]">{b.t}</p>
-          <p className="mt-1 text-xs text-[#4a5568]">{b.d}</p>
+    <div className="rounded-xl border border-[#1a2744]/10 bg-[#1a2744]/[0.035] px-3 py-2.5">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1a2744]/45">
+          {label}
+        </p>
+        {tip ? (
+          <p className="text-[10px] font-medium text-[#1a2744]/40">{tip}</p>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** Layered deployment / runtime architecture (HTML — SVG text was blank under Tailwind). */
+export function SystemArchitectureDiagram() {
+  return (
+    <div
+      className="mt-4 flex max-h-[58vh] flex-col gap-2 overflow-y-auto"
+      role="img"
+      aria-label="Layered system architecture diagram"
+    >
+      <ArchLayer label="Clients" tip="User-facing apps">
+        <ArchCard
+          title="Student PWA"
+          lines={["Expo / React Native Web", "Vercel · electionwatchapp"]}
+        />
+        <ArchCard
+          title="IEC Admin Console"
+          lines={["Next.js UI in backend/", "Render · :4000/admin"]}
+        />
+        <ArchCard
+          title="Marketing Web"
+          lines={["Next.js (web/)", "Landing + this presentation"]}
+        />
+        <ArchCard
+          title="Auth UX"
+          lines={["Clerk hosted OTP", "@utg.edu.gm email"]}
+        />
+      </ArchLayer>
+
+      <p className="text-center font-mono text-[10px] font-semibold text-[#1a2744]/45">
+        ↓ HTTPS
+      </p>
+
+      <ArchLayer label="Edge / hosting" tip="Deploy targets">
+        <ArchCard
+          title="Vercel"
+          lines={["Hosts student PWA", "Proxies /api → Render"]}
+        />
+        <ArchCard
+          title="Render Web Service"
+          lines={["backend/ Next.js API + Admin", "Node · Prisma Client"]}
+          dark
+        />
+      </ArchLayer>
+
+      <p className="text-center font-mono text-[10px] font-semibold text-[#1a2744]/45">
+        ↓ Route groups
+      </p>
+
+      <ArchLayer label="Application services" tip="backend/src/app/api">
+        <ArchCard
+          title="/api/public/*"
+          lines={["App data · media · push", "Open or light Clerk auth"]}
+        />
+        <ArchCard
+          title="/api/voter/*"
+          lines={["Cast / read ballot", "Clerk bearer JWT"]}
+        />
+        <ArchCard
+          title="/api/admin/*"
+          lines={["Elections · candidates", "Officer JWT + unit scope"]}
+        />
+        <ArchCard
+          title="Domain libraries"
+          lines={["electionLogic · audit", "tallies · orgAccess"]}
+        />
+      </ArchLayer>
+
+      <p className="text-center font-mono text-[10px] font-semibold text-[#1a2744]/45">
+        ↓ Persistence & identity
+      </p>
+
+      <ArchLayer label="Data & identity">
+        <ArchCard
+          title="PostgreSQL"
+          lines={["Authoritative election state", "Prisma schema"]}
+          dark
+        />
+        <ArchCard
+          title="Clerk"
+          lines={["Student identity / sessions", "OTP delivery"]}
+        />
+        <ArchCard
+          title="Push services"
+          lines={["Expo Push + Web Push VAPID", "Announcement fan-out"]}
+        />
+      </ArchLayer>
+    </div>
+  );
+}
+
+function SchemaTable({
+  title,
+  fields,
+  accent,
+}: {
+  title: string;
+  fields: string[];
+  accent?: boolean;
+}) {
+  return (
+    <div className="min-w-0 overflow-hidden rounded-md border border-[#1a2744]/20 bg-white shadow-sm">
+      <div
+        className={`px-2.5 py-1.5 text-[11px] font-bold ${
+          accent ? "bg-[#1a2744] text-white" : "bg-[#1a2744]/90 text-white"
+        }`}
+      >
+        {title}
+      </div>
+      <ul className="space-y-0.5 px-2.5 py-1.5 font-mono text-[10px] leading-snug text-[#1a2744]/80">
+        {fields.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Entity–relationship style view of the Prisma / PostgreSQL schema. */
+export function DatabaseSchemaDiagram() {
+  return (
+    <div className="mt-3 max-h-[60vh] space-y-3 overflow-y-auto" role="img" aria-label="Database schema">
+      <p className="text-[11px] text-[#1a2744]/50">
+        Election is the aggregate root. FK = foreign key · PK = primary key.
+      </p>
+
+      <div>
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1a2744]/40">
+          Org & access
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <SchemaTable
+            title="OrganizationUnit"
+            fields={["id PK", "code UNIQUE", "name", "kind"]}
+          />
+          <SchemaTable
+            title="AdminUser"
+            fields={["id PK", "username UNIQUE", "passwordHash", "role"]}
+          />
+          <SchemaTable
+            title="AdminAssignment"
+            fields={["id PK", "adminId FK", "unitId FK", "role"]}
+          />
+          <SchemaTable
+            title="Election"
+            accent
+            fields={[
+              "id PK",
+              "title+year UNIQUE",
+              "type · status",
+              "organizationUnitId FK",
+              "registeredVoters",
+              "closesAt · snapshot*",
+            ]}
+          />
+          <SchemaTable
+            title="EligibleVoter"
+            fields={["id PK", "electionId FK", "matNumber", "UNIQUE(e,mat)"]}
+          />
         </div>
-      ))}
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1a2744]/40">
+          Election content & ballots
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <SchemaTable
+            title="PartyCamp"
+            fields={["id PK", "electionId FK", "name", "shortName", "color / logo"]}
+          />
+          <SchemaTable
+            title="Candidate"
+            fields={[
+              "id PK",
+              "electionId FK",
+              "name · position",
+              "party · faculty",
+              "photo / manifesto*",
+              "unopposed",
+            ]}
+          />
+          <SchemaTable
+            title="PollingStation"
+            fields={["id PK", "electionId FK", "name UNIQUE/e", "location"]}
+          />
+          <SchemaTable
+            title="Ballot"
+            accent
+            fields={[
+              "id PK",
+              "electionId FK",
+              "stationId FK",
+              "voterKeyHash",
+              "selectionsJson",
+              "UNIQUE(e,hash)",
+            ]}
+          />
+          <SchemaTable
+            title="Announcement"
+            fields={["id PK", "electionId FK", "title / body", "approvalStatus"]}
+          />
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1a2744]/40">
+          Releases, audit & push
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <SchemaTable
+            title="ResultsRelease"
+            fields={[
+              "id PK",
+              "electionId FK",
+              "publishedById FK",
+              "snapshotJson / Hash",
+              "ballotCount",
+            ]}
+          />
+          <SchemaTable
+            title="AuditLog"
+            fields={["id PK", "actorId FK?", "action", "entityType / Id", "unitCode · ip"]}
+          />
+          <SchemaTable
+            title="DevicePushToken"
+            fields={["id PK", "token UNIQUE", "homeUnit", "clerkUserId"]}
+          />
+          <SchemaTable
+            title="WebPushSubscription"
+            fields={["id PK", "endpoint UNIQUE", "p256dh · auth", "homeUnit"]}
+          />
+        </div>
+      </div>
     </div>
   );
 }

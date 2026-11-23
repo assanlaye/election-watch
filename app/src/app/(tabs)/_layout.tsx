@@ -7,6 +7,20 @@ import { BottomNav } from "@/components/BottomNav";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { getOnboardingDone } from "@/lib/storage";
+import { usePublicStore } from "@/store/publicStore";
+
+/** Keep Home and Results totals current while voting is open, without a loading flash. */
+function LiveTotalsPoller() {
+  useEffect(() => {
+    const id = setInterval(() => {
+      const { data, refreshLive } = usePublicStore.getState();
+      if (!data.votingOpen) return;
+      void refreshLive();
+    }, 6_000);
+    return () => clearInterval(id);
+  }, []);
+  return null;
+}
 
 export default function TabsLayout() {
   const { colors } = useThemeColors();
@@ -42,6 +56,7 @@ export default function TabsLayout() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <LiveTotalsPoller />
       <AppHeader />
 
       <View className="flex-1">

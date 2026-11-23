@@ -89,6 +89,8 @@ async function buildAppData(params: {
   electionId: string | null;
   year: string | null;
   type: string | null;
+  /** Skip the short tally cache so a vote just cast shows up immediately. */
+  fresh?: boolean;
 }): Promise<{ data: UserAppData; published: boolean } | null> {
   const election = await findElectionForPublic({
     electionId: params.electionId,
@@ -123,12 +125,16 @@ async function buildAppData(params: {
           tallies = fromRelease.tallies;
           recordedInvalidVotes = fromRelease.recordedInvalidVotes;
         } else {
-          tallies = await aggregateLiveTallies(election.id);
+          tallies = await aggregateLiveTallies(election.id, {
+            bypassCache: params.fresh,
+          });
         }
       }
       // Older snapshots omit per-station candidate votes — fill from live ballots.
       if (Object.keys(tallies.votesByCandidateByStation).length === 0) {
-        const live = await aggregateLiveTallies(election.id);
+        const live = await aggregateLiveTallies(election.id, {
+          bypassCache: params.fresh,
+        });
         tallies = {
           ...tallies,
           votesByCandidateByStation: live.votesByCandidateByStation,
@@ -139,7 +145,9 @@ async function buildAppData(params: {
         };
       }
     } else {
-      tallies = await aggregateLiveTallies(election.id);
+      tallies = await aggregateLiveTallies(election.id, {
+        bypassCache: params.fresh,
+      });
     }
   }
 
@@ -173,12 +181,17 @@ export async function GET(req: NextRequest) {
   const electionId = searchParams.get("electionId");
   const year = searchParams.get("year");
   const type = searchParams.get("type") || searchParams.get("unit");
+  const fresh = searchParams.get("fresh") === "1";
 
-  const cacheKey = `app-data:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
+  // v2: payload includes candidate.votesByStation + votesByCandidateByStation.
+  const cacheKey = `app-data:v2:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
   // Published history can cache longer; live races stay short.
-  const bundled = await cacheGetOrSet(cacheKey, 8_000, () =>
-    buildAppData({ electionId, year, type }),
-  );
+  // fresh=1 is the post-vote / live poll path — do not serve the previous tally.
+  const bundled = fresh
+    ? await buildAppData({ electionId, year, type, fresh: true })
+    : await cacheGetOrSet(cacheKey, 8_000, () =>
+        buildAppData({ electionId, year, type }),
+      );
 
   if (!bundled) {
     return withCors(

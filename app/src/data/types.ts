@@ -71,6 +71,8 @@ export type UserAppData = {
   recordedInvalidVotes: number;
   registeredVoters: number;
   approvedStationVoteTotalsByName: Record<string, number>;
+  /** stationName → candidateId → votes (UTGSU campus filter). */
+  votesByCandidateByStation?: Record<string, Record<string, number>>;
   /** Calendar election year this snapshot belongs to (e.g. "2025"). */
   electionYear?: string;
   /** Organization / union code (UTGSU, ITCA, …). */

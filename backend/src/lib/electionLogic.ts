@@ -55,6 +55,8 @@ export type UserAppData = {
   recordedInvalidVotes: number;
   registeredVoters: number;
   approvedStationVoteTotalsByName: Record<string, number>;
+  /** stationName → candidateId → votes (campus filter source of truth). */
+  votesByCandidateByStation?: Record<string, Record<string, number>>;
   electionYear?: string;
   electionType?: string;
   status?: "live" | "final";
@@ -471,12 +473,13 @@ export async function loadBallots(electionId: string) {
  */
 export async function aggregateLiveTallies(
   electionId: string,
-  options?: { stationId?: string | null },
+  options?: { stationId?: string | null; bypassCache?: boolean },
 ): Promise<Tallies> {
   const stationId = options?.stationId?.trim() || null;
-  const cacheKey = `tallies:${electionId}:${stationId ?? "all"}`;
+  // v2: includes per-candidate votes_by_station (campus filter needs this).
+  const cacheKey = `tallies:v2:${electionId}:${stationId ?? "all"}`;
 
-  return cacheGetOrSet(cacheKey, 4_000, () =>
+  const load = () =>
     withDb(async (db) => {
       const rows = await db.$queryRaw<
         {
@@ -601,8 +604,10 @@ export async function aggregateLiveTallies(
         ballotCount,
         includedBallotIds: [],
       };
-    }),
-  );
+    });
+
+  if (options?.bypassCache) return load();
+  return cacheGetOrSet(cacheKey, 4_000, load);
 }
 
 /** Latest release metadata (no snapshotJson / ballot-id dump). */
@@ -815,6 +820,8 @@ export function projectUserAppData(
         shortManifesto: c.shortManifesto,
         achievements,
         votes: revealVotes ? (tallies.votesByCandidate[c.id] ?? 0) : 0,
+        // Always include an object when revealing votes so clients can filter
+        // by campus station (SITC, SBPA, …). Omitting the key breaks Results.
         votesByStation: revealVotes
           ? Object.fromEntries(
               Object.entries(tallies.votesByCandidateByStation || {}).map(
@@ -824,7 +831,7 @@ export function projectUserAppData(
                 ],
               ).filter(([, n]) => (n as number) > 0),
             )
-          : undefined,
+          : {},
         year: formatYearLevel(c.yearLevel),
         unopposed: Boolean(c.unopposed),
       };
@@ -889,6 +896,10 @@ export function projectUserAppData(
     registeredVoters: Math.max(0, election.registeredVoters),
     approvedStationVoteTotalsByName: revealVotes
       ? tallies.totalsByStationName
+      : {},
+    // Root map so clients can rebuild candidate.votesByStation if needed.
+    votesByCandidateByStation: revealVotes
+      ? tallies.votesByCandidateByStation
       : {},
   };
 }

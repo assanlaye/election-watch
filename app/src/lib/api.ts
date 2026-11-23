@@ -109,12 +109,15 @@ export async function fetchPublicAppData(params?: {
   year?: string;
   type?: string;
   electionId?: string;
+  /** Skip the short server cache so a vote just cast is included. */
+  fresh?: boolean;
   signal?: AbortSignal;
 }): Promise<PublicAppDataResponse> {
   const url = new URL(apiUrl("/api/public/app-data"));
   if (params?.year) url.searchParams.set("year", params.year);
   if (params?.type) url.searchParams.set("type", params.type);
   if (params?.electionId) url.searchParams.set("electionId", params.electionId);
+  if (params?.fresh) url.searchParams.set("fresh", "1");
 
   const res = await fetch(url.toString(), {
     method: "GET",

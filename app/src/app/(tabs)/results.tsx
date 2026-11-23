@@ -36,10 +36,11 @@ import { PageHeader } from "@/components/PageHeader";
 import { SelectField } from "@/components/SelectField";
 import type { Candidate } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
+import { usePublicStore } from "@/store/publicStore";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import {
-  HOME_ASSOCIATIONS,
+  UTGSU_STATION_FILTER_OPTIONS,
   utgsuStationForHome,
 } from "@/constants/homeAssociations";
 import { isUtgsuUnion } from "@/lib/electionIsolation";
@@ -81,32 +82,38 @@ const normalizeLocationName = (value: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-/** Votes for a candidate from a given home association / station filter. */
+/** Votes for a candidate at a campus station (SITC, SBPA, …). */
 function votesForHomeFilter(
   candidate: Candidate,
   filterValue: string,
 ): number {
   if (filterValue === "all") return candidate.votes;
   const byStation = candidate.votesByStation;
-  if (!byStation) return 0;
+  if (!byStation || Object.keys(byStation).length === 0) return 0;
 
-  // Association filter (ITCA) → campus station (SITC); shared stations
-  // (SSA/SoSHSA → SAS, UNIGAMSA/SAPEH/UTG-NSA → SMAHS) share totals.
-  const campus = utgsuStationForHome(filterValue);
-  const keysToTry = campus
-    ? [campus, filterValue]
-    : [filterValue];
+  // Dropdown is campus codes; still accept association aliases (ITCA → SITC).
+  const campus =
+    utgsuStationForHome(filterValue) || filterValue.trim() || null;
+  if (!campus) return 0;
 
-  for (const key of keysToTry) {
-    if (typeof byStation[key] === "number") return byStation[key]!;
-  }
-  for (const key of keysToTry) {
-    const want = normalizeLocationName(key);
-    for (const [station, n] of Object.entries(byStation)) {
-      if (normalizeLocationName(station) === want) return n;
+  if (typeof byStation[campus] === "number") return byStation[campus]!;
+
+  const want = normalizeLocationName(campus);
+  let total = 0;
+  let matched = false;
+  for (const [station, n] of Object.entries(byStation)) {
+    const norm = normalizeLocationName(station);
+    // Exact campus match, or historic keys like "SBPA 1" / "SBPA 2".
+    if (
+      norm === want ||
+      norm.startsWith(`${want} `) ||
+      norm.endsWith(` ${want}`)
+    ) {
+      total += n;
+      matched = true;
     }
   }
-  return 0;
+  return matched ? total : 0;
 }
 
 function shortPosition(position: string) {
@@ -1194,6 +1201,15 @@ export default function ResultsScreen() {
   useEffect(() => {
     if (!showFacultyFilter && selectedStation !== "all") {
       setSelectedStation("all");
+      return;
+    }
+    // Drop stale association values (ITCA) after switching to campus codes (SITC).
+    if (
+      showFacultyFilter &&
+      selectedStation !== "all" &&
+      !UTGSU_STATION_FILTER_OPTIONS.some((s) => s.code === selectedStation)
+    ) {
+      setSelectedStation("all");
     }
   }, [selectedStation, showFacultyFilter]);
 
@@ -1222,16 +1238,22 @@ export default function ResultsScreen() {
     }, [selectedPosition, selectedStation, selectedYear, chartView]),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      void usePublicStore.getState().refreshLive();
+    }, []),
+  );
+
   const animKey = `${selectedYear}-${selectedPosition}-${selectedStation}-${chartView}-${animTick}`;
 
-  // UTGSU: faculties = home associations students pick at signup (ITCA, …).
+  // UTGSU: filter by campus polling station (SITC, SBPA, …), not association names.
   const pollingStationOptions = useMemo(() => {
     if (showFacultyFilter) {
       return [
         { value: "all", label: "All Faculties" },
-        ...HOME_ASSOCIATIONS.map((assoc) => ({
-          value: assoc.code,
-          label: assoc.label,
+        ...UTGSU_STATION_FILTER_OPTIONS.map((station) => ({
+          value: station.code,
+          label: station.label,
         })),
       ];
     }
@@ -1263,8 +1285,8 @@ export default function ResultsScreen() {
       ) ?? { value: "all", label: "All Faculties" })
     : { value: "all", label: "All Faculties" };
 
-  // Keep every candidate; when a home association is selected, show only
-  // votes cast by students from that association (UTGSU faculty filter).
+  // Keep every candidate; when a campus station is selected (e.g. SITC), show
+  // only votes cast at that virtual polling station.
   const filteredCandidates = useMemo(() => {
     const filter = selectedStationConfig.value;
     if (filter === "all") return candidates;

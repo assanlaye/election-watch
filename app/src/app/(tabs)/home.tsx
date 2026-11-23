@@ -17,7 +17,7 @@ import {
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth, useUser } from "@clerk/expo";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
   CalendarDays,
   ChevronLeft,
@@ -177,6 +177,12 @@ export default function HomeScreen() {
     (matNumber ? `mat:${matNumber}` : "") ||
     user?.primaryEmailAddress?.emailAddress ||
     "";
+
+  useFocusEffect(
+    useCallback(() => {
+      void usePublicStore.getState().refreshLive();
+    }, []),
+  );
 
   const pullRefresh = useCallback(async () => {
     await refresh();
