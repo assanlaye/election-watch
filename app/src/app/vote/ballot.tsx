@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -9,7 +16,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { useAuth, useUser } from "@clerk/expo";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowLeft, ChevronLeft, ShieldAlert } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -209,6 +216,16 @@ export default function VoteBallotScreen() {
     }
   }, [cast, phase]);
 
+  // Re-entering Vote must not dump an unfinished ballot onto Review.
+  useFocusEffect(
+    useCallback(() => {
+      const store = useBallotStore.getState();
+      if (!store.cast && store.phase === "review") {
+        store.backToBallot();
+      }
+    }, []),
+  );
+
   const electionType = ballotData?.electionType ?? "";
   // Use the positions that actually exist on candidates (DB labels), not only
   // the hardcoded POSITIONS spelling — e.g. "Logistic" vs "Logistics".
@@ -309,8 +326,8 @@ export default function VoteBallotScreen() {
   };
 
   // One-shot recover from a remount that snapped to step 1 (~8%) while draft
-  // selections still exist. Disable after the voter advances past step 0 so
-  // intentional Back to earlier seats is not yanked forward again.
+  // selections still exist. Resume at the first unfinished seat — never jump
+  // to Review (that made abandoned drafts look like a finished vote).
   const allowSnapRecoverRef = useRef(true);
   useEffect(() => {
     if (phase !== "ballot" || cast || ballotPositions.length < 2) return;
@@ -330,13 +347,14 @@ export default function VoteBallotScreen() {
       return;
     }
     if (firstOpen < 0) {
+      // All seats already chosen in the draft — stay on the last seat so the
+      // voter can re-confirm or back out; Review opens only from a vote tap.
+      setPositionIndex(ballotPositions.length - 1);
       allowSnapRecoverRef.current = false;
-      goReview();
     }
   }, [
     ballotPositions,
     cast,
-    goReview,
     phase,
     positionIndex,
     selections,

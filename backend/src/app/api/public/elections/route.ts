@@ -4,6 +4,7 @@ import { clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
+import { isVotingWindowOpen } from "../../../../../../shared/access";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -51,10 +52,7 @@ export async function GET(req: NextRequest) {
   const elections = rows.map((e) => {
     const type = (e.type || e.title || "").trim();
     // Results publish freezes the public snapshot; voting stays open until status/closesAt.
-    const votingOpen =
-      e.status === "open" &&
-      Boolean(e.closesAt) &&
-      e.closesAt!.getTime() > now.getTime();
+    const votingOpen = isVotingWindowOpen(e.status, e.closesAt, now.getTime());
     return {
       id: e.id,
       title: e.title,

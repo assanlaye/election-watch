@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageContentPosition } from "expo-image";
 
 import {
   images,
@@ -14,6 +14,7 @@ type Props = {
   style: StyleProp<ViewStyle>;
   fallback?: CandidatePhotoFallback;
   recyclingKey?: string;
+  contentPosition?: ImageContentPosition;
 };
 
 /**
@@ -26,6 +27,7 @@ export function CandidatePhoto({
   style,
   fallback = "circle",
   recyclingKey,
+  contentPosition = "center",
 }: Props) {
   const [failed, setFailed] = useState(false);
 
@@ -50,6 +52,7 @@ export function CandidatePhoto({
         source={source}
         style={{ width: "100%", height: "100%" }}
         contentFit="cover"
+        contentPosition={contentPosition}
         cachePolicy="memory-disk"
         recyclingKey={recyclingKey ?? name}
         transition={0}

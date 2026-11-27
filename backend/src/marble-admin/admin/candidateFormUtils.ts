@@ -36,16 +36,7 @@ export function partyProfileSrc(partyName: string): string | null {
   return null;
 }
 
-export const PARTY_PREVIEW_COLORS: Record<string, string> = {
-  Alliance: "#d50000",
-  Coalition: "#1565c0",
-  "Team Red": "#d50000",
-  "Team Blue": "#1565c0",
-  "Team Dynamic": "#d50000",
-  "Team Alliance": "#d50000",
-  "Innovation and Excellence": "#1565c0",
-  "Innovation and Excellence Team": "#1565c0",
-};
+export { PARTY_COLOR_BY_NAME as PARTY_PREVIEW_COLORS } from "../../../../shared/partyRules";
 
 export const createEmptyAchievement = (): CandidateAchievement => ({
   year: "",

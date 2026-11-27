@@ -10,8 +10,6 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const schema = z.object({
   status: z.enum(["draft", "open", "closed"]),
-  /** Optional new voting end — used when re-opening after the previous end expired. */
-  closesAt: z.string().datetime().optional(),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -46,18 +44,6 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  let nextClosesAt = before.closesAt;
-  if (parsed.data.closesAt) {
-    const parsedClose = new Date(parsed.data.closesAt);
-    if (Number.isNaN(parsedClose.getTime())) {
-      return withCors(
-        req,
-        Response.json({ error: "Invalid voting end time" }, { status: 400 }),
-      );
-    }
-    nextClosesAt = parsedClose;
-  }
-
   if (parsed.data.status === "open") {
     if (before._count.candidates < 1) {
       return withCors(
@@ -68,22 +54,22 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
-    if (!nextClosesAt) {
+    if (!before.closesAt) {
       return withCors(
         req,
         Response.json(
-          { error: "Set a voting end time before publishing" },
+          { error: "Set a voting end time when creating the election" },
           { status: 400 },
         ),
       );
     }
-    if (nextClosesAt.getTime() <= Date.now()) {
+    if (before.closesAt.getTime() <= Date.now()) {
       return withCors(
         req,
         Response.json(
           {
             error:
-              "Voting end time is already past. Pick a new end time, then publish.",
+              "Voting end time has passed. This election cannot be reopened.",
             code: "closes_at_past",
           },
           { status: 400 },
@@ -115,9 +101,6 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     where: { id },
     data: {
       status: parsed.data.status,
-      ...(parsed.data.closesAt && nextClosesAt
-        ? { closesAt: nextClosesAt }
-        : {}),
     },
   });
 

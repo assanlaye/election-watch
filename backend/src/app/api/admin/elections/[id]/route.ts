@@ -40,6 +40,7 @@ const patchSchema = z.object({
   title: z.string().min(1).optional(),
   type: z.string().optional(),
   registeredVoters: z.number().int().nonnegative().optional(),
+  /** End time is fixed at create — updates are rejected below. */
   closesAt: z.string().datetime().nullable().optional(),
 });
 
@@ -77,18 +78,27 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
+  // Voting end time is permanent once set at create — no extend / reset.
+  if (parsed.data.closesAt !== undefined) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Voting end time cannot be changed after the election is created.",
+          code: "closes_at_locked",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
   const election = await prisma.election.update({
     where: { id },
     data: {
       title: parsed.data.title,
       type: parsed.data.type,
       registeredVoters: parsed.data.registeredVoters,
-      closesAt:
-        parsed.data.closesAt === undefined
-          ? undefined
-          : parsed.data.closesAt
-            ? new Date(parsed.data.closesAt)
-            : null,
     },
   });
 

@@ -23,6 +23,7 @@ import {
 import { prisma, withDb } from "@/lib/prisma";
 import { cacheGetOrSet } from "@/lib/ttlCache";
 import { formatYearLevel } from "@/lib/yearLevel";
+import { isVotingWindowOpen } from "../../../shared/access";
 
 /**
  * One-shot alias heal via updateMany (no per-row round trips).
@@ -276,7 +277,16 @@ export async function findElectionForPublic(params?: {
     return gotType === want || gotTitle === want;
   };
 
-  const pickDefault = <T extends { status: Election["status"]; resultsPublishedAt: Date | null; closesAt: Date | null }>(
+  const pickDefault = <
+    T extends {
+      status: Election["status"];
+      resultsPublishedAt: Date | null;
+      closesAt: Date | null;
+      type?: string | null;
+      title?: string;
+      year?: string;
+    },
+  >(
     recent: T[],
   ): T | null => {
     const now = new Date();
@@ -290,6 +300,14 @@ export async function findElectionForPublic(params?: {
     if (votingOpen) return votingOpen;
     const anyOpen = recent.find((e) => e.status === "open");
     if (anyOpen) return anyOpen;
+    // Nothing open — default to the most recent UTGSU race.
+    const utgsu = recent
+      .filter((e) => {
+        const code = (e.type || e.title || "").trim().toUpperCase();
+        return code === "UTGSU";
+      })
+      .sort((a, b) => String(b.year ?? "").localeCompare(String(a.year ?? "")));
+    if (utgsu[0]) return utgsu[0];
     return recent[0] ?? null;
   };
 
@@ -855,10 +873,7 @@ export function projectUserAppData(
 
   const closesAtIso = election.closesAt?.toISOString() ?? null;
   // Published results freeze the public tally snapshot; they do not close voting.
-  const votingOpen =
-    election.status === "open" &&
-    Boolean(election.closesAt) &&
-    election.closesAt!.getTime() > Date.now();
+  const votingOpen = isVotingWindowOpen(election.status, election.closesAt);
 
   return {
     electionId: election.id,

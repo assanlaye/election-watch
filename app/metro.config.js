@@ -4,6 +4,9 @@ const { withNativeWind } = require("nativewind/metro");
 
 const config = getDefaultConfig(__dirname);
 
+// Shared election rules live outside the Expo app root.
+config.watchFolders = [path.resolve(__dirname, "..", "shared")];
+
 // Native build trees are huge on Windows and break Metro watch mode.
 config.resolver.blockList = [
   ...(config.resolver.blockList ?? []),

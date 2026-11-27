@@ -116,20 +116,41 @@ function pickSoonestClosing(
   );
 }
 
+function isUtgsuCatalogEntry(election: PublicElectionSummary): boolean {
+  const type = election.type.trim().toUpperCase();
+  const title = (election.title || "").trim().toUpperCase();
+  return type === "UTGSU" || title === "UTGSU";
+}
+
+/** Newest UTGSU year first (closed / historic fallback when nothing is open). */
+function pickLatestUtgsu(
+  catalog: PublicElectionSummary[],
+): PublicElectionSummary | null {
+  const utgsu = catalog.filter(isUtgsuCatalogEntry);
+  if (!utgsu.length) return null;
+  return (
+    [...utgsu].sort((a, b) => {
+      const byYear = String(b.year).localeCompare(String(a.year));
+      if (byYear !== 0) return byYear;
+      return closesAtMs(b) - closesAtMs(a);
+    })[0] ?? null
+  );
+}
+
 /**
  * Cold-start Home default:
  * 1) student's home association open race (soonest close if multiple years)
  * 2) else any open race with the soonest closesAt
+ * 3) else most recent UTGSU election (when nothing is open)
  */
 export function pickDefaultElectionForStudent(
   catalog: PublicElectionSummary[],
   homeUnit: string | null | undefined,
 ): { union: string; year: string } | null {
   const pool = openCatalogPool(catalog);
-  if (!pool.length) return null;
 
   const home = (homeUnit || "").trim();
-  if (home) {
+  if (pool.length && home) {
     const homeOpen = pool.filter((e) => matchesHomeUnit(e, home));
     const homePick = pickSoonestClosing(homeOpen);
     if (homePick) {
@@ -141,11 +162,19 @@ export function pickDefaultElectionForStudent(
   }
 
   const soonest = pickSoonestClosing(pool);
-  if (!soonest) return null;
-  return {
-    union: soonest.type.trim().toUpperCase(),
-    year: soonest.year,
-  };
+  if (soonest) {
+    return {
+      union: soonest.type.trim().toUpperCase(),
+      year: soonest.year,
+    };
+  }
+
+  const latestUtg = pickLatestUtgsu(catalog);
+  if (latestUtg) {
+    return { union: "UTGSU", year: latestUtg.year };
+  }
+
+  return null;
 }
 
 type PublicStore = {
@@ -444,6 +473,10 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       if (picked) {
         requestUnion = picked.union;
         requestYear = picked.year;
+      } else {
+        // Offline / empty catalog — still land on recent UTGSU seed years.
+        requestUnion = "UTGSU";
+        requestYear = yearsForUnion("UTGSU", yearsByUnion)[0] ?? "2026";
       }
       resolvedDefault = true;
     }
@@ -460,6 +493,10 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       if (!requestYear || !allowed.includes(requestYear)) {
         requestYear = openForUnion?.year ?? allowed[0]!;
       }
+    } else if (!requestUnion) {
+      requestUnion = "UTGSU";
+      allowed = yearsForUnion("UTGSU", yearsByUnion);
+      requestYear = allowed[0] ?? "2026";
     }
 
     set({

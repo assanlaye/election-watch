@@ -74,27 +74,26 @@ export default function CandidatesScreen() {
 
           <View className="px-4 pb-3 pt-1">
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View className="flex-row gap-2.5">
+              <View className="flex-row gap-2">
                 {["All", ...orderedPositions].map((pos) => {
                   const active = activePosition === pos;
                   return (
                     <Pressable
                       key={pos}
                       onPress={() => setActivePosition(pos)}
-                      className="shrink-0 rounded-full px-4 py-2.5"
+                      className="shrink-0 rounded-full px-3 py-1.5"
                       style={{
-                        backgroundColor: active
-                          ? accent
-                          : colors.muted,
+                        backgroundColor: active ? accent : colors.card,
+                        borderWidth: 1,
+                        borderColor: active ? accent : colors.border,
                       }}
                     >
                       <AppText
-                        className="text-sm"
                         style={{
                           fontFamily: "PlusJakartaSans_600SemiBold",
-                          color: active
-                            ? colors.primaryForeground
-                            : colors.mutedForeground,
+                          fontSize: 12,
+                          lineHeight: 16,
+                          color: active ? "#ffffff" : colors.mutedForeground,
                         }}
                       >
                         {pos}

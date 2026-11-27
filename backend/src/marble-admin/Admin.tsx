@@ -17,6 +17,7 @@ import {
   type Candidate,
   type CandidateAchievement,
 } from "@/data/mockData";
+import { getPartyColor } from "../../../shared/partyRules";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -722,23 +723,8 @@ const createPartiesCampTableColumns = (
 };
 
 const getCandidatePartyColor = (candidate: Candidate): string => {
-  const party = (candidate.party || "").trim().toLowerCase();
-  if (party === "alliance") return "#d50000";
-  if (party === "coalition") return "#1565c0";
-  if (party === "team red" || party.includes("team red") || /\bred\b/.test(party)) {
-    return "#d50000";
-  }
-  if (
-    party === "team blue" ||
-    party.includes("team blue") ||
-    /\bblue\b/.test(party)
-  ) {
-    return "#1565c0";
-  }
-  if (party.includes("dynamic") || party === "team alliance") return "#d50000";
-  if (party.includes("innovation") || party.includes("excellence")) {
-    return "#1565c0";
-  }
+  const fromParty = getPartyColor(candidate.party);
+  if (fromParty) return fromParty;
   const independent = INDEPENDENT_COLORS.find(
     (item) => item.name === candidate.independentColor,
   );

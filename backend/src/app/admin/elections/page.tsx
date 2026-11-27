@@ -9,7 +9,6 @@ import {
   CircleDashed,
   CircleMinus,
   CircleStop,
-  Clock3,
   PlayCircle,
   UsersRound,
 } from "lucide-react";
@@ -91,17 +90,8 @@ export default function ElectionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
-  const [editingClosesId, setEditingClosesId] = useState<string | null>(null);
-  const [editClosesLocal, setEditClosesLocal] = useState("");
 
   const visibleElections = useMemo(() => elections, [elections]);
-
-  function toLocalInputValue(iso: string | null) {
-    const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
-    if (Number.isNaN(d.getTime())) return defaultClosesLocal();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
 
   async function load() {
     const res = await api<{ elections: Election[]; types: string[] }>(
@@ -146,69 +136,18 @@ export default function ElectionsPage() {
     return Number.isNaN(d.getTime()) || d.getTime() <= Date.now();
   }
 
-  async function setStatus(
-    id: string,
-    status: string,
-    opts?: { closesAt?: string },
-  ) {
+  async function setStatus(id: string, status: string) {
     setError(null);
     setActionBusy(`${id}:${status}`);
     try {
       await api(`/api/admin/elections/${id}/status`, {
         method: "PATCH",
-        json: {
-          status,
-          ...(opts?.closesAt ? { closesAt: opts.closesAt } : {}),
-        },
+        json: { status },
       });
-      setEditingClosesId(null);
       await load();
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Could not update status";
-      // Guide the admin into setting a fresh end time instead of a dead end.
-      if (status === "open" && /end time|closesAt|past/i.test(message)) {
-        const el = elections.find((e) => e.id === id);
-        setEditingClosesId(id);
-        setEditClosesLocal(
-          toLocalInputValue(
-            endTimeIsPast(el?.closesAt ?? null) ? null : el?.closesAt ?? null,
-          ),
-        );
-        setError(
-          "Voting end time has passed. Choose a new end time below, then tap Save & open voting.",
-        );
-      } else {
-        setError(message);
-      }
+      setError(err instanceof Error ? err.message : "Could not update status");
     } finally {
-      setActionBusy(null);
-    }
-  }
-
-  async function saveClosesAt(id: string, andOpen = false) {
-    setError(null);
-    setActionBusy(`${id}:${andOpen ? "open" : "closes"}`);
-    try {
-      const next = new Date(editClosesLocal);
-      if (Number.isNaN(next.getTime())) {
-        throw new Error("Enter a valid end date and time");
-      }
-      if (next.getTime() <= Date.now()) {
-        throw new Error("Pick an end time in the future");
-      }
-      if (andOpen) {
-        await setStatus(id, "open", { closesAt: next.toISOString() });
-        return;
-      }
-      await api(`/api/admin/elections/${id}`, {
-        method: "PATCH",
-        json: { closesAt: next.toISOString() },
-      });
-      setEditingClosesId(null);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update end time");
       setActionBusy(null);
     }
   }
@@ -270,8 +209,8 @@ export default function ElectionsPage() {
               Create election
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Set union, year, and voting end time. Students who sign in count
-              as registered voters (same as ITCA) — no IEC roster upload.
+              Set union, year, and voting end time (permanent — cannot be
+              extended later). Students who sign in count as registered voters.
             </p>
           </div>
 
@@ -361,58 +300,16 @@ export default function ElectionsPage() {
                       <VotingStatus status={el.status} />
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
-                      {editingClosesId === el.id ? (
-                        <div className="flex min-w-[240px] flex-col gap-2">
-                          <input
-                            type="datetime-local"
-                            value={editClosesLocal}
-                            onChange={(e) => setEditClosesLocal(e.target.value)}
-                            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground"
-                          />
-                          <div className="flex flex-wrap gap-1.5">
-                            {el.status !== "open" ? (
-                              <button
-                                type="button"
-                                disabled={
-                                  actionBusy === `${el.id}:open` ||
-                                  actionBusy === `${el.id}:closes`
-                                }
-                                onClick={() => void saveClosesAt(el.id, true)}
-                                className="rounded-lg bg-election-navy px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
-                              >
-                                Save & open voting
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={actionBusy === `${el.id}:closes`}
-                                onClick={() => void saveClosesAt(el.id)}
-                                className="rounded-lg bg-election-navy px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
-                              >
-                                Save
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setEditingClosesId(null)}
-                              className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <span
-                          className={
-                            endTimeIsPast(el.closesAt)
-                              ? "font-semibold text-amber-700"
-                              : undefined
-                          }
-                        >
-                          {formatClosesAt(el.closesAt)}
-                          {endTimeIsPast(el.closesAt) ? " · expired" : ""}
-                        </span>
-                      )}
+                      <span
+                        className={
+                          endTimeIsPast(el.closesAt)
+                            ? "font-semibold text-amber-700"
+                            : undefined
+                        }
+                      >
+                        {formatClosesAt(el.closesAt)}
+                        {endTimeIsPast(el.closesAt) ? " · expired" : ""}
+                      </span>
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
                       <span className="text-xs font-semibold text-foreground">
@@ -422,24 +319,6 @@ export default function ElectionsPage() {
                     <td className="px-5 py-3.5 md:px-6">
                       <TooltipProvider delayDuration={200}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label="Adjust voting end time"
-                                onClick={() => {
-                                  setEditingClosesId(el.id);
-                                  setEditClosesLocal(toLocalInputValue(el.closesAt));
-                                }}
-                                className="grid h-9 w-9 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0]"
-                              >
-                                <Clock3 size={17} strokeWidth={2.1} />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent side="top" sideOffset={8}>
-                              Adjust voting end time
-                            </TooltipContent>
-                          </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Link
@@ -460,13 +339,14 @@ export default function ElectionsPage() {
                                 <button
                                   type="button"
                                   aria-label="Publish for voting"
-                                  disabled={actionBusy === `${el.id}:open`}
+                                  disabled={
+                                    actionBusy === `${el.id}:open` ||
+                                    endTimeIsPast(el.closesAt)
+                                  }
                                   onClick={() => {
                                     if (endTimeIsPast(el.closesAt)) {
-                                      setEditingClosesId(el.id);
-                                      setEditClosesLocal(toLocalInputValue(null));
                                       setError(
-                                        "Voting end time has passed. Choose a new end time, then tap Save & open voting.",
+                                        "Voting end time has passed. This election cannot be reopened.",
                                       );
                                       return;
                                     }
@@ -479,7 +359,7 @@ export default function ElectionsPage() {
                               </TooltipTrigger>
                               <TooltipContent side="top" sideOffset={8}>
                                 {endTimeIsPast(el.closesAt)
-                                  ? "Set a new end time, then publish"
+                                  ? "Voting window ended — cannot reopen"
                                   : "Publish for voting"}
                               </TooltipContent>
                             </Tooltip>

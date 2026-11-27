@@ -13,7 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { BarChart3, ChartPie, Columns3, Trophy } from "lucide-react-native";
 import Animated, {
@@ -53,7 +53,12 @@ import {
   getCandidateBarFadeColors,
   getPartyColor,
 } from "@/lib/partyColors";
-import { getPositionRank, positionsMatch } from "@/lib/positions";
+import {
+  getPositionRank,
+  positionsMatch,
+  shortName,
+  shortPosition,
+} from "@/lib/positions";
 import {
   computeSeatsStanding,
   winnersForParty,
@@ -62,8 +67,9 @@ import {
 
 type ChartView = "bars" | "compare" | "donut" | "seats";
 
-/** Matches admin race-bar width easing: cubic-bezier(0.16, 1, 0.3, 1). */
-const BAR_WIDTH_EASE = Easing.bezier(0.16, 1, 0.3, 1);
+/** Same family as the admin charts (Recharts ease-out, ~1.1s). */
+const BAR_WIDTH_EASE = Easing.out(Easing.cubic);
+const BAR_FILL_MS = 1100;
 const FADE_RISE_EASE = Easing.out(Easing.cubic);
 
 const CHART_VIEWS: {
@@ -122,23 +128,6 @@ function votesForStationFilter(
     }
   }
   return matched ? total : 0;
-}
-
-function shortPosition(position: string) {
-  return position
-    .replace(" Minister", "")
-    .replace("Information & Communications", "Info & Comms")
-    .replace("Agriculture & Environment", "Agri & Env")
-    .replace("Education & Research", "Edu & Research")
-    .replace("Welfare & Culture", "Welfare")
-    .replace("Technical & Logistics", "Tech & Logistics")
-    .replace("Gender & Health", "Gender");
-}
-
-function shortName(name: string) {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length <= 2) return name;
-  return `${parts[0]} ${parts[parts.length - 1]}`;
 }
 
 function polar(cx: number, cy: number, r: number, angleDeg: number) {
@@ -266,7 +255,7 @@ function AnimatedFillBar({
       progress.value = withDelay(
         delayMs,
         withTiming(target, {
-          duration: 420,
+          duration: BAR_FILL_MS,
           easing: BAR_WIDTH_EASE,
         }),
       );
@@ -349,6 +338,7 @@ function SeatsView({
   const winners = winnersForParty(standing, selectedParty);
   const activeColor =
     parties.find((p) => p.name === selectedParty)?.color || colors.primary;
+  const router = useRouter();
 
   return (
     <FadeInOnly
@@ -449,23 +439,11 @@ function SeatsView({
         })}
       </View>
 
-      <View
-        style={{
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.card,
-          overflow: "hidden",
-        }}
-      >
+      <View style={{ gap: 12 }}>
         <View
           style={{
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.border,
             flexDirection: "row",
-            alignItems: "center",
+            alignItems: "baseline",
             justifyContent: "space-between",
             gap: 8,
           }}
@@ -491,79 +469,81 @@ function SeatsView({
         </View>
 
         {winners.length === 0 ? (
-          <View style={{ padding: 16 }}>
-            <AppText
-              style={{
-                fontFamily: "PlusJakartaSans_500Medium",
-                color: colors.mutedForeground,
-              }}
-            >
-              No positions yet for {selectedParty}.
-            </AppText>
-          </View>
+          <AppText
+            style={{
+              fontFamily: "PlusJakartaSans_500Medium",
+              color: colors.mutedForeground,
+            }}
+          >
+            No positions yet for {selectedParty}.
+          </AppText>
         ) : (
-          winners.map((row, index) => (
-            <View key={row.candidate.id}>
-              {index > 0 ? (
-                <View
-                  style={{
-                    height: StyleSheet.hairlineWidth,
-                    backgroundColor: colors.border,
-                    marginLeft: 70,
-                  }}
-                />
-              ) : null}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 }}>
+            {winners.map((row) => (
               <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                }}
+                key={row.candidate.id}
+                style={{ width: "50%", paddingHorizontal: 6, marginBottom: 18 }}
               >
-                <CandidatePhoto
-                  name={row.candidate.name}
-                  photo={row.candidate.photo}
-                  fallback="box"
-                  style={{ width: 44, height: 44, borderRadius: 10 }}
-                />
-                <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-                  <AppText
-                    numberOfLines={1}
-                    style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
-                      fontSize: 15,
-                      color: colors.foreground,
-                    }}
-                  >
-                    {row.candidate.name}
-                  </AppText>
-                  <AppText
-                    numberOfLines={1}
-                    style={{
-                      fontFamily: "PlusJakartaSans_500Medium",
-                      fontSize: 12,
-                      color: colors.mutedForeground,
-                    }}
-                  >
-                    {row.position}
-                  </AppText>
-                </View>
-                <AppText
-                  style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    fontSize: 13,
-                    color: activeColor,
-                  }}
+                <Pressable
+                  onPress={() => router.push(`/candidates/${row.candidate.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.candidate.name}, ${row.position}`}
+                  style={{ gap: 10 }}
                 >
-                  {row.candidate.unopposed
-                    ? "Unopposed"
-                    : row.votes.toLocaleString()}
-                </AppText>
+                  <CandidatePhoto
+                    name={row.candidate.name}
+                    photo={row.candidate.photo}
+                    fallback="box"
+                    recyclingKey={row.candidate.id}
+                    contentPosition="top"
+                    style={{
+                      width: "100%",
+                      aspectRatio: 4 / 5,
+                      borderRadius: 2,
+                      backgroundColor: "#F3F5F8",
+                    }}
+                  />
+                  <View style={{ gap: 3, paddingHorizontal: 2 }}>
+                    <AppText
+                      numberOfLines={2}
+                      style={{
+                        fontFamily: "PlusJakartaSans_800ExtraBold",
+                        fontSize: 15,
+                        lineHeight: 18,
+                        letterSpacing: 0.3,
+                        textTransform: "uppercase",
+                        color: colors.foreground,
+                      }}
+                    >
+                      {row.candidate.name}
+                    </AppText>
+                    <AppText
+                      numberOfLines={2}
+                      style={{
+                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontSize: 12,
+                        lineHeight: 16,
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      {row.position}
+                    </AppText>
+                    <AppText
+                      style={{
+                        fontFamily: "PlusJakartaSans_700Bold",
+                        fontSize: 13,
+                        color: activeColor,
+                      }}
+                    >
+                      {row.candidate.unopposed
+                        ? "Unopposed"
+                        : row.votes.toLocaleString()}
+                    </AppText>
+                  </View>
+                </Pressable>
               </View>
-            </View>
-          ))
+            ))}
+          </View>
         )}
       </View>
     </FadeInOnly>
@@ -681,15 +661,12 @@ function RaceBarsView({
                   const animatedVotes = Math.round(
                     candidate.votes * displayProgress,
                   );
-                  const animatedTotal = Math.round(
-                    totalVotes * displayProgress,
-                  );
                   const pct =
-                    animatedTotal > 0
-                      ? Math.round((animatedVotes / animatedTotal) * 100)
-                      : 0;
+                    totalVotes > 0
+                      ? ((candidate.votes / totalVotes) * 100).toFixed(2)
+                      : "0.00";
                   const label = `${animatedVotes.toLocaleString()}(${pct}%)`;
-                  const barDelay = i * 35 + posIndex * 20;
+                  const barDelay = i * 60 + posIndex * 40;
 
                   return (
                     <View key={candidate.id} style={{ gap: 6 }}>
@@ -967,8 +944,8 @@ function DonutView({
 
   useEffect(() => {
     setGrow(0);
-    const duration = 520;
-    const begin = 40;
+    const duration = 1300;
+    const begin = 60;
     const startedAt = Date.now() + begin;
     let frame = 0;
 
@@ -1254,8 +1231,8 @@ export default function ResultsScreen() {
       setDisplayProgress(0);
       setAnimTick((n) => n + 1);
 
-      // Labels / bars share this ease-out curve.
-      const duration = 520;
+      // Same ease-out window as the admin race bars.
+      const duration = 1100;
       const start = Date.now();
       let frame = 0;
 
@@ -1460,32 +1437,32 @@ export default function ResultsScreen() {
     selectedPosition,
   ]);
 
-  const chartCandidates = useMemo(() => {
-    if (selectedPosition === "all") return filteredCandidates;
-    return filteredCandidates.filter((c) =>
-      positionsMatch(c.position, selectedPosition),
-    );
-  }, [filteredCandidates, selectedPosition]);
-
-  const donutData = useMemo(() => {
-    const source =
+  const donutSections = useMemo(() => {
+    const positions =
       selectedPosition === "all"
-        ? filteredCandidates.filter((c) =>
-            positionsMatch(c.position, "President"),
-          )
-        : chartCandidates;
-    const peers = source.length ? source : chartCandidates;
-    return [...peers]
-      .sort((a, b) => b.votes - a.votes)
-      .map((c) => ({
-        id: c.id,
-        name: shortName(c.name),
-        fullName: c.name,
-        votes: c.votes,
-        fill: getCandidateBarColor(c, peers),
-        party: c.party || "Independent",
-      }));
-  }, [chartCandidates, filteredCandidates, selectedPosition]);
+        ? orderedPositions
+        : orderedPositions.filter((position) => position === selectedPosition);
+    return positions
+      .map((position) => {
+        const peers = filteredCandidates
+          .filter((c) => positionsMatch(c.position, position))
+          .sort((a, b) => b.votes - a.votes);
+        return {
+          position,
+          title:
+            selectedPosition === "all" ? position : `${position} share`,
+          data: peers.map((c) => ({
+            id: c.id,
+            name: shortName(c.name),
+            fullName: c.name,
+            votes: c.votes,
+            fill: getCandidateBarColor(c, peers),
+            party: c.party || "Independent",
+          })),
+        };
+      })
+      .filter((section) => section.data.length > 0);
+  }, [filteredCandidates, orderedPositions, selectedPosition]);
 
   const resultsTitle =
     electionStatus === "final"
@@ -1512,11 +1489,6 @@ export default function ResultsScreen() {
 
   const seatsLabel =
     electionStatus === "final" ? "Positions won" : "Positions leading";
-
-  const donutTitle =
-    selectedPosition === "all"
-      ? "President race share"
-      : `${selectedPosition} share`;
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -1580,14 +1552,17 @@ export default function ResultsScreen() {
               />
             ) : null}
 
-            {chartView === "donut" ? (
-              <DonutView
-                donutData={donutData}
-                title={donutTitle}
-                colors={colors}
-                animKey={animKey}
-              />
-            ) : null}
+            {chartView === "donut"
+              ? donutSections.map((section) => (
+                  <DonutView
+                    key={`${animKey}-${section.position}`}
+                    donutData={section.data}
+                    title={section.title}
+                    colors={colors}
+                    animKey={`${animKey}-${section.position}`}
+                  />
+                ))
+              : null}
 
             {chartView === "seats" ? (
               showSeatsView ? (

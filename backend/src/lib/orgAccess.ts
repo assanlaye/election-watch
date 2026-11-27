@@ -255,14 +255,4 @@ export async function findScopedElection(
   return (any as Election | null) ?? null;
 }
 
-/** Student may cast only for UTGSU + their confirmed home association. */
-export function canCastForElectionType(
-  electionType: string,
-  homeUnit: string | null | undefined,
-): boolean {
-  const type = (electionType || "").toUpperCase();
-  if (type === "UTGSU") return true;
-  const home = (homeUnit || "").toUpperCase();
-  if (!home) return false;
-  return type === home;
-}
+export { canCastForElectionType } from "../../../shared/access";

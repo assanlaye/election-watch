@@ -156,6 +156,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const itcaProgram = normalizeItcaProgram(localProgram);
     // Prefer cast receipt selections; else restore in-progress draft so a remount
     // / election re-resolve cannot snap voters back to step 1 (~8%).
+    // Never reuse cast-receipt selections when the voter has not cast — that
+    // leftover map was wrongly treating abandoned drafts as complete ballots.
     const draftSelections = draft?.selections ?? {};
     const restoredSelections = cast
       ? Object.keys(selections).length
@@ -163,9 +165,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         : get().selections
       : Object.keys(draftSelections).length
         ? draftSelections
-        : Object.keys(selections).length
-          ? selections
-          : get().selections;
+        : get().selections;
     const restoredIndex = cast
       ? get().positionIndex
       : Math.max(draft?.positionIndex ?? 0, get().positionIndex);
@@ -177,7 +177,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       selections: restoredSelections,
       positionIndex: restoredIndex,
       hydrated: true,
-      phase: cast ? "done" : get().phase,
+      // Leaving Vote mid-flow used to leave phase stuck on "review" in memory.
+      phase: cast ? "done" : "ballot",
     });
   },
 

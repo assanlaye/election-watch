@@ -23,6 +23,16 @@ import { BarChart3, ChartPie, Columns3, Radar as RadarIcon } from "lucide-react"
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api } from "@/lib/adminClient";
 import { cn } from "@/lib/utils";
+import {
+  TEAM_BLUE,
+  TEAM_RED,
+  getPartyColor,
+} from "../../../../../shared/partyRules";
+import {
+  getPositionRank,
+  shortName,
+  shortPosition,
+} from "../../../../../shared/positions";
 
 type ElectionOption = {
   id: string;
@@ -69,24 +79,6 @@ type LiveResponse = {
 
 type ChartView = "bars" | "compare" | "donut" | "radar";
 
-const POSITION_RANK: Record<string, number> = {
-  President: 1,
-  "Vice President": 2,
-  "Secretary General": 3,
-  "Project Director": 4,
-  "Education & Research Minister": 5,
-  "Finance Minister": 6,
-  "Welfare & Culture Minister": 7,
-  "Information & Communications Minister": 8,
-  "Gender & Health": 9,
-  "Gender & Health Minister": 9,
-  "Agriculture & Environment Minister": 10,
-  "Auditor General": 11,
-  "Technical & Logistics Minister": 12,
-  "Sports Minister": 13,
-  "Justice Minister": 14,
-};
-
 const INDEPENDENT_COLORS = [
   "#facc15",
   "#9ca3af",
@@ -105,21 +97,6 @@ const INDEPENDENT_COLOR_MAP: Record<string, string> = {
   Pink: "#ec4899",
 };
 
-const ALLIANCE = "#d50000";
-const COALITION = "#1565c0";
-const TEAM_RED = "#d50000";
-const TEAM_BLUE = "#1565c0";
-
-const PARTY_COLORS: Record<string, string> = {
-  Alliance: ALLIANCE,
-  Coalition: COALITION,
-  "Team Red": TEAM_RED,
-  "Team Blue": TEAM_BLUE,
-  "Team Dynamic": TEAM_RED,
-  "Innovation and Excellence": TEAM_BLUE,
-  "Innovation and Excellence Team": TEAM_BLUE,
-};
-
 const CHART_VIEWS: {
   id: ChartView;
   label: string;
@@ -130,27 +107,6 @@ const CHART_VIEWS: {
   { id: "donut", label: "Donut", icon: ChartPie },
   { id: "radar", label: "Radar", icon: RadarIcon },
 ];
-
-function getPositionRank(position: string) {
-  return POSITION_RANK[position] ?? 999;
-}
-
-function shortName(name: string) {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length <= 2) return name;
-  return `${parts[0]} ${parts[parts.length - 1]}`;
-}
-
-function shortPosition(position: string) {
-  return position
-    .replace(" Minister", "")
-    .replace("Information & Communications", "Info & Comms")
-    .replace("Agriculture & Environment", "Agri & Env")
-    .replace("Education & Research", "Edu & Research")
-    .replace("Welfare & Culture", "Welfare")
-    .replace("Technical & Logistics", "Tech & Logistics")
-    .replace("Gender & Health", "Gender");
-}
 
 function fadeGradient(hex: string) {
   const n = hex.replace("#", "");
@@ -165,19 +121,6 @@ function fadeGradient(hex: string) {
   const g = parseInt(full.slice(2, 4), 16) || 0;
   const b = parseInt(full.slice(4, 6), 16) || 0;
   return `linear-gradient(90deg, ${hex} 0%, rgba(${r},${g},${b},0.55) 55%, rgba(${r},${g},${b},0.08) 100%)`;
-}
-
-function getPartyColor(party: string | undefined | null) {
-  if (!party) return null;
-  if (PARTY_COLORS[party]) return PARTY_COLORS[party]!;
-  const key = Object.keys(PARTY_COLORS).find(
-    (name) => name.toLowerCase() === party.trim().toLowerCase(),
-  );
-  if (key) return PARTY_COLORS[key]!;
-  const lower = party.trim().toLowerCase();
-  if (/\bred\b/.test(lower) || lower.includes("team red")) return TEAM_RED;
-  if (/\bblue\b/.test(lower) || lower.includes("team blue")) return TEAM_BLUE;
-  return null;
 }
 
 function getCandidateColor(
@@ -343,8 +286,8 @@ export default function AdminResultsPage() {
         return {
           left: a,
           right: b,
-          leftColor: getPartyColor(a) || ALLIANCE,
-          rightColor: getPartyColor(b) || COALITION,
+          leftColor: getPartyColor(a) || TEAM_RED,
+          rightColor: getPartyColor(b) || TEAM_BLUE,
         };
       }
     }
@@ -353,8 +296,8 @@ export default function AdminResultsPage() {
     return {
       left,
       right,
-      leftColor: getPartyColor(left) || ALLIANCE,
-      rightColor: getPartyColor(right) || COALITION,
+      leftColor: getPartyColor(left) || TEAM_RED,
+      rightColor: getPartyColor(right) || TEAM_BLUE,
     };
   }, [data?.live.candidates]);
 

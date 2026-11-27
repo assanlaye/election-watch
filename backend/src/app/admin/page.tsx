@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SemiCircleGauge } from "@/components/SemiCircleGauge";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api } from "@/lib/adminClient";
+import { getPartyColor } from "../../../../shared/partyRules";
 
 type Dashboard = {
   election: {
@@ -201,52 +202,6 @@ export default function DashboardPage() {
   const [range, setRange] = useState("All");
   const [positionFilter, setPositionFilter] = useState("All");
   const [now, setNow] = useState(() => new Date());
-  const [adjustOpen, setAdjustOpen] = useState(false);
-  const [closesLocal, setClosesLocal] = useState("");
-  const [adjustBusy, setAdjustBusy] = useState(false);
-  const [adjustMsg, setAdjustMsg] = useState<string | null>(null);
-
-  function toLocalInputValue(iso: string | null) {
-    const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
-    if (Number.isNaN(d.getTime())) {
-      return toLocalInputValue(null);
-    }
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-
-  async function reloadDashboard() {
-    const d = await api<Dashboard>("/api/admin/dashboard");
-    setData(d);
-    return d;
-  }
-
-  async function saveClosesAt(nextIso: string) {
-    if (!data?.election.id) return;
-    setAdjustBusy(true);
-    setAdjustMsg(null);
-    setError(null);
-    try {
-      await api(`/api/admin/elections/${data.election.id}`, {
-        method: "PATCH",
-        json: { closesAt: nextIso },
-      });
-      const d = await reloadDashboard();
-      setClosesLocal(toLocalInputValue(d.election.closesAt));
-      setAdjustMsg("Voting end time updated");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update end time");
-    } finally {
-      setAdjustBusy(false);
-    }
-  }
-
-  async function extendVoting(ms: number) {
-    const baseMs = data?.election.closesAt
-      ? Math.max(Date.now(), new Date(data.election.closesAt).getTime())
-      : Date.now();
-    await saveClosesAt(new Date(baseMs + ms).toISOString());
-  }
 
   useEffect(() => {
     let cancelled = false;
@@ -372,28 +327,8 @@ export default function DashboardPage() {
   );
   const partyVoteSource =
     presidentRace.length > 0 ? presidentRace : data.topCandidates;
-  const resolvePartyColor = (name: string) => {
-    const key = name.trim();
-    const known: Record<string, string> = {
-      Alliance: "#d50000",
-      Coalition: "#1565c0",
-      "Team Red": "#d50000",
-      "Team Blue": "#1565c0",
-      "Team Dynamic": "#d50000",
-      "Team Alliance": "#d50000",
-      "Innovation and Excellence": "#1565c0",
-      "Innovation and Excellence Team": "#1565c0",
-    };
-    if (known[key]) return known[key]!;
-    const lower = key.toLowerCase();
-    if (/\bred\b/.test(lower) || lower.includes("team red")) return "#d50000";
-    if (/\bblue\b/.test(lower) || lower.includes("team blue")) return "#1565c0";
-    if (lower.includes("dynamic") || lower.includes("alliance")) return "#d50000";
-    if (lower.includes("innovation") || lower.includes("excellence")) {
-      return "#1565c0";
-    }
-    return "#162B5A";
-  };
+  const resolvePartyColor = (name: string) =>
+    getPartyColor(name) ?? "#162B5A";
 
   const partyTotals = partyVoteSource.reduce(
     (acc, c) => {
@@ -508,76 +443,7 @@ export default function DashboardPage() {
               >
                 Manage election
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdjustOpen((v) => !v);
-                  setAdjustMsg(null);
-                  setClosesLocal(toLocalInputValue(data.election.closesAt));
-                }}
-                className="rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
-              >
-                {adjustOpen ? "Hide end time" : "Adjust end time"}
-              </button>
             </div>
-            {adjustOpen ? (
-              <div className="mt-3 rounded-2xl border border-white/20 bg-black/25 p-3 backdrop-blur-sm">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                  Extend voting
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {[
-                    { label: "+15 min", ms: 15 * 60 * 1000 },
-                    { label: "+1 hour", ms: 60 * 60 * 1000 },
-                    { label: "+3 hours", ms: 3 * 60 * 60 * 1000 },
-                    { label: "+1 day", ms: 24 * 60 * 60 * 1000 },
-                  ].map((chip) => (
-                    <button
-                      key={chip.label}
-                      type="button"
-                      disabled={adjustBusy}
-                      onClick={() => void extendVoting(chip.ms)}
-                      className="rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-                <label className="mt-3 block">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                    Or set exact end
-                  </span>
-                  <input
-                    type="datetime-local"
-                    value={closesLocal}
-                    onChange={(e) => setClosesLocal(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white outline-none ring-0 placeholder:text-white/40"
-                  />
-                </label>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={adjustBusy || !closesLocal}
-                    onClick={() => {
-                      const next = new Date(closesLocal);
-                      if (Number.isNaN(next.getTime())) {
-                        setError("Enter a valid end date and time");
-                        return;
-                      }
-                      void saveClosesAt(next.toISOString());
-                    }}
-                    className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:brightness-110 disabled:opacity-50"
-                  >
-                    {adjustBusy ? "Saving…" : "Save end time"}
-                  </button>
-                  {adjustMsg ? (
-                    <p className="text-xs font-semibold text-emerald-300">
-                      {adjustMsg}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
           </div>
         </section>
 
