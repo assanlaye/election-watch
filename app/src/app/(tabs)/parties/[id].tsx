@@ -310,7 +310,8 @@ export default function PartyDetailScreen() {
       >
         <View className="flex-row items-center gap-2 px-3 py-3.5">
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => router.replace("/parties")}
+            accessibilityLabel="Back to parties"
             hitSlop={8}
             className="rounded-lg p-2"
           >
