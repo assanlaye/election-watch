@@ -21,6 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { AppText } from "@/components/AppText";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { NAV_MAX } from "@/lib/layout";
 
 const BAR_BG = "#162B5A";
@@ -175,6 +176,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const segments = useSegments();
   const router = useRouter();
+  const { isDark } = useThemeColors();
   const [innerWidth, setInnerWidth] = useState(0);
 
   const isActive = (name: string, href: string) => {
@@ -219,7 +221,16 @@ export function BottomNav() {
       ]}
     >
       <View
-        style={[styles.bar, styles.shadow, { maxWidth: NAV_MAX }]}
+        style={[
+          styles.bar,
+          styles.shadow,
+          {
+            maxWidth: NAV_MAX,
+            backgroundColor: isDark ? "#141414" : BAR_BG,
+            borderWidth: isDark ? 1 : 0,
+            borderColor: "#2c2c2c",
+          },
+        ]}
         onLayout={onBarLayout}
       >
         {tabs.map((tab, index) => {

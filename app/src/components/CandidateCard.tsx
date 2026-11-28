@@ -159,7 +159,7 @@ function CandidateCardComponent({
                     color: colors.mutedForeground,
                   }}
                 >
-                  Unopposed
+                  Unopp
                 </AppText>
               </View>
             ) : null}
@@ -264,7 +264,7 @@ function CandidateCardComponent({
                   color: colors.mutedForeground,
                 }}
               >
-                Unopposed
+                Unopp
               </AppText>
             </View>
           ) : null}

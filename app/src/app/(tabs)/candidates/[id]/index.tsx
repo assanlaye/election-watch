@@ -38,6 +38,7 @@ export default function CandidateDetailScreen() {
   const { width } = useWindowDimensions();
   const { colors, isDark } = useThemeColors();
   const accent = colors.primary;
+  const tabColor = isDark ? "#ffffff" : accent;
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates },
@@ -240,7 +241,7 @@ export default function CandidateDetailScreen() {
                       className="text-base"
                       style={{
                         fontFamily: "PlusJakartaSans_600SemiBold",
-                        color: active ? accent : colors.mutedForeground,
+                        color: active ? tabColor : colors.mutedForeground,
                       }}
                     >
                       {tab.label}
@@ -253,7 +254,7 @@ export default function CandidateDetailScreen() {
                         height: 4,
                         borderTopLeftRadius: 999,
                         borderTopRightRadius: 999,
-                        backgroundColor: active ? accent : "transparent",
+                        backgroundColor: active ? tabColor : "transparent",
                       }}
                     />
                   </View>

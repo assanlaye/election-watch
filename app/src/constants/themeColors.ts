@@ -32,19 +32,16 @@ export const themeColors = {
     secondary: "#F5C518",
   },
   dark: {
-    // Base canvas — near-black navy, not pure black
-    background: "#0a0c14",
-    // Soft off-white (avoids harsh pure white on dark)
-    foreground: "#e8ecf4",
-    // +1 elevation (cards, sheets)
-    card: "#151922",
-    cardForeground: "#e8ecf4",
-    // +2 elevation (select pills, nested panels, meta rows)
-    elevated: "#1c2230",
-    // Recessed / inset fills (search fields, chip tracks)
-    muted: "#12161f",
-    mutedForeground: "#9aa3b5",
-    border: "#2a3142",
+    // True black canvas. Cards step up in neutral gray, not navy.
+    background: "#000000",
+    foreground: "#ffffff",
+    card: "#141414",
+    cardForeground: "#ffffff",
+    /** Raised face above card (sheets, select pills, nested panels). */
+    elevated: "#1c1c1c",
+    muted: "#101010",
+    mutedForeground: "#a3a3a3",
+    border: "#2c2c2c",
     // Desaturated brand blue — readable icons/links on dark
     primary: "#6b9aff",
     primaryForeground: "#ffffff",

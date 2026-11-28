@@ -161,6 +161,7 @@ export default function PartyDetailScreen() {
   const router = useRouter();
   const { colors, isDark } = useThemeColors();
   const accent = colors.primary;
+  const tabColor = isDark ? "#ffffff" : accent;
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates, partyCamps, electionType },
@@ -265,7 +266,7 @@ export default function PartyDetailScreen() {
     height: 4,
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
-    backgroundColor: accent,
+    backgroundColor: tabColor,
   });
 
   if (!party) {
@@ -422,7 +423,7 @@ export default function PartyDetailScreen() {
                   className="text-base"
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
-                    color: active ? accent : colors.mutedForeground,
+                    color: active ? tabColor : colors.mutedForeground,
                   }}
                 >
                   {label}

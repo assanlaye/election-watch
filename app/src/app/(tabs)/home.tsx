@@ -127,7 +127,8 @@ export default function HomeScreen() {
   // Filter/chrome icons: crisp on dark elevated pills (avoid soft blue wash).
   const filterIconColor = isDark ? colors.foreground : BrandColors.electionNavy;
   // Stat glyphs: brand accent so they don't look disabled in dark.
-  const statIconColor = isDark ? accent : BrandColors.electionNavy;
+  const statIconColor = isDark ? "#ffffff" : BrandColors.electionNavy;
+  const miniNavColor = isDark ? "#ffffff" : accent;
   const navClearance = useFloatingNavClearance();
   const {
     data: {
@@ -490,7 +491,7 @@ export default function HomeScreen() {
     height: 3.5,
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
-    backgroundColor: accent,
+    backgroundColor: miniNavColor,
   });
 
   return (
@@ -575,7 +576,7 @@ export default function HomeScreen() {
                     className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: active ? accent : colors.mutedForeground,
+                      color: active ? miniNavColor : colors.mutedForeground,
                     }}
                   >
                     {tab === "overview"
@@ -749,7 +750,7 @@ export default function HomeScreen() {
                     className="text-base"
                     style={{
                       fontFamily: "PlusJakartaSans_600SemiBold",
-                      color: accent,
+                      color: miniNavColor,
                     }}
                   >
                     View all
@@ -808,7 +809,11 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => router.push("/announcements")}
                 className="flex-row items-center justify-between rounded-xl p-5"
-                style={{ backgroundColor: BrandColors.electionNavy }}
+                style={{
+                  backgroundColor: isDark ? "#000000" : BrandColors.electionNavy,
+                  borderWidth: isDark ? 1 : 0,
+                  borderColor: "#2c2c2c",
+                }}
               >
                 <View className="min-w-0 flex-1" style={{ gap: 4 }}>
                   <AppText
@@ -1038,7 +1043,7 @@ export default function HomeScreen() {
                         className="text-base"
                         style={{
                           fontFamily: "PlusJakartaSans_600SemiBold",
-                          color: active ? accent : colors.mutedForeground,
+                          color: active ? miniNavColor : colors.mutedForeground,
                         }}
                       >
                         {tab}

@@ -170,12 +170,12 @@ function ChartViewToggle({
   value: ChartView;
   onChange: (next: ChartView) => void;
 }) {
-  const { colors } = useThemeColors();
+  const { colors, isDark } = useThemeColors();
 
   return (
     <View
       className="flex-row items-center gap-0.5 rounded-2xl p-1"
-      style={{ backgroundColor: colors.muted }}
+      style={{ backgroundColor: isDark ? "#1c1c1c" : colors.muted }}
     >
       {CHART_VIEWS.map((view) => {
         const Icon = view.icon;
@@ -190,13 +190,25 @@ function ChartViewToggle({
             hitSlop={4}
             className="h-9 w-9 items-center justify-center rounded-xl"
             style={{
-              backgroundColor: active ? colors.primary : "transparent",
+              backgroundColor: active
+                ? isDark
+                  ? "#ffffff"
+                  : colors.primary
+                : "transparent",
             }}
           >
             <Icon
               size={16}
               strokeWidth={2.25}
-              color={active ? "#ffffff" : colors.mutedForeground}
+              color={
+                active
+                  ? isDark
+                    ? "#000000"
+                    : "#ffffff"
+                  : isDark
+                    ? "#ffffff"
+                    : colors.mutedForeground
+              }
             />
           </Pressable>
         );
@@ -440,34 +452,6 @@ function SeatsView({
       </View>
 
       <View style={{ gap: 12 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "baseline",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <AppText
-            className="text-sm"
-            style={{
-              fontFamily: "PlusJakartaSans_700Bold",
-              color: colors.foreground,
-            }}
-          >
-            {selectedParty} winners
-          </AppText>
-          <AppText
-            className="text-xs"
-            style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
-              color: activeColor,
-            }}
-          >
-            {winners.length} position{winners.length === 1 ? "" : "s"}
-          </AppText>
-        </View>
-
         {winners.length === 0 ? (
           <AppText
             style={{
@@ -499,7 +483,7 @@ function SeatsView({
                     style={{
                       width: "100%",
                       aspectRatio: 4 / 5,
-                      borderRadius: 2,
+                      borderRadius: 14,
                       backgroundColor: "#F3F5F8",
                     }}
                   />
@@ -536,7 +520,7 @@ function SeatsView({
                       }}
                     >
                       {row.candidate.unopposed
-                        ? "Unopposed"
+                        ? "Unopp"
                         : row.votes.toLocaleString()}
                     </AppText>
                   </View>
@@ -646,7 +630,7 @@ function RaceBarsView({
                               letterSpacing: 0.3,
                             }}
                           >
-                            Unopposed
+                            Unopp
                           </AppText>
                         </View>
                       </View>
@@ -732,7 +716,7 @@ function RaceBarsView({
               }}
             >
               {positionCandidates.every((c) => c.unopposed)
-                ? "Unopposed"
+                ? "Unopp"
                 : `Recorded total ${totalVotes.toLocaleString()}`}
             </AppText>
           </FadeInOnly>

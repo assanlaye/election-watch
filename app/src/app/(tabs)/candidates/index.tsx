@@ -21,7 +21,7 @@ export default function CandidatesScreen() {
     data: { candidates, positions },
     refresh,
   } = usePublicAppData();
-  const { colors } = useThemeColors();
+  const { colors, isDark } = useThemeColors();
   const accent = colors.primary;
   const navClearance = useFloatingNavClearance();
   const { refreshControl } = usePullToRefresh(refresh);
@@ -83,9 +83,21 @@ export default function CandidatesScreen() {
                       onPress={() => setActivePosition(pos)}
                       className="shrink-0 rounded-full px-3 py-1.5"
                       style={{
-                        backgroundColor: active ? accent : colors.card,
+                        backgroundColor: active
+                          ? isDark
+                            ? "#ffffff"
+                            : accent
+                          : isDark
+                            ? "#1c1c1c"
+                            : colors.card,
                         borderWidth: 1,
-                        borderColor: active ? accent : colors.border,
+                        borderColor: active
+                          ? isDark
+                            ? "#ffffff"
+                            : accent
+                          : isDark
+                            ? "#2c2c2c"
+                            : colors.border,
                       }}
                     >
                       <AppText
@@ -93,7 +105,13 @@ export default function CandidatesScreen() {
                           fontFamily: "PlusJakartaSans_600SemiBold",
                           fontSize: 12,
                           lineHeight: 16,
-                          color: active ? "#ffffff" : colors.mutedForeground,
+                          color: active
+                            ? isDark
+                              ? "#000000"
+                              : "#ffffff"
+                            : isDark
+                              ? "#ffffff"
+                              : colors.mutedForeground,
                         }}
                       >
                         {pos}
