@@ -1015,23 +1015,29 @@ export default function HomeScreen() {
                       </View>
                       <View
                         className="h-8 w-full justify-center"
-                        style={{
-                          position: "relative",
-                          backgroundColor: `${colors.muted}66`,
-                          overflow: "hidden",
-                        }}
+                        style={{ position: "relative" }}
                       >
-                        <LinearGradient
-                          colors={getCandidateBarFadeColors(barColor)}
-                          locations={BAR_FADE_LOCATIONS}
-                          start={{ x: 0, y: 0.5 }}
-                          end={{ x: 1, y: 0.5 }}
+                        <View
                           style={{
                             height: "100%",
-                            width,
-                            minWidth: barsReady && finalBarWidth > 0 ? 2 : 0,
+                            width: "100%",
+                            overflow: "hidden",
+                            borderRadius: 4,
                           }}
-                        />
+                        >
+                          <LinearGradient
+                            colors={getCandidateBarFadeColors(barColor)}
+                            locations={BAR_FADE_LOCATIONS}
+                            start={{ x: 0, y: 0.5 }}
+                            end={{ x: 1, y: 0.5 }}
+                            style={{
+                              height: "100%",
+                              width,
+                              minWidth: barsReady && finalBarWidth > 0 ? 2 : 0,
+                              borderRadius: 4,
+                            }}
+                          />
+                        </View>
                         {/* Always party color — tip fades to white. */}
                         <View
                           pointerEvents="none"

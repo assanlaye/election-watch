@@ -2,18 +2,64 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import {
+  Check,
+  ChevronDown,
+  Flag,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+} from "lucide-react";
 
-import { FloatingField } from "@/components/ui/floating-field";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { FileDropzone } from "@/components/ui/file-dropzone";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { api, getStoredUser } from "@/lib/adminClient";
 import { adminToast } from "@/lib/adminToast";
+import { isIndependentParty } from "@/lib/electionRules";
+import { ICON_STROKE } from "@/lib/iconography";
+import { cn } from "@/lib/utils";
 import {
   INDEPENDENT_COLORS,
   PARTY_PREVIEW_COLORS,
   partyProfileSrc,
   pickRandomIndependentColor,
 } from "@/marble-admin/admin/candidateFormUtils";
-import { isIndependentParty } from "@/lib/electionRules";
 
 type Election = {
   id: string;
@@ -35,6 +81,8 @@ type PartyCamp = {
   isActive: boolean;
 };
 
+type StatusFilter = "all" | "active" | "inactive";
+
 const PRESET_COLORS = Array.from(
   new Set([
     "#d50000",
@@ -51,14 +99,6 @@ const PRESET_COLORS = Array.from(
   ]),
 );
 
-function fieldClass() {
-  return "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10";
-}
-
-function labelClass() {
-  return "mb-1.5 block text-xs font-semibold text-muted-foreground";
-}
-
 function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -68,6 +108,153 @@ function readFileAsDataUrl(file: File) {
   });
 }
 
+function fieldHint(text: string) {
+  return (
+    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+      {text}
+    </p>
+  );
+}
+
+function PartyAvatar({
+  camp,
+  size = "md",
+}: {
+  camp: Pick<PartyCamp, "name" | "color" | "logoDataUrl">;
+  size?: "sm" | "md";
+}) {
+  const dim = size === "sm" ? "h-8 w-8" : "h-9 w-9";
+  const avatar =
+    camp.logoDataUrl || partyProfileSrc(camp.name) || null;
+  const swatch =
+    camp.color || PARTY_PREVIEW_COLORS[camp.name] || "#6B7280";
+
+  if (avatar) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return (
+      <img
+        src={avatar}
+        alt=""
+        className={cn(
+          dim,
+          "shrink-0 rounded-md border border-border object-cover",
+        )}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={cn(
+        dim,
+        "inline-flex shrink-0 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-white",
+      )}
+      style={{ backgroundColor: swatch }}
+      aria-hidden
+    >
+      {(camp.name || "?").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function ColorPickerField({
+  label,
+  value,
+  onChange,
+  presets,
+  description,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => void;
+  presets: string[];
+  description?: string;
+}) {
+  return (
+    <div>
+      <Label htmlFor="party-color-trigger">{label}</Label>
+      {description ? fieldHint(description) : null}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            id="party-color-trigger"
+            type="button"
+            className="mt-2 flex h-10 w-full items-center gap-3 rounded-md border border-input bg-background px-3 text-left text-sm transition hover:border-election-navy/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/20"
+          >
+            <span
+              className="h-5 w-5 shrink-0 rounded border border-black/10"
+              style={{ backgroundColor: value }}
+            />
+            <span className="flex-1 font-mono text-xs uppercase tracking-wide text-foreground">
+              {value}
+            </span>
+            <ChevronDown
+              className="h-4 w-4 text-muted-foreground"
+              strokeWidth={ICON_STROKE}
+            />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-64 p-3">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
+            Presets
+          </p>
+          <div className="mb-3 grid grid-cols-6 gap-2">
+            {presets.map((hex) => {
+              const selected = value.toLowerCase() === hex.toLowerCase();
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => onChange(hex)}
+                  className={cn(
+                    "relative h-7 w-7 rounded-md border border-black/10 transition",
+                    selected && "ring-2 ring-election-navy ring-offset-2",
+                  )}
+                  style={{ backgroundColor: hex }}
+                  aria-label={`Select colour ${hex}`}
+                  aria-pressed={selected}
+                >
+                  {selected ? (
+                    <Check
+                      className="absolute inset-0 m-auto h-3.5 w-3.5 text-white drop-shadow"
+                      strokeWidth={ICON_STROKE}
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2 border-t border-border pt-3">
+            <Label htmlFor="party-color-custom" className="sr-only">
+              Custom colour
+            </Label>
+            <input
+              id="party-color-custom"
+              type="color"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              className="h-9 w-12 cursor-pointer rounded-md border border-border bg-transparent p-0.5"
+            />
+            <Input
+              value={value}
+              onChange={(e) => {
+                const next = e.target.value.trim();
+                if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(next)) {
+                  onChange(next);
+                } else {
+                  onChange(e.target.value);
+                }
+              }}
+              className="h-9 font-mono text-xs uppercase"
+              aria-label="Colour hex value"
+            />
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
 export default function PartiesPage() {
   const searchParams = useSearchParams();
   const electionIdFromUrl = searchParams.get("electionId");
@@ -75,9 +262,13 @@ export default function PartiesPage() {
   const [electionId, setElectionId] = useState("");
   const [camps, setCamps] = useState<PartyCamp[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [canManage, setCanManage] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const [name, setName] = useState("");
   const [shortName, setShortName] = useState("");
@@ -85,6 +276,7 @@ export default function PartiesPage() {
   const [color, setColor] = useState(PRESET_COLORS[0]!);
   const [flagBearerName, setFlagBearerName] = useState("");
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+  const [logoFileName, setLogoFileName] = useState<string | null>(null);
   const [isActive, setIsActive] = useState(true);
   /** Independent party = color slot, one candidate only. */
   const [asIndependent, setAsIndependent] = useState(false);
@@ -124,6 +316,7 @@ export default function PartiesPage() {
   useEffect(() => {
     loadCamps(electionId).catch((e) => setError(e.message));
     resetForm();
+    setDrawerOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionId]);
 
@@ -131,6 +324,21 @@ export default function PartiesPage() {
     () => elections.find((el) => el.id === electionId) ?? null,
     [elections, electionId],
   );
+
+  const filteredCamps = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return camps.filter((camp) => {
+      if (statusFilter === "active" && camp.isActive === false) return false;
+      if (statusFilter === "inactive" && camp.isActive !== false) return false;
+      if (!q) return true;
+      return (
+        camp.name.toLowerCase().includes(q) ||
+        camp.shortName.toLowerCase().includes(q) ||
+        (camp.motto || "").toLowerCase().includes(q) ||
+        (camp.flagBearerName || "").toLowerCase().includes(q)
+      );
+    });
+  }, [camps, search, statusFilter]);
 
   function resetForm() {
     setEditingId(null);
@@ -140,8 +348,15 @@ export default function PartiesPage() {
     setColor(pickRandomIndependentColor().hex);
     setFlagBearerName("");
     setLogoDataUrl(null);
+    setLogoFileName(null);
     setIsActive(true);
     setAsIndependent(false);
+    setFieldError(null);
+  }
+
+  function openCreate() {
+    resetForm();
+    setDrawerOpen(true);
   }
 
   function startEdit(camp: PartyCamp) {
@@ -152,9 +367,16 @@ export default function PartiesPage() {
     setColor(camp.color || PRESET_COLORS[0]!);
     setFlagBearerName(camp.flagBearerName || "");
     setLogoDataUrl(camp.logoDataUrl);
+    setLogoFileName(camp.logoDataUrl ? "Current logo" : null);
     setIsActive(camp.isActive !== false);
     setAsIndependent(isIndependentParty(camp.name));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setFieldError(null);
+    setDrawerOpen(true);
+  }
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+    resetForm();
   }
 
   async function onSubmit(e: FormEvent) {
@@ -162,10 +384,11 @@ export default function PartiesPage() {
     if (!canManage || !electionId) return;
     setBusy(true);
     setError(null);
+    setFieldError(null);
     try {
       if (asIndependent && !editingId) {
         if (!color) {
-          setError("Pick a color for this Independent party.");
+          setFieldError("Pick a colour for this Independent party.");
           setBusy(false);
           return;
         }
@@ -188,7 +411,7 @@ export default function PartiesPage() {
           title: "Independent party added",
           description: "Ready for a single candidate on this slate.",
         });
-        resetForm();
+        closeDrawer();
         await loadCamps(electionId);
         return;
       }
@@ -210,7 +433,7 @@ export default function PartiesPage() {
         isActive,
       };
       if (!payload.name) {
-        setError("Party name is required.");
+        setFieldError("Party name is required.");
         setBusy(false);
         return;
       }
@@ -233,11 +456,11 @@ export default function PartiesPage() {
           description: payload.name,
         });
       }
-      resetForm();
+      closeDrawer();
       await loadCamps(electionId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Save failed";
-      setError(msg);
+      setFieldError(msg);
       adminToast.error({ title: "Could not save party", description: msg });
     } finally {
       setBusy(false);
@@ -266,7 +489,7 @@ export default function PartiesPage() {
           description: camp.name,
         });
       }
-      if (editingId === camp.id) resetForm();
+      if (editingId === camp.id) closeDrawer();
       await loadCamps(electionId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Delete failed";
@@ -275,16 +498,47 @@ export default function PartiesPage() {
     }
   }
 
+  const colorPresets = asIndependent
+    ? INDEPENDENT_COLORS.map((c) => c.hex)
+    : PRESET_COLORS;
+
+  const electionLabel = selectedElection
+    ? `${selectedElection.title} ${selectedElection.year}`
+    : "this election";
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card p-3 shadow-card">
-        <div className="min-w-[220px] flex-1">
+    <div className="space-y-6">
+      {/* Page header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight text-election-navy sm:text-2xl">
+            Political parties
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Register and manage party camps for the selected election. Active
+            parties appear when adding candidates.
+          </p>
+        </div>
+        {canManage ? (
+          <Button
+            type="button"
+            onClick={openCreate}
+            disabled={!electionId}
+            className="shrink-0"
+          >
+            <Plus strokeWidth={ICON_STROKE} />
+            Add party
+          </Button>
+        ) : null}
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-end sm:gap-4 sm:p-4">
+        <div className="min-w-0 flex-1 sm:max-w-sm">
           <SearchableSelect
             label="Election"
             value={electionId}
-            onChange={(next) => {
-              setElectionId(next);
-            }}
+            onChange={setElectionId}
             options={elections.map((el) => ({
               value: el.id,
               label: `${el.title} ${el.year}${
@@ -294,277 +548,509 @@ export default function PartiesPage() {
             placeholder="Select election"
           />
         </div>
+        <div className="relative min-w-0 flex-1">
+          <Label htmlFor="party-search" className="sr-only">
+            Search parties
+          </Label>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            strokeWidth={ICON_STROKE}
+          />
+          <Input
+            id="party-search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name, abbreviation, or motto"
+            className="h-10 pl-9"
+          />
+        </div>
+        <div className="flex rounded-md border border-border p-0.5">
+          {(
+            [
+              ["all", "All"],
+              ["active", "Active"],
+              ["inactive", "Inactive"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setStatusFilter(value)}
+              className={cn(
+                "rounded px-3 py-1.5 text-xs font-medium transition",
+                statusFilter === value
+                  ? "bg-election-navy text-white"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error ? (
-        <p className="text-sm font-semibold text-destructive">{error}</p>
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </div>
       ) : null}
 
-      {canManage ? (
-        <form
-          onSubmit={onSubmit}
-          className="space-y-4 rounded-3xl border border-border bg-card p-4 shadow-card md:p-6"
+      {/* Parties table */}
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div>
+            <h2 className="text-sm font-semibold text-election-navy">
+              Registered parties
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {filteredCamps.length} of {camps.length} for {electionLabel}
+            </p>
+          </div>
+        </div>
+
+        {camps.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted/40">
+              <Flag
+                className="h-5 w-5 text-election-navy"
+                strokeWidth={ICON_STROKE}
+              />
+            </div>
+            <h3 className="text-sm font-semibold text-election-navy">
+              No parties registered
+            </h3>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              Add a regular party or an Independent slot so candidates can be
+              assigned under this election.
+            </p>
+            {canManage && electionId ? (
+              <Button
+                type="button"
+                onClick={openCreate}
+                className="mt-5"
+                size="sm"
+              >
+                <Plus strokeWidth={ICON_STROKE} />
+                Add party
+              </Button>
+            ) : null}
+          </div>
+        ) : filteredCamps.length === 0 ? (
+          <div className="px-6 py-12 text-center">
+            <p className="text-sm font-medium text-election-navy">
+              No matching parties
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Try a different search or status filter.
+            </p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-[40%]">Party</TableHead>
+                <TableHead className="hidden md:table-cell">Abbr.</TableHead>
+                <TableHead className="hidden lg:table-cell">Motto</TableHead>
+                <TableHead>Colour</TableHead>
+                <TableHead>Status</TableHead>
+                {canManage ? (
+                  <TableHead className="w-12 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                ) : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredCamps.map((camp) => {
+                const independent = isIndependentParty(camp.name);
+                const swatch =
+                  camp.color ||
+                  PARTY_PREVIEW_COLORS[camp.name] ||
+                  "#6B7280";
+                return (
+                  <TableRow key={camp.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <PartyAvatar camp={camp} />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-medium text-foreground">
+                              {camp.name}
+                            </span>
+                            {independent ? (
+                              <Badge
+                                variant="secondary"
+                                className="rounded-md px-1.5 py-0 text-[10px] font-medium"
+                              >
+                                <Users
+                                  className="mr-1 h-3 w-3"
+                                  strokeWidth={ICON_STROKE}
+                                />
+                                1 candidate
+                              </Badge>
+                            ) : null}
+                          </div>
+                          {camp.flagBearerName ? (
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                              Flag bearer · {camp.flagBearerName}
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 text-xs text-muted-foreground md:hidden">
+                              {camp.shortName}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden font-mono text-xs uppercase tracking-wide text-muted-foreground md:table-cell">
+                      {camp.shortName}
+                    </TableCell>
+                    <TableCell className="hidden max-w-[220px] truncate text-muted-foreground lg:table-cell">
+                      {independent
+                        ? "Independent"
+                        : camp.motto || (
+                            <span className="italic text-muted-foreground/70">
+                              No motto
+                            </span>
+                          )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-4 w-4 rounded border border-black/10"
+                          style={{ backgroundColor: swatch }}
+                          title={swatch}
+                        />
+                        <span className="hidden font-mono text-[11px] uppercase text-muted-foreground sm:inline">
+                          {swatch}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {camp.isActive !== false ? (
+                        <Badge
+                          variant="outline"
+                          className="rounded-md border-emerald-200 bg-emerald-50 font-medium text-emerald-800"
+                        >
+                          Active
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="rounded-md font-medium text-muted-foreground"
+                        >
+                          Inactive
+                        </Badge>
+                      )}
+                    </TableCell>
+                    {canManage ? (
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 rounded-md"
+                              aria-label={`Actions for ${camp.name}`}
+                            >
+                              <MoreHorizontal
+                                className="h-4 w-4"
+                                strokeWidth={ICON_STROKE}
+                              />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              onClick={() => startEdit(camp)}
+                              className="gap-2"
+                            >
+                              <Pencil
+                                className="h-3.5 w-3.5"
+                                strokeWidth={ICON_STROKE}
+                              />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() => void onDelete(camp)}
+                              className="gap-2 text-destructive focus:text-destructive"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                strokeWidth={ICON_STROKE}
+                              />
+                              {camp.isActive ? "Remove" : "Delete"}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+
+      {/* Create / edit drawer */}
+      <Sheet
+        open={drawerOpen}
+        onOpenChange={(open) => {
+          if (!open) closeDrawer();
+          else setDrawerOpen(true);
+        }}
+      >
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 p-0 sm:max-w-md"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-base font-extrabold text-election-navy">
+          <SheetHeader className="border-b border-border px-6 py-5 text-left">
+            <SheetTitle className="text-election-navy">
               {editingId
                 ? "Edit party"
                 : asIndependent
                   ? "Add Independent party"
                   : "Add party"}
-            </h3>
-            {editingId ? (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2 text-sm font-bold text-election-navy"
-              >
-                Cancel edit
-              </button>
-            ) : null}
-          </div>
+            </SheetTitle>
+            <SheetDescription>
+              {editingId
+                ? "Update camp details for this election."
+                : "Create a party camp that candidates can join."}
+            </SheetDescription>
+          </SheetHeader>
 
-          {!editingId ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setAsIndependent(false)}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition ${
-                  !asIndependent
-                    ? "bg-election-navy text-white"
-                    : "border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy"
-                }`}
-              >
-                Regular party
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAsIndependent(true);
-                  setColor(pickRandomIndependentColor().hex);
-                }}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition ${
-                  asIndependent
-                    ? "bg-election-navy text-white"
-                    : "border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy"
-                }`}
-              >
-                Independent (1 candidate)
-              </button>
-            </div>
-          ) : null}
+          <form
+            onSubmit={onSubmit}
+            className="flex min-h-0 flex-1 flex-col"
+            id="party-form"
+          >
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              {!editingId ? (
+                <div>
+                  <Label>Party type</Label>
+                  {fieldHint(
+                    "Independent slots allow exactly one candidate and use a colour identity.",
+                  )}
+                  <div
+                    role="radiogroup"
+                    aria-label="Party type"
+                    className="mt-2 grid grid-cols-2 gap-2"
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!asIndependent}
+                      onClick={() => setAsIndependent(false)}
+                      className={cn(
+                        "rounded-md border px-3 py-2.5 text-left transition",
+                        !asIndependent
+                          ? "border-election-navy bg-election-navy/[0.04] ring-1 ring-election-navy"
+                          : "border-border hover:border-election-navy/30",
+                      )}
+                    >
+                      <span className="block text-sm font-medium text-foreground">
+                        Regular party
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        Full slate & branding
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={asIndependent}
+                      onClick={() => {
+                        setAsIndependent(true);
+                        setColor(pickRandomIndependentColor().hex);
+                      }}
+                      className={cn(
+                        "rounded-md border px-3 py-2.5 text-left transition",
+                        asIndependent
+                          ? "border-election-navy bg-election-navy/[0.04] ring-1 ring-election-navy"
+                          : "border-border hover:border-election-navy/30",
+                      )}
+                    >
+                      <span className="block text-sm font-medium text-foreground">
+                        Independent
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        One candidate only
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {!asIndependent || editingId ? (
-              <>
-                <FloatingField
-                  label="Party name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Alliance"
-                  required={!asIndependent}
-                />
-                <FloatingField
-                  label="Short name"
-                  value={shortName}
-                  onChange={(e) => setShortName(e.target.value.toUpperCase())}
-                  placeholder="e.g. ALLIANCE"
-                />
-              </>
-            ) : null}
-            {!asIndependent || editingId ? (
-              <>
-                <FloatingField
-                  label="Motto"
-                  value={motto}
-                  onChange={(e) => setMotto(e.target.value)}
-                  placeholder="Optional motto"
-                />
-                <FloatingField
-                  label="Flag bearer"
-                  value={flagBearerName}
-                  onChange={(e) => setFlagBearerName(e.target.value)}
-                  placeholder="Optional flag bearer"
-                />
-              </>
-            ) : (
-              <FloatingField
-                label="Motto (optional)"
-                value={motto}
-                onChange={(e) => setMotto(e.target.value)}
-                placeholder="Independent candidate"
-              />
-            )}
-            <div className={asIndependent && !editingId ? "md:col-span-2" : ""}>
-              <span className={labelClass()}>
-                {asIndependent ? "Independent color" : "Color"}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {(asIndependent
-                  ? INDEPENDENT_COLORS.map((c) => c.hex)
-                  : PRESET_COLORS
-                ).map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => setColor(hex)}
-                    className={`h-8 w-8 rounded-full border-2 ${
-                      color.toLowerCase() === hex.toLowerCase()
-                        ? "border-election-navy"
-                        : "border-transparent"
-                    }`}
-                    style={{ backgroundColor: hex }}
-                    aria-label={`Color ${hex}`}
+              {!asIndependent || editingId ? (
+                <>
+                  <div>
+                    <Label htmlFor="party-name">Party name</Label>
+                    {fieldHint("Official name shown on ballots and results.")}
+                    <Input
+                      id="party-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Alliance"
+                      required={!asIndependent}
+                      className="mt-2"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="party-short">Abbreviation</Label>
+                    {fieldHint(
+                      "Short code for compact displays. Defaults from the party name if left blank.",
+                    )}
+                    <Input
+                      id="party-short"
+                      value={shortName}
+                      onChange={(e) =>
+                        setShortName(e.target.value.toUpperCase())
+                      }
+                      placeholder="e.g. ALLIANCE"
+                      className="mt-2 font-mono uppercase"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="party-motto">Motto</Label>
+                    {fieldHint("Optional campaign line for party profiles.")}
+                    <Input
+                      id="party-motto"
+                      value={motto}
+                      onChange={(e) => setMotto(e.target.value)}
+                      placeholder="Optional motto"
+                      className="mt-2"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="party-flagbearer">Flag bearer</Label>
+                    {fieldHint("Optional lead figure associated with this camp.")}
+                    <Input
+                      id="party-flagbearer"
+                      value={flagBearerName}
+                      onChange={(e) => setFlagBearerName(e.target.value)}
+                      placeholder="Optional flag bearer"
+                      className="mt-2"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <Label htmlFor="party-motto-ind">Motto</Label>
+                  {fieldHint("Optional. Defaults to “Independent candidate”.")}
+                  <Input
+                    id="party-motto-ind"
+                    value={motto}
+                    onChange={(e) => setMotto(e.target.value)}
+                    placeholder="Independent candidate"
+                    className="mt-2"
                   />
-                ))}
-                <input
-                  type="color"
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  className="h-8 w-10 cursor-pointer rounded border border-border bg-transparent"
-                />
-              </div>
-            </div>
-            {!asIndependent || editingId ? (
-              <div>
-                <span className={labelClass()}>Logo</span>
-                <input
-                  type="file"
+                </div>
+              )}
+
+              <ColorPickerField
+                label={asIndependent ? "Independent colour" : "Party colour"}
+                value={color}
+                onChange={setColor}
+                presets={colorPresets}
+                description="Used on result bars, badges, and party identity."
+              />
+
+              {!asIndependent || editingId ? (
+                <FileDropzone
+                  label="Party logo"
                   accept="image/*"
-                  className={fieldClass()}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    void readFileAsDataUrl(file).then(setLogoDataUrl);
+                  hint="PNG, JPG, or WebP"
+                  description="Square logos work best. Shown on party profiles and candidate cards."
+                  maxSizeLabel="Max 5MB"
+                  maxBytes={5 * 1024 * 1024}
+                  fileName={logoFileName}
+                  preview={
+                    logoDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={logoDataUrl}
+                        alt="Logo preview"
+                        className="h-14 w-14 rounded-md border border-border object-cover"
+                      />
+                    ) : null
+                  }
+                  onFile={(file) => {
+                    setLogoFileName(file.name);
+                    void readFileAsDataUrl(file)
+                      .then(setLogoDataUrl)
+                      .catch(() => {
+                        setFieldError("Could not read the selected image.");
+                        setLogoFileName(null);
+                      });
+                  }}
+                  onClear={() => {
+                    setLogoDataUrl(null);
+                    setLogoFileName(null);
                   }}
                 />
-                {logoDataUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoDataUrl}
-                    alt="Logo preview"
-                    className="mt-2 h-14 w-14 rounded-xl border border-border object-cover"
-                  />
-                ) : null}
+              ) : null}
+
+              <div className="flex items-start justify-between gap-4 rounded-md border border-border px-3 py-3">
+                <div className="min-w-0">
+                  <Label htmlFor="party-active" className="text-sm">
+                    Active
+                  </Label>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Active parties appear when officers add candidates.
+                  </p>
+                </div>
+                <Switch
+                  id="party-active"
+                  checked={isActive}
+                  onCheckedChange={setIsActive}
+                  className="data-[state=checked]:bg-election-navy"
+                />
               </div>
-            ) : null}
-          </div>
 
-          <label className="inline-flex items-center gap-2 text-sm font-semibold text-election-navy">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 rounded border-border"
-            />
-            Active (shown when adding candidates)
-          </label>
-
-          <button
-            type="submit"
-            disabled={busy || !electionId}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95 disabled:opacity-60"
-          >
-            {busy
-              ? "Saving…"
-              : editingId
-                ? "Update party"
-                : asIndependent
-                  ? "Add Independent"
-                  : "Add party"}
-          </button>
-        </form>
-      ) : null}
-
-      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-card">
-        <div className="border-b border-border px-4 py-3">
-          <h3 className="text-sm font-extrabold text-election-navy">
-            Parties for this election
-          </h3>
-        </div>
-        {camps.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-muted-foreground">
-            No parties yet.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {camps.map((camp) => {
-              const avatar =
-                camp.logoDataUrl ||
-                partyProfileSrc(camp.name) ||
-                null;
-              const swatch =
-                camp.color ||
-                PARTY_PREVIEW_COLORS[camp.name] ||
-                "#6B7280";
-              return (
-                <li
-                  key={camp.id}
-                  className="flex flex-wrap items-center gap-3 px-4 py-3"
+              {fieldError ? (
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive"
                 >
-                  {avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={avatar}
-                      alt=""
-                      className="h-11 w-11 rounded-xl border border-border object-cover"
-                    />
-                  ) : (
-                    <span
-                      className="h-11 w-11 rounded-xl border border-border"
-                      style={{ backgroundColor: swatch }}
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-election-navy">
-                      {camp.name}{" "}
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        ({camp.shortName})
-                      </span>
-                      {isIndependentParty(camp.name) ? (
-                        <span className="ml-2 rounded-full bg-[#EEF0F4] px-2 py-0.5 text-[10px] font-bold uppercase text-[#5B657A]">
-                          1 candidate
-                        </span>
-                      ) : null}
-                      {!camp.isActive ? (
-                        <span className="ml-2 rounded-full bg-[#EEF0F4] px-2 py-0.5 text-[10px] font-bold uppercase text-[#6B7280]">
-                          Inactive
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {isIndependentParty(camp.name)
-                        ? "Independent"
-                        : camp.motto || "No motto"}
-                      {camp.flagBearerName
-                        ? ` · Flag bearer: ${camp.flagBearerName}`
-                        : ""}
-                    </p>
-                  </div>
-                  {canManage ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(camp)}
-                        className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-3 py-1.5 text-xs font-bold text-election-navy"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void onDelete(camp)}
-                        className="rounded-full border border-destructive/20 bg-destructive/5 px-3 py-1.5 text-xs font-bold text-destructive"
-                      >
-                        {camp.isActive ? "Remove" : "Delete"}
-                      </button>
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                  {fieldError}
+                </div>
+              ) : null}
+            </div>
+
+            <SheetFooter className="gap-2 border-t border-border px-6 py-4 sm:space-x-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeDrawer}
+                disabled={busy}
+                className="rounded-md"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={busy || !electionId}
+                className="rounded-md"
+              >
+                {busy
+                  ? "Saving…"
+                  : editingId
+                    ? "Save changes"
+                    : asIndependent
+                      ? "Add Independent"
+                      : "Add party"}
+              </Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -241,7 +241,7 @@ function FadeInOnly({
 }
 
 /**
- * Admin bar grow: scaleX 0→1 from the left (stable on web; no % width flicker).
+ * Bar grow from the left via animated width (avoids scaleX transform-origin bugs on web).
  * Restarts only when `animKey` / target pct / delay change.
  */
 function AnimatedFillBar({
@@ -263,7 +263,6 @@ function AnimatedFillBar({
   useEffect(() => {
     cancelAnimation(progress);
     progress.value = 0;
-    // Defer one frame so tab focus / layout width is ready before scaleX runs.
     const frame = requestAnimationFrame(() => {
       progress.value = withDelay(
         delayMs,
@@ -280,26 +279,19 @@ function AnimatedFillBar({
   }, [animKey, delayMs, progress, target]);
 
   const fillStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: progress.value }],
+    width: `${progress.value * 100}%`,
   }));
 
   return (
-    <View
-      style={{
-        height,
-        width: "100%",
-        overflow: "hidden",
-      }}
-    >
+    <View style={{ height, width: "100%" }}>
       <Animated.View
         style={[
           fillStyle,
           {
             height: "100%",
-            width: "100%",
-            // Grow from the left edge (web + native).
-            transformOrigin: "left center",
-          } as ViewStyle,
+            overflow: "hidden",
+            borderRadius: 4,
+          },
         ]}
       >
         <LinearGradient
@@ -707,17 +699,26 @@ function RaceBarsView({
                           style={{
                             position: "relative",
                             flex: 1,
-                            backgroundColor: `${colors.muted}66`,
-                            overflow: "hidden",
+                            height: 32,
+                            justifyContent: "center",
                           }}
                         >
-                          <AnimatedFillBar
-                            pct={finalFillWidth}
-                            delayMs={barDelay}
-                            color={barColor}
-                            height={32}
-                            animKey={animKey}
-                          />
+                          <View
+                            style={{
+                              height: 32,
+                              width: "100%",
+                              overflow: "hidden",
+                              borderRadius: 4,
+                            }}
+                          >
+                            <AnimatedFillBar
+                              pct={finalFillWidth}
+                              delayMs={barDelay}
+                              color={barColor}
+                              height={32}
+                              animKey={animKey}
+                            />
+                          </View>
                           <View
                             pointerEvents="none"
                             style={{
@@ -786,59 +787,99 @@ function CompareCampRow({
   candidate: Candidate | null;
   colors: ReturnType<typeof useThemeColors>["colors"];
 }) {
-  const tip = Math.max(0, Math.min(100, pct));
-  const [trackW, setTrackW] = useState(0);
-  // Keep the face on the bar tip without sliding over the vote figures.
-  const photoLeft =
-    trackW <= 0
-      ? 0
-      : Math.min(
-          (tip / 100) * trackW,
-          Math.max(0, trackW - COMPARE_PHOTO),
-        );
+  const tip = Math.max(0, Math.min(100, pct)) / 100;
+  const progress = useSharedValue(0);
+  const trackW = useSharedValue(0);
+
+  useEffect(() => {
+    cancelAnimation(progress);
+    progress.value = 0;
+    const frame = requestAnimationFrame(() => {
+      progress.value = withDelay(
+        delayMs,
+        withTiming(tip, {
+          duration: BAR_FILL_MS,
+          easing: BAR_WIDTH_EASE,
+        }),
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimation(progress);
+    };
+  }, [animKey, delayMs, progress, tip]);
+
+  // Pixel width from the left — avoids scaleX origin bugs that invert perceived length.
+  const fillStyle = useAnimatedStyle(() => ({
+    width: trackW.value > 0 ? trackW.value * progress.value : 0,
+  }));
+
+  // Photo rides the fill tip (right edge of avatar = tip), clamped inside the track.
+  const photoStyle = useAnimatedStyle(() => {
+    const w = trackW.value;
+    if (w <= 0) return { opacity: 0, transform: [{ translateX: 0 }] };
+    const tipX = w * progress.value;
+    const left = Math.min(Math.max(tipX - COMPARE_PHOTO, 0), w - COMPARE_PHOTO);
+    return { opacity: 1, transform: [{ translateX: left }] };
+  });
 
   return (
-    <View className="flex-row items-center gap-3">
+    <View className="flex-row items-center" style={{ gap: 12 }}>
       <View
         className="relative flex-1"
         style={{ height: COMPARE_PHOTO }}
-        onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}
+        onLayout={(e) => {
+          trackW.value = e.nativeEvent.layout.width;
+        }}
       >
-        {/* Colored bar only — no muted rounded track behind it. */}
+        {/* Fill only — no muted / rounded track behind the bar. */}
         <View
+          pointerEvents="none"
           style={{
             position: "absolute",
             left: 0,
             right: 0,
             top: (COMPARE_PHOTO - COMPARE_BAR_H) / 2,
             height: COMPARE_BAR_H,
-            overflow: "hidden",
-            borderRadius: 4,
           }}
         >
-          <AnimatedFillBar
-            pct={pct}
-            delayMs={delayMs}
-            color={color}
-            height={COMPARE_BAR_H}
-            animKey={animKey}
-          />
+          <Animated.View
+            style={[
+              fillStyle,
+              {
+                height: "100%",
+                borderRadius: 4,
+                overflow: "hidden",
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={getCandidateBarFadeColors(color)}
+              locations={BAR_FADE_LOCATIONS}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{ height: "100%", width: "100%" }}
+            />
+          </Animated.View>
         </View>
-        <View
+        <Animated.View
           pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: photoLeft,
-            top: 0,
-            width: COMPARE_PHOTO,
-            height: COMPARE_PHOTO,
-            borderRadius: COMPARE_PHOTO / 2,
-            borderWidth: 2,
-            borderColor: color,
-            overflow: "hidden",
-            backgroundColor: colors.card,
-            zIndex: 2,
-          }}
+          style={[
+            {
+              position: "absolute",
+              left: 0,
+              top: 0,
+              width: COMPARE_PHOTO,
+              height: COMPARE_PHOTO,
+              borderRadius: COMPARE_PHOTO / 2,
+              borderWidth: 2,
+              borderColor: color,
+              overflow: "hidden",
+              backgroundColor: colors.card,
+              zIndex: 2,
+            },
+            photoStyle,
+          ]}
         >
           {candidate ? (
             <CandidatePhoto
@@ -854,13 +895,14 @@ function CompareCampRow({
           ) : (
             <View style={{ flex: 1, backgroundColor: color }} />
           )}
-        </View>
+        </Animated.View>
       </View>
       <AppText
-        className="min-w-[44px] text-right text-xs"
+        className="text-right text-xs"
         style={{
           fontFamily: "Manrope_700Bold",
           color: colors.foreground,
+          minWidth: 48,
         }}
       >
         {votesLabel}
@@ -899,11 +941,6 @@ function CompareView({
   colors: ReturnType<typeof useThemeColors>["colors"];
   animKey: string;
 }) {
-  const maxVotes = Math.max(
-    1,
-    ...compareData.flatMap((row) => [row.leftVotes, row.rightVotes]),
-  );
-
   return (
     <FadeInOnly
       key={animKey}
@@ -991,8 +1028,10 @@ function CompareView({
       ) : (
         <View style={{ gap: 14 }}>
           {compareData.map((row, i) => {
-            const leftPct = (row.leftVotes / maxVotes) * 100;
-            const rightPct = (row.rightVotes / maxVotes) * 100;
+            // Scale within this race so the leader is full-width and lengths match votes.
+            const rowMax = Math.max(1, row.leftVotes, row.rightVotes);
+            const leftPct = (row.leftVotes / rowMax) * 100;
+            const rightPct = (row.rightVotes / rowMax) * 100;
             const leftShown = Math.round(row.leftVotes * displayProgress);
             const rightShown = Math.round(row.rightVotes * displayProgress);
 
