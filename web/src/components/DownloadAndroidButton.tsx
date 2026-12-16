@@ -1,23 +1,18 @@
-import {
-  apkRelease,
-  formatApkReleaseDate,
-} from "@/lib/apkRelease";
+import { APP_URL } from "@/lib/social";
 
 type Props = {
   /** visual style matching Hero CTAs */
   variant?: "primary" | "outline";
   className?: string;
-  showMeta?: boolean;
   fullWidth?: boolean;
 };
 
 /**
- * Site-styled link to the permanent /download route (latest APK via R2).
+ * Opens the live Election Watch app (same destination as iPhone).
  */
 export function DownloadAndroidButton({
   variant = "primary",
   className = "",
-  showMeta = false,
   fullWidth = false,
 }: Props) {
   const base =
@@ -28,17 +23,13 @@ export function DownloadAndroidButton({
   return (
     <div className={fullWidth ? "w-full max-w-xs" : undefined}>
       <a
-        href="/download"
+        href={APP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
         className={`${base} ${fullWidth ? "w-full" : ""} ${className}`.trim()}
       >
-        Download for Android
+        Open on Android
       </a>
-      {showMeta ? (
-        <p className="mt-2 text-center text-[11px] leading-snug text-white/65 lg:text-left">
-          v{apkRelease.version} · {apkRelease.sizeLabel} ·{" "}
-          {formatApkReleaseDate(apkRelease.releasedAt)}
-        </p>
-      ) : null}
     </div>
   );
 }

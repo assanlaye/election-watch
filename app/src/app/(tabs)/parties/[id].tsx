@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, Mail, Phone, Globe } from "lucide-react-native";
+import { ChevronRight, Mail, Phone, Globe } from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
+import { BackButton } from "@/components/BackButton";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { CandidateCard } from "@/components/CandidateCard";
 import { images, resolveCandidatePhoto } from "@/constants/images";
@@ -309,17 +310,14 @@ export default function PartyDetailScreen() {
           borderBottomColor: colors.border,
         }}
       >
-        <View className="flex-row items-center gap-2 px-3 py-3.5">
-          <Pressable
+        <View className="flex-row items-center gap-1 px-3 py-2">
+          <BackButton
             onPress={() => router.replace("/parties")}
             accessibilityLabel="Back to parties"
-            hitSlop={8}
-            className="rounded-lg p-2"
-          >
-            <ChevronLeft size={24} color={colors.foreground} />
-          </Pressable>
+          />
           <AppText
-            className="text-xl tracking-wide"
+            className="min-w-0 flex-1 text-xl tracking-wide"
+            numberOfLines={1}
             style={{
               fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,

@@ -11,8 +11,8 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { FloatingField } from "@/components/ui/floating-field";
-import { PillArrowButton } from "@/components/ui/pill-arrow-button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api, getStoredUser } from "@/lib/adminClient";
 import { adminToast } from "@/lib/adminToast";
@@ -266,13 +266,13 @@ export default function AnnouncementsPage() {
           <p className="mt-3 text-sm font-semibold text-destructive">{error}</p>
         ) : null}
 
-        <div className="mt-5 w-full sm:ml-auto sm:w-[200px]">
-          <PillArrowButton
+        <div className="mt-5 flex justify-end">
+          <Button
             type="submit"
-            compact
             disabled={busy || !electionId || !title.trim() || !body.trim()}
-            label={busy ? "Creating…" : "Create announcement"}
-          />
+          >
+            {busy ? "Creating…" : "Create announcement"}
+          </Button>
         </div>
       </form>
 

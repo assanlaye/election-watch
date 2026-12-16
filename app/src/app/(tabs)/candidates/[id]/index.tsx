@@ -7,9 +7,8 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
-
 import { AppText } from "@/components/AppText";
+import { BackButton } from "@/components/BackButton";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { PageHeader } from "@/components/PageHeader";
 import { PhotoPreviewModal } from "@/components/SelectField";
@@ -140,22 +139,19 @@ export default function CandidateDetailScreen() {
               backgroundColor: "rgba(15, 23, 42, 0.35)",
             }}
           />
-          <Pressable
-            onPress={() => router.replace("/candidates")}
-            accessibilityLabel="Back to candidates"
-            hitSlop={8}
+          <BackButton
+            variant="onDark"
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/candidates");
+            }}
             style={{
               position: "absolute",
-              left: 16,
-              top: 16,
+              left: 12,
+              top: 12,
               zIndex: 10,
-              borderRadius: 999,
-              backgroundColor: "rgba(0,0,0,0.35)",
-              padding: 8,
             }}
-          >
-            <ArrowLeft size={20} color="#ffffff" />
-          </Pressable>
+          />
 
           <Pressable
             onPress={() => setShowPreview(true)}

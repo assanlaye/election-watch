@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 
-import { apiBaseUrl } from "@/lib/api";
+import { apiBaseUrl, isSameOriginApiHost } from "@/lib/api";
 import { getHomeUnit } from "@/lib/storage";
 
 const PUSH_SW_PATH = "/push-sw.js";
@@ -27,15 +27,39 @@ function emitWebPushStatusChange() {
   statusListeners.forEach((listener) => listener());
 }
 
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
+function isIosWeb(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+}
+
+/** iOS Web Push only works from a Home Screen installed PWA (standalone). */
+function isIosStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  if (nav.standalone === true) return true;
+  return window.matchMedia("(display-mode: standalone)").matches;
+}
+
+function decodeVapidPublicKey(input: string): Uint8Array {
+  const key = input.trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(key)) {
+    throw new Error("VAPID public key is not valid base64url");
   }
-  return outputArray;
+  const padding = "=".repeat((4 - (key.length % 4)) % 4);
+  const base64 = (key + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const bytes = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    bytes[i] = rawData.charCodeAt(i);
+  }
+  if (bytes.length !== 65 || bytes[0] !== 0x04) {
+    throw new Error(
+      `Invalid VAPID public key (${bytes.length} bytes, prefix 0x${(
+        bytes[0] ?? 0
+      ).toString(16)})`,
+    );
+  }
+  return bytes;
 }
 
 export function isWebPushSupported(): boolean {
@@ -53,23 +77,83 @@ export function isWebPushSupported(): boolean {
 
 function friendlySwError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err ?? "");
-  if (/simulator|disabled|not supported|securityerror|aborterror/i.test(message)) {
+  const lower = message.toLowerCase();
+
+  if (
+    /push service not available|registration failed - push service/i.test(
+      message,
+    )
+  ) {
+    if (isIosWeb() && !isIosStandalonePwa()) {
+      return "On iPhone, add Election Watch to your Home Screen first, then open it from there and turn alerts on.";
+    }
+    return "This browser can’t reach the push service. Try Chrome or Edge, or reinstall the app from the Home Screen.";
+  }
+
+  if (isIosWeb() && !isIosStandalonePwa() && /abort|not allowed|denied/i.test(lower)) {
+    return "On iPhone, Share → Add to Home Screen, open the icon, then enable alerts.";
+  }
+
+  if (/securityerror|insecure|secure context/i.test(lower)) {
+    return "Push requires HTTPS (or localhost). Open electionwatch.live directly.";
+  }
+
+  if (/simulator|expo.*web|disabled by host/i.test(lower)) {
     return (
-      "Push needs Chrome/Edge on the live site (or a production web build). " +
-      "Expo’s web simulator / in-app preview blocks service workers — " +
-      "run: npm run export:web && npx serve dist"
+      "Push isn’t available in Expo’s web simulator. Use the live PWA " +
+      "(electionwatch.live) or run: npm run web:push"
     );
   }
+
+  if (/vapid|applicationServerKey|invalidaccesserror/i.test(lower)) {
+    return "Push key setup failed. Refresh the page and try again.";
+  }
+
+  if (/failed to save|subscription \(\d+\)/i.test(lower)) {
+    return "Couldn’t save this browser’s subscription. Check your connection and retry.";
+  }
+
   return message || "Web Push setup failed";
+}
+
+async function fetchJsonSameOriginAware(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const primary = apiBaseUrl();
+  try {
+    const res = await fetch(`${primary.replace(/\/$/, "")}${path}`, init);
+    // Opaque CORS failures throw; non-OK is returned for the caller.
+    if (res.ok || res.type === "opaque") return res;
+    // Retry same-origin when a baked Render base still fails on the PWA host.
+    if (
+      typeof window !== "undefined" &&
+      isSameOriginApiHost(window.location.hostname) &&
+      primary !== window.location.origin
+    ) {
+      return fetch(`${window.location.origin}${path}`, init);
+    }
+    return res;
+  } catch (err) {
+    if (
+      typeof window !== "undefined" &&
+      isSameOriginApiHost(window.location.hostname) &&
+      primary !== window.location.origin
+    ) {
+      return fetch(`${window.location.origin}${path}`, init);
+    }
+    throw err;
+  }
 }
 
 async function fetchVapidPublicKey(): Promise<string> {
   const fromEnv = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   if (fromEnv) return fromEnv;
 
-  const res = await fetch(`${apiBaseUrl()}/api/public/web-push-vapid-public-key`, {
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetchJsonSameOriginAware(
+    "/api/public/web-push-vapid-public-key",
+    { headers: { Accept: "application/json" } },
+  );
   if (!res.ok) {
     throw new Error(`VAPID public key unavailable (${res.status})`);
   }
@@ -79,16 +163,21 @@ async function fetchVapidPublicKey(): Promise<string> {
 }
 
 /**
- * Production uses Workbox `/sw.js` which must `importScripts('push-sw.js')`.
- * Always re-register that SW (or push-sw fallback) with updateViaCache: 'none'
- * so a freshly deployed worker with push handlers actually activates.
+ * Prefer the controlling Workbox SW (imports push-sw.js). Avoid SKIP_WAITING
+ * mid-subscribe — that races and can abort PushManager.subscribe.
  */
 async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration();
-  const activeUrl = existing?.active?.scriptURL || "";
+  if (existing?.active) {
+    try {
+      await navigator.serviceWorker.ready;
+      if (existing.pushManager) return existing;
+    } catch {
+      /* fall through and re-register */
+    }
+  }
 
-  // Prefer Workbox when present (PWA host); it should include push via importScripts.
-  // Fall back to dedicated push-sw.js (older deploys / first paint before sw.js).
+  const activeUrl = existing?.active?.scriptURL || "";
   const preferWorkbox = activeUrl.includes("/sw.js") || activeUrl === "";
   const primary = preferWorkbox ? WORKBOX_SW_PATH : PUSH_SW_PATH;
   const secondary = primary === WORKBOX_SW_PATH ? PUSH_SW_PATH : WORKBOX_SW_PATH;
@@ -105,17 +194,7 @@ async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
         scope: "/",
         updateViaCache: "none",
       });
-      // Pull the newly deployed script (with push handlers) if one is waiting.
-      try {
-        await registered.update();
-      } catch {
-        /* ignore */
-      }
       await navigator.serviceWorker.ready;
-
-      if (registered.waiting) {
-        registered.waiting.postMessage({ type: "SKIP_WAITING" });
-      }
       return registered;
     } catch (err) {
       lastError = err;
@@ -139,27 +218,53 @@ async function saveSubscription(
   const homeUnit =
     opts?.homeUnit !== undefined ? opts.homeUnit : await getHomeUnit();
 
-  const res = await fetch(`${apiBaseUrl()}/api/public/web-push-subscription`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      endpoint: json.endpoint,
-      keys: {
-        p256dh: json.keys.p256dh,
-        auth: json.keys.auth,
+  const res = await fetchJsonSameOriginAware(
+    "/api/public/web-push-subscription",
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
       },
-      homeUnit: homeUnit || null,
-      clerkUserId: opts?.clerkUserId ?? null,
-      userAgent:
-        typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 512) : "",
-    }),
-  });
+      body: JSON.stringify({
+        endpoint: json.endpoint,
+        keys: {
+          p256dh: json.keys.p256dh,
+          auth: json.keys.auth,
+        },
+        homeUnit: homeUnit || null,
+        clerkUserId: opts?.clerkUserId ?? null,
+        userAgent:
+          typeof navigator !== "undefined"
+            ? navigator.userAgent.slice(0, 512)
+            : "",
+      }),
+    },
+  );
 
   if (!res.ok) {
     throw new Error(`Failed to save Web Push subscription (${res.status})`);
+  }
+}
+
+function applicationServerKeysMatch(
+  subscription: PushSubscription,
+  expected: Uint8Array,
+): boolean {
+  try {
+    const current = subscription.options?.applicationServerKey;
+    if (!current) return true;
+    const bytes =
+      current instanceof ArrayBuffer
+        ? new Uint8Array(current)
+        : new Uint8Array(current as ArrayBufferLike);
+    if (bytes.length !== expected.length) return false;
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] !== expected[i]) return false;
+    }
+    return true;
+  } catch {
+    return true;
   }
 }
 
@@ -173,24 +278,28 @@ async function subscribeWithVapid(
     );
   }
 
+  const keyBytes = decodeVapidPublicKey(publicKey);
   const existing = await registration.pushManager.getSubscription();
-  if (existing) return existing;
+  if (existing && applicationServerKeysMatch(existing, keyBytes)) {
+    return existing;
+  }
+  if (existing) {
+    await existing.unsubscribe().catch(() => undefined);
+  }
 
   try {
     return await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+      applicationServerKey: keyBytes as BufferSource,
     });
   } catch (err) {
     const raced = await registration.pushManager.getSubscription();
-    if (raced) return raced;
-
-    const stale = await registration.pushManager.getSubscription();
-    if (stale) await stale.unsubscribe();
+    if (raced && applicationServerKeysMatch(raced, keyBytes)) return raced;
+    if (raced) await raced.unsubscribe().catch(() => undefined);
 
     return registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+      applicationServerKey: keyBytes as BufferSource,
     });
   }
 }
@@ -222,10 +331,25 @@ export async function enableWebPushAlerts(opts?: {
   clerkUserId?: string | null;
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!isWebPushSupported()) {
+    if (isIosWeb() && !isIosStandalonePwa()) {
+      return {
+        ok: false,
+        reason:
+          "On iPhone, add Election Watch to your Home Screen, open it from there, then enable alerts.",
+      };
+    }
     return {
       ok: false,
       reason:
-        "Web Push needs Chrome/Edge on the deployed PWA (or a local production build). Not available in Expo’s web simulator.",
+        "Web Push needs Chrome/Edge on the live PWA. Not available in Expo’s web simulator.",
+    };
+  }
+
+  if (isIosWeb() && !isIosStandalonePwa()) {
+    return {
+      ok: false,
+      reason:
+        "On iPhone, Share → Add to Home Screen, open the icon, then turn alerts on.",
     };
   }
 
@@ -243,7 +367,7 @@ export async function enableWebPushAlerts(opts?: {
     return { ok: true };
   } catch (err) {
     const message = friendlySwError(err);
-    console.warn("[web-push]", message);
+    console.warn("[web-push]", err);
     emitWebPushStatusChange();
     return { ok: false, reason: message };
   }
@@ -257,14 +381,17 @@ export async function disableWebPushAlerts(): Promise<
     return { ok: false, reason: "Web Push is not supported in this browser" };
   }
   try {
-    const reg = await getPushRegistration();
+    const reg =
+      (await navigator.serviceWorker.getRegistration()) ??
+      (await getPushRegistration());
+    await navigator.serviceWorker.ready;
     const sub = await reg.pushManager?.getSubscription();
     if (sub) await sub.unsubscribe();
     emitWebPushStatusChange();
     return { ok: true };
   } catch (err) {
     const message = friendlySwError(err);
-    console.warn("[web-push]", message);
+    console.warn("[web-push]", err);
     emitWebPushStatusChange();
     return { ok: false, reason: message };
   }

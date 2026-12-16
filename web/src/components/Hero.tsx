@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 import { DownloadAndroidButton } from "@/components/DownloadAndroidButton";
-import { PWA_APP_URL } from "@/lib/social";
+import { APP_URL } from "@/lib/social";
 
 export function Hero() {
   return (
@@ -52,7 +52,7 @@ export function Hero() {
           <div className="reveal reveal-delay-3 mt-6 flex w-full max-w-xs flex-col items-stretch gap-3">
             <DownloadAndroidButton fullWidth />
             <a
-              href={PWA_APP_URL}
+              href={APP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex w-full items-center justify-center rounded-full border border-white/35 px-5 py-3.5 text-sm font-semibold text-white transition duration-300 hover:border-white/70 hover:bg-white/10"
@@ -101,7 +101,7 @@ export function Hero() {
           <div className="reveal reveal-delay-3 mt-8 flex flex-wrap items-center gap-3">
             <DownloadAndroidButton />
             <a
-              href={PWA_APP_URL}
+              href={APP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center rounded-md border border-white/35 px-5 py-3 text-sm font-semibold text-white transition duration-300 hover:border-white/70 hover:bg-white/10"

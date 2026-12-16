@@ -564,7 +564,11 @@ export default function PartiesPage() {
             className="h-10 pl-9"
           />
         </div>
-        <div className="flex rounded-md border border-border p-0.5">
+        <div
+          role="tablist"
+          aria-label="Status filter"
+          className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-md border border-border bg-background p-1"
+        >
           {(
             [
               ["all", "All"],
@@ -575,9 +579,11 @@ export default function PartiesPage() {
             <button
               key={value}
               type="button"
+              role="tab"
+              aria-selected={statusFilter === value}
               onClick={() => setStatusFilter(value)}
               className={cn(
-                "rounded px-3 py-1.5 text-xs font-medium transition",
+                "inline-flex h-full items-center justify-center rounded-[5px] px-3 text-xs font-medium transition-colors",
                 statusFilter === value
                   ? "bg-election-navy text-white"
                   : "text-muted-foreground hover:text-foreground",
@@ -638,15 +644,6 @@ export default function PartiesPage() {
               </Button>
             ) : null}
           </div>
-        ) : filteredCamps.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="text-sm font-medium text-election-navy">
-              No matching parties
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Try a different search or status filter.
-            </p>
-          </div>
         ) : (
           <Table>
             <TableHeader>
@@ -664,134 +661,150 @@ export default function PartiesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredCamps.map((camp) => {
-                const independent = isIndependentParty(camp.name);
-                const swatch =
-                  camp.color ||
-                  PARTY_PREVIEW_COLORS[camp.name] ||
-                  "#6B7280";
-                return (
-                  <TableRow key={camp.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <PartyAvatar camp={camp} />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate font-medium text-foreground">
-                              {camp.name}
-                            </span>
-                            {independent ? (
-                              <Badge
-                                variant="secondary"
-                                className="rounded-md px-1.5 py-0 text-[10px] font-medium"
+              {filteredCamps.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell
+                    colSpan={canManage ? 6 : 5}
+                    className="h-[129px] text-center align-middle"
+                  >
+                    <p className="text-sm font-medium text-election-navy">
+                      No matching parties
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Try a different search or status filter.
+                    </p>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredCamps.map((camp) => {
+                  const independent = isIndependentParty(camp.name);
+                  const swatch =
+                    camp.color ||
+                    PARTY_PREVIEW_COLORS[camp.name] ||
+                    "#6B7280";
+                  return (
+                    <TableRow key={camp.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <PartyAvatar camp={camp} />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate font-medium text-foreground">
+                                {camp.name}
+                              </span>
+                              {independent ? (
+                                <Badge
+                                  variant="secondary"
+                                  className="rounded-md px-1.5 py-0 text-[10px] font-medium"
+                                >
+                                  <Users
+                                    className="mr-1 h-3 w-3"
+                                    strokeWidth={ICON_STROKE}
+                                  />
+                                  1 candidate
+                                </Badge>
+                              ) : null}
+                            </div>
+                            {camp.flagBearerName ? (
+                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                Flag bearer · {camp.flagBearerName}
+                              </p>
+                            ) : (
+                              <p className="mt-0.5 text-xs text-muted-foreground md:hidden">
+                                {camp.shortName}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden font-mono text-xs uppercase tracking-wide text-muted-foreground md:table-cell">
+                        {camp.shortName}
+                      </TableCell>
+                      <TableCell className="hidden max-w-[220px] truncate text-muted-foreground lg:table-cell">
+                        {independent
+                          ? "Independent"
+                          : camp.motto || (
+                              <span className="italic text-muted-foreground/70">
+                                No motto
+                              </span>
+                            )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-4 w-4 rounded border border-black/10"
+                            style={{ backgroundColor: swatch }}
+                            title={swatch}
+                          />
+                          <span className="hidden font-mono text-[11px] uppercase text-muted-foreground sm:inline">
+                            {swatch}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {camp.isActive !== false ? (
+                          <Badge
+                            variant="outline"
+                            className="rounded-md border-emerald-200 bg-emerald-50 font-medium text-emerald-800"
+                          >
+                            Active
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="rounded-md font-medium text-muted-foreground"
+                          >
+                            Inactive
+                          </Badge>
+                        )}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 rounded-md"
+                                aria-label={`Actions for ${camp.name}`}
                               >
-                                <Users
-                                  className="mr-1 h-3 w-3"
+                                <MoreHorizontal
+                                  className="h-4 w-4"
                                   strokeWidth={ICON_STROKE}
                                 />
-                                1 candidate
-                              </Badge>
-                            ) : null}
-                          </div>
-                          {camp.flagBearerName ? (
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                              Flag bearer · {camp.flagBearerName}
-                            </p>
-                          ) : (
-                            <p className="mt-0.5 text-xs text-muted-foreground md:hidden">
-                              {camp.shortName}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden font-mono text-xs uppercase tracking-wide text-muted-foreground md:table-cell">
-                      {camp.shortName}
-                    </TableCell>
-                    <TableCell className="hidden max-w-[220px] truncate text-muted-foreground lg:table-cell">
-                      {independent
-                        ? "Independent"
-                        : camp.motto || (
-                            <span className="italic text-muted-foreground/70">
-                              No motto
-                            </span>
-                          )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-4 w-4 rounded border border-black/10"
-                          style={{ backgroundColor: swatch }}
-                          title={swatch}
-                        />
-                        <span className="hidden font-mono text-[11px] uppercase text-muted-foreground sm:inline">
-                          {swatch}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {camp.isActive !== false ? (
-                        <Badge
-                          variant="outline"
-                          className="rounded-md border-emerald-200 bg-emerald-50 font-medium text-emerald-800"
-                        >
-                          Active
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="rounded-md font-medium text-muted-foreground"
-                        >
-                          Inactive
-                        </Badge>
-                      )}
-                    </TableCell>
-                    {canManage ? (
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 rounded-md"
-                              aria-label={`Actions for ${camp.name}`}
-                            >
-                              <MoreHorizontal
-                                className="h-4 w-4"
-                                strokeWidth={ICON_STROKE}
-                              />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem
-                              onClick={() => startEdit(camp)}
-                              className="gap-2"
-                            >
-                              <Pencil
-                                className="h-3.5 w-3.5"
-                                strokeWidth={ICON_STROKE}
-                              />
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => void onDelete(camp)}
-                              className="gap-2 text-destructive focus:text-destructive"
-                            >
-                              <Trash2
-                                className="h-3.5 w-3.5"
-                                strokeWidth={ICON_STROKE}
-                              />
-                              {camp.isActive ? "Remove" : "Delete"}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    ) : null}
-                  </TableRow>
-                );
-              })}
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              <DropdownMenuItem
+                                onClick={() => startEdit(camp)}
+                                className="gap-2"
+                              >
+                                <Pencil
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={ICON_STROKE}
+                                />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => void onDelete(camp)}
+                                className="gap-2 text-destructive focus:text-destructive"
+                              >
+                                <Trash2
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={ICON_STROKE}
+                                />
+                                {camp.isActive ? "Remove" : "Delete"}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  );
+                })
+              )}
             </TableBody>
           </Table>
         )}

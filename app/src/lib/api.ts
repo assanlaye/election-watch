@@ -10,6 +10,8 @@ export function isSameOriginApiHost(hostname: string) {
   return (
     hostname === "electionwatch.live" ||
     hostname === "www.electionwatch.live" ||
+    hostname === "local.electionwatch.live" ||
+    hostname.endsWith(".electionwatch.live") ||
     hostname === "electionwatchapp.vercel.app" ||
     (hostname.endsWith(".vercel.app") &&
       hostname.startsWith("electionwatchapp-"))

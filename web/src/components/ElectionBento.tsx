@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 import { Reveal } from "@/components/Reveal";
-import { PWA_APP_URL } from "@/lib/social";
+import { APP_URL } from "@/lib/social";
 
 /** Same palette as the app vote station / association grid. */
 const ASSOC_TILES = [
@@ -249,7 +249,7 @@ export function ElectionBento() {
               </p>
             </div>
             <a
-              href={PWA_APP_URL}
+              href={APP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="motion-cta relative z-10 mt-6 inline-flex w-full items-center justify-center rounded-full px-5 py-3.5 text-sm font-bold text-navy-ink shadow-soft sm:w-auto"

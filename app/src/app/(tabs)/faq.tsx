@@ -7,18 +7,15 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronUp,
-  MessageSquare,
-} from "lucide-react-native";
+import { ChevronDown, ChevronUp, MessageSquare } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
+import { BackButton } from "@/components/BackButton";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { leaveSecondaryScreen } from "@/lib/navHistory";
 
 const FAQ_ITEMS = [
   {
@@ -105,20 +102,13 @@ export default function FaqScreen() {
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <View
-        className="flex-row items-center gap-3 border-b px-3 py-3"
+        className="flex-row items-center gap-1 border-b px-3 py-2"
         style={{
           backgroundColor: colors.background,
           borderBottomColor: colors.border,
         }}
       >
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityLabel="Go back"
-          hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-lg"
-        >
-          <ChevronLeft size={22} color={colors.foreground} />
-        </Pressable>
+        <BackButton onPress={() => leaveSecondaryScreen(router)} />
         <AppText
           className="text-lg tracking-tight"
           style={{

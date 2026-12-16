@@ -33,13 +33,19 @@ async function needsPrompt(): Promise<boolean> {
   return status !== "granted" && status !== "denied";
 }
 
-async function enableNotifications(): Promise<boolean> {
+async function enableNotifications(): Promise<
+  { ok: true } | { ok: false; reason: string }
+> {
   if (Platform.OS === "web") {
-    const result = await enableWebPushAlerts();
-    return result.ok;
+    return enableWebPushAlerts();
   }
   const token = await registerForPushNotifications();
-  return Boolean(token);
+  if (token) return { ok: true };
+  return {
+    ok: false,
+    reason:
+      "Couldn’t enable notifications. Check system settings and try again.",
+  };
 }
 
 /**
@@ -51,6 +57,7 @@ export function NotificationEnablePrompt() {
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [errorHint, setErrorHint] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" && Platform.OS === "web") return;
@@ -115,18 +122,21 @@ export function NotificationEnablePrompt() {
   const enable = async () => {
     if (busy) return;
     setBusy(true);
-    const ok = await enableNotifications();
+    setErrorHint(null);
+    const result = await enableNotifications();
     setBusy(false);
-    if (ok) {
+    if (result.ok) {
       setVisible(false);
+      setErrorHint(null);
       try {
         await AsyncStorage.removeItem(STORAGE_KEYS.notificationPromptDismissed);
       } catch {
         /* ignore */
       }
-    } else {
-      await dismiss();
+      return;
     }
+    // Keep the prompt open with a real reason — silent dismiss looked broken.
+    setErrorHint(result.reason);
   };
 
   return (
@@ -159,7 +169,7 @@ export function NotificationEnablePrompt() {
             Turn on notifications?
           </AppText>
           <AppText className="text-xs" style={{ color: colors.mutedForeground }}>
-            Get official election alerts
+            {errorHint || "Get official election alerts"}
           </AppText>
         </View>
         <Pressable
@@ -178,7 +188,7 @@ export function NotificationEnablePrompt() {
               color: "#ffffff",
             }}
           >
-            {busy ? "…" : "Enable"}
+            Enable
           </AppText>
         </Pressable>
         <Pressable

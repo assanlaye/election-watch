@@ -40,7 +40,11 @@ export default function CandidateManifestoScreen() {
   if (!candidate || Number.isNaN(electionYear)) {
     return (
       <View className="flex-1" style={{ backgroundColor: colors.background }}>
-        <PageHeader title="Not Found" showBack />
+        <PageHeader
+          title="Not Found"
+          showBack
+          backTo={id ? `/candidates/${id}` : "/candidates"}
+        />
         <View className="px-4 py-12">
           <AppText
             className="text-center text-base"
@@ -87,7 +91,11 @@ export default function CandidateManifestoScreen() {
         contentContainerStyle={{ paddingBottom: navClearance, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <PageHeader title="Manifesto" showBack />
+        <PageHeader
+          title="Manifesto"
+          showBack
+          backTo={`/candidates/${candidate.id}`}
+        />
 
         <View className="gap-4 px-4">
           <View

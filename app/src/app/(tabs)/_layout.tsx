@@ -5,12 +5,13 @@ import {
   type AppStateStatus,
   View,
 } from "react-native";
-import { Tabs, useRouter } from "expo-router";
+import { Tabs, usePathname, useRouter } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { rememberNavPath } from "@/lib/navHistory";
 import { getOnboardingDone } from "@/lib/storage";
 import { usePublicStore } from "@/store/publicStore";
 
@@ -47,6 +48,12 @@ export default function TabsLayout() {
   const { colors } = useThemeColors();
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+
+  // Remember the last non-FAQ/About screen so secondary back buttons work.
+  useEffect(() => {
+    rememberNavPath(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isLoaded || isSignedIn) return;
