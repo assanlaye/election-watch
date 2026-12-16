@@ -407,7 +407,11 @@ function TimeColumn<T extends string | number>({
     const root = listRef.current;
     if (!root) return;
     const el = root.querySelector<HTMLElement>("[data-selected='true']");
-    el?.scrollIntoView({ block: "center" });
+    if (!el) return;
+    // Scroll only inside the column — never the page (scrollIntoView jumps the window).
+    const top =
+      el.offsetTop - root.clientHeight / 2 + el.clientHeight / 2;
+    root.scrollTop = Math.max(0, top);
   }, [selected, values]);
 
   return (

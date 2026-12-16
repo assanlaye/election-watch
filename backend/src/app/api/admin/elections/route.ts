@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
       closesAt: true,
       createdAt: true,
       updatedAt: true,
+      _count: { select: { eligibleVoters: true, candidates: true } },
     },
   });
 
@@ -52,6 +53,8 @@ export async function GET(req: NextRequest) {
     Response.json({
       elections: elections.map((el) => ({
         ...el,
+        eligibleVoterCount: el._count.eligibleVoters,
+        candidateCount: el._count.candidates,
         requiresEligibleVoters: electionRequiresEligibleVoters(el),
       })),
       types,
@@ -159,8 +162,8 @@ export async function POST(req: NextRequest) {
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
         showLiveResultsToPublic: parsed.data.showLiveResultsToPublic ?? false,
-        // Same as ITCA: Clerk/app sign-in counts as registered — no IEC CSV roster.
-        requiresEligibleVoters: false,
+        // IEC Excel roster required before open; Vote is gated on EligibleVoter.
+        requiresEligibleVoters: true,
         closesAt,
         // Default campus station (e.g. ITCA) so online ballots have a home.
         stations: {

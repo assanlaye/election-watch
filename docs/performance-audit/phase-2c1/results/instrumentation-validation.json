@@ -1,0 +1,42 @@
+{
+  "kind": "PHASE_2C1_INSTRUMENTATION",
+  "generatedAt": "2026-12-16T13:30:29.705Z",
+  "prismaClientQueriesIndependent": 3,
+  "appSqlDelta": 4,
+  "appSqlMsTotal": 3778.703499999974,
+  "resources": {
+    "at": "2026-12-16T13:30:29.697Z",
+    "rssMb": 565.23,
+    "heapUsedMb": 359.04,
+    "heapTotalMb": 404.45,
+    "externalMb": 80.21,
+    "cpuUserMs": 297,
+    "cpuSystemMs": 156,
+    "cpuUserDeltaMs": 297,
+    "cpuSystemDeltaMs": 156,
+    "eventLoopDelayP50Ms": 32.539,
+    "eventLoopDelayP99Ms": 125.174,
+    "eventLoopDelayMaxMs": 719.323,
+    "freeMemMb": 1184,
+    "totalMemMb": 16132.3,
+    "loadAvg": [
+      0,
+      0,
+      0
+    ]
+  },
+  "dbConnections": {
+    "total": 2,
+    "active": 1,
+    "idle": 1,
+    "idle_in_tx": 0
+  },
+  "rootCauseNote": "Phase 2B.1 used log:['query'] (stdout only). Phase 2C.1 uses {emit:'event', level:'query'} so $on('query') fires.",
+  "pass": {
+    "passSql": true,
+    "passDuration": true,
+    "passResources": true,
+    "passDbConn": true
+  },
+  "allPass": true
+}

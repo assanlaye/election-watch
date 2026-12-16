@@ -1,0 +1,79 @@
+{
+  "kind": "PHASE_2B1_STAMPEDE",
+  "generatedAt": "2026-12-16T12:07:49.330Z",
+  "simultaneous": 25,
+  "appDataTtlMs": 8000,
+  "mechanismSupport": {
+    "inFlightDedup": false,
+    "singleFlight": false,
+    "perKeyLocking": false,
+    "sharedPromiseReuse": false,
+    "refreshCoordination": false,
+    "evidenceSource": "backend/src/lib/ttlCache.ts cacheGetOrSet — miss path awaits loader() with no shared promise"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "wallMs": 535.01,
+      "statuses": {
+        "200": 25
+      },
+      "latency": {
+        "mean": 415.93,
+        "max": 528.56
+      },
+      "server": {
+        "tallyAggregations": 25,
+        "cacheMisses": 26,
+        "cacheHits": 24,
+        "cacheStampedeStarts": 24,
+        "cacheMaxInflightPerKey": 25,
+        "cacheLoaderStarts": 26,
+        "sqlQueries": 0
+      },
+      "duplicateTallyEvidence": true
+    },
+    {
+      "trial": 2,
+      "wallMs": 2725.26,
+      "statuses": {
+        "200": 25
+      },
+      "latency": {
+        "mean": 2578.6,
+        "max": 2724.65
+      },
+      "server": {
+        "tallyAggregations": 25,
+        "cacheMisses": 26,
+        "cacheHits": 24,
+        "cacheStampedeStarts": 24,
+        "cacheMaxInflightPerKey": 25,
+        "cacheLoaderStarts": 26,
+        "sqlQueries": 0
+      },
+      "duplicateTallyEvidence": true
+    },
+    {
+      "trial": 3,
+      "wallMs": 920.43,
+      "statuses": {
+        "200": 25
+      },
+      "latency": {
+        "mean": 822.1,
+        "max": 919.84
+      },
+      "server": {
+        "tallyAggregations": 25,
+        "cacheMisses": 26,
+        "cacheHits": 24,
+        "cacheStampedeStarts": 24,
+        "cacheMaxInflightPerKey": 25,
+        "cacheLoaderStarts": 26,
+        "sqlQueries": 0
+      },
+      "duplicateTallyEvidence": true
+    }
+  ]
+}

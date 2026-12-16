@@ -43,6 +43,7 @@
   "devDependencies": {
     "@expo/ngrok": "^4.1.3",
     "@types/react": "~19.2.2",
+    "local-ssl-proxy": "^2.0.5",
     "prettier-plugin-tailwindcss": "^0.5.11",
     "tailwindcss": "^3.4.17",
     "typescript": "~6.0.3",
@@ -54,6 +55,9 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "web:prod-clerk": "node ./scripts/dev-prod-clerk.mjs",
+    "clerk:local-host": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/ensure-local-prod-clerk-host.ps1",
+    "clerk:local-cert": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$openssl='C:\\Program Files\\Git\\usr\\bin\\openssl.exe'; New-Item -ItemType Directory -Force -Path certs | Out-Null; & $openssl req -x509 -newkey rsa:2048 -keyout certs/local.electionwatch.live-key.pem -out certs/local.electionwatch.live.pem -days 825 -nodes -subj '/CN=local.electionwatch.live' -addext 'subjectAltName=DNS:local.electionwatch.live,DNS:localhost'\"",
     "export:web": "expo export --platform web && npx workbox-cli generateSW workbox-config.js",
     "web:push": "npm run export:web && npx --yes serve dist -p 5000",
     "lint": "expo lint"

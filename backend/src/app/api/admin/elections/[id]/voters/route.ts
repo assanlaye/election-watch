@@ -4,31 +4,22 @@ import { z } from "zod";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { isValidMatNumber, normalizeMatNumber } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
-import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
+import {
+  electionAllowsDraftSetupMutations,
+  electionRequiresEligibleVoters,
+} from "@/lib/eligibleVoterPolicy";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
+import { parseMatLines, parseRosterWorkbook } from "@/lib/rosterParse";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 const PREVIEW_LIMIT = 20;
 
-function parseMatLines(raw: string): string[] {
-  const lines = raw.split(/\r?\n/);
-  const mats: string[] = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const first = trimmed.split(/[,;\t]/)[0]?.trim() ?? "";
-    if (!first || /^mat(number|ricule)?$/i.test(first)) continue;
-    const mat = normalizeMatNumber(first);
-    if (isValidMatNumber(mat)) mats.push(mat);
-  }
-  return [...new Set(mats)];
-}
-
 const jsonSchema = z.object({
   mats: z.array(z.string()).optional(),
   csv: z.string().optional(),
+  matColumn: z.string().optional(),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -44,6 +35,7 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
     where: { id },
     select: {
       id: true,
+      status: true,
       requiresEligibleVoters: true,
       registeredVoters: true,
     },
@@ -64,16 +56,17 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
     req,
     Response.json({
       electionId: id,
-      // Effective policy (testing branch forces false even if DB says true).
+      status: election.status,
       requiresEligibleVoters: electionRequiresEligibleVoters(election),
       count,
       registeredVoters: election.registeredVoters,
       preview: preview.map((p) => p.matNumber),
+      canReplace: electionAllowsDraftSetupMutations(election),
     }),
   );
 }
 
-/** Replace the full eligible-voter roster for a gated election. */
+/** Replace the full eligible-voter roster for a draft gated election. */
 export async function POST(req: NextRequest, routeCtx: Ctx) {
   const { id } = await routeCtx.params;
   const access = await requireElectionAccess(req, id, [
@@ -87,13 +80,13 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
   if (!election) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
-  if (!election.requiresEligibleVoters) {
+  if (!electionAllowsDraftSetupMutations(election)) {
     return withCors(
       req,
       Response.json(
         {
-          error:
-            "This election does not use an IEC voter roster (past / ungated race)",
+          error: "The voter roster cannot be changed after the election has started.",
+          code: "election_locked",
         },
         { status: 400 },
       ),
@@ -102,6 +95,9 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
 
   const contentType = req.headers.get("content-type") || "";
   let mats: string[] = [];
+  let invalid: { row: number; raw: string; name?: string }[] = [];
+  let matColumn: string | null = null;
+  let previewRows: { matNumber: string; name?: string }[] = [];
 
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData().catch(() => null);
@@ -111,13 +107,54 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
         Response.json({ error: "Invalid form upload" }, { status: 400 }),
       );
     }
+    const preferredColumn =
+      typeof form.get("matColumn") === "string"
+        ? String(form.get("matColumn"))
+        : null;
     const file = form.get("file");
-    if (file && typeof file === "object" && "text" in file) {
-      const text = await (file as File).text();
-      mats = parseMatLines(text);
+    if (file && typeof file === "object" && "arrayBuffer" in file) {
+      const blob = file as File;
+      const name = (blob.name || "").toLowerCase();
+      const isSpreadsheet =
+        name.endsWith(".xlsx") ||
+        name.endsWith(".xls") ||
+        name.endsWith(".csv") ||
+        blob.type.includes("sheet") ||
+        blob.type.includes("excel") ||
+        blob.type.includes("csv");
+
+      if (isSpreadsheet || name.endsWith(".xlsx") || name.endsWith(".xls")) {
+        const buf = Buffer.from(await blob.arrayBuffer());
+        // CSV uploaded as file — try text path when not OLE/zip excel.
+        if (name.endsWith(".csv")) {
+          const text = buf.toString("utf8");
+          const parsed = parseRosterWorkbook(text);
+          mats = parsed.mats;
+          invalid = parsed.invalid;
+          previewRows = parsed.preview;
+        } else {
+          const parsed = parseRosterWorkbook(buf, {
+            matColumn: preferredColumn,
+          });
+          mats = parsed.mats;
+          invalid = parsed.invalid;
+          matColumn = parsed.matColumn;
+          previewRows = parsed.preview;
+        }
+      } else {
+        const text = await blob.text();
+        const parsed = parseRosterWorkbook(text);
+        mats = parsed.mats;
+        invalid = parsed.invalid;
+        previewRows = parsed.preview;
+      }
     } else {
       const csvField = form.get("csv");
-      if (typeof csvField === "string") mats = parseMatLines(csvField);
+      if (typeof csvField === "string") {
+        const parsed = parseRosterWorkbook(csvField);
+        mats = parsed.mats;
+        previewRows = parsed.preview;
+      }
     }
   } else {
     const json = await req.json().catch(() => null);
@@ -126,13 +163,17 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
       return withCors(
         req,
         Response.json(
-          { error: "Provide { mats: string[] } or { csv: string }" },
+          {
+            error:
+              "Provide a spreadsheet file, { mats: string[] }, or { csv: string }",
+          },
           { status: 400 },
         ),
       );
     }
     if (parsed.data.csv) {
       mats = parseMatLines(parsed.data.csv);
+      previewRows = mats.slice(0, PREVIEW_LIMIT).map((matNumber) => ({ matNumber }));
     } else if (parsed.data.mats) {
       mats = [
         ...new Set(
@@ -141,6 +182,7 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
             .filter((m) => isValidMatNumber(m)),
         ),
       ];
+      previewRows = mats.slice(0, PREVIEW_LIMIT).map((matNumber) => ({ matNumber }));
     }
   }
 
@@ -150,7 +192,8 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
       Response.json(
         {
           error:
-            "No valid 8-digit mat numbers found. Upload a CSV with one mat per line.",
+            "No valid 8-digit mat numbers found. Use a sheet with a MAT column (Student Name + MAT).",
+          invalid: invalid.slice(0, 20),
         },
         { status: 400 },
       ),
@@ -164,7 +207,11 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     }),
     prisma.election.update({
       where: { id },
-      data: { registeredVoters: mats.length },
+      data: {
+        registeredVoters: mats.length,
+        // Ensure legacy drafts that were created ungated become roster-gated.
+        requiresEligibleVoters: true,
+      },
     }),
   ]);
 
@@ -175,7 +222,7 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     entityType: "Election",
     entityId: id,
     summary: `Replaced eligible voter roster (${mats.length} mats)`,
-    after: { count: mats.length },
+    after: { count: mats.length, matColumn, invalidCount: invalid.length },
     ip: clientIp(req.headers),
   });
 
@@ -186,7 +233,10 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
       electionId: id,
       count: mats.length,
       registeredVoters: mats.length,
-      preview: mats.slice(0, PREVIEW_LIMIT),
+      matColumn,
+      invalidCount: invalid.length,
+      invalid: invalid.slice(0, 20),
+      preview: previewRows.slice(0, PREVIEW_LIMIT),
     }),
   );
 }

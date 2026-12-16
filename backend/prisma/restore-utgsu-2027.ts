@@ -30,8 +30,6 @@ const PHOTOS: Record<string, string> = {
     "/candidates_profiles/alliance/profile_alasan_tamba_alliance_2027.jpg",
   "Amie Sowe":
     "/candidates_profiles/alliance/profile_amie_sowe_alliance_2027.jpg",
-  "Amina Touray":
-    "/candidates_profiles/alliance/profile_amina_touray_alliance_2027.jpg",
   "Binta Saidy":
     "/candidates_profiles/alliance/profile_binta_saidy_alliance_2027.jpg",
   "Fatim Faal":
@@ -76,8 +74,6 @@ const PHOTOS: Record<string, string> = {
     "/candidates_profiles/coalition/profile_musa_bojang_coalition_2027.jpg",
   "Ousman Jatta":
     "/candidates_profiles/coalition/profile_ousman_jatta_coalition_2027.jpg",
-  "Saikou Sowe":
-    "/candidates_profiles/coalition/profile_saikou_sowe_coalition_2027.jpg",
 };
 
 type Row = { name: string; party: "Alliance" | "Coalition"; gender: string; position: string };
@@ -86,7 +82,6 @@ type Row = { name: string; party: "Alliance" | "Coalition"; gender: string; posi
 const CANDIDATES: Row[] = [
   { name: "Alasan Tamba", party: "Alliance", gender: "Male", position: "Technical & Logistics Minister" },
   { name: "Amie Sowe", party: "Alliance", gender: "Female", position: "Finance Minister" },
-  { name: "Amina Touray", party: "Alliance", gender: "Female", position: "Justice Minister" },
   { name: "Binta Saidy", party: "Alliance", gender: "Female", position: "Agriculture & Environment Minister" },
   { name: "Fatim Faal", party: "Alliance", gender: "Female", position: "Education & Research Minister" },
   { name: "Fatoumatta Bah", party: "Alliance", gender: "Male", position: "Gender & Health Minister" },
@@ -109,7 +104,6 @@ const CANDIDATES: Row[] = [
   { name: "Modou Njie", party: "Coalition", gender: "Male", position: "Information & Communications Minister" },
   { name: "Musa Bojang", party: "Coalition", gender: "Male", position: "Sports Minister" },
   { name: "Ousman Jatta", party: "Coalition", gender: "Male", position: "Welfare & Culture Minister" },
-  { name: "Saikou Sowe", party: "Coalition", gender: "Male", position: "Justice Minister" },
 ];
 
 async function main() {

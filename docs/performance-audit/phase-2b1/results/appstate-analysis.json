@@ -1,0 +1,109 @@
+{
+  "kind": "PHASE_2B1_APPSTATE",
+  "generatedAt": "2026-12-16T12:09:37.829Z",
+  "methodNote": "No Expo/device runtime attached in this Phase 2B.1 run. Findings are static analysis of source; native measurements marked NOT_MEASURED_NATIVE.",
+  "findings": [
+    {
+      "name": "appstate_listener_registered",
+      "pass": true,
+      "evidence": "LiveTotalsPoller registers AppState change listener",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "background_skips_poll",
+      "pass": true,
+      "evidence": "Interval returns early unless AppState is active",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "interval_cleaned_on_unmount",
+      "pass": true,
+      "evidence": "cleanup clears interval and removes AppState subscription",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "single_interval_in_effect",
+      "pass": true,
+      "evidence": "One setInterval in LiveTotalsPoller effect",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "empty_deps_mount_once",
+      "pass": true,
+      "evidence": "useEffect deps [] — one timer per mount of tabs layout",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "interval_poll_not_fresh",
+      "pass": true,
+      "evidence": "Interval calls refreshLive() without fresh:true",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "post_vote_fresh_true",
+      "pass": true,
+      "evidence": "ballotStore calls refreshLive({ fresh: true }) after vote",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "refreshLive_generation_guard",
+      "pass": true,
+      "evidence": "Full refresh uses generation counter; refreshLive checks isLoading / union match",
+      "method": "STATIC_ANALYSIS"
+    },
+    {
+      "name": "no_resume_forced_refresh",
+      "pass": true,
+      "evidence": "AppState change handler only updates ref — does not call refreshLive immediately",
+      "method": "STATIC_ANALYSIS"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "launches_foreground",
+      "expected": "Timer starts; polls every 6s while votingOpen",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "enters_background",
+      "expected": "Ticks skipped when appState !== active",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "inactive",
+      "expected": "Treated as non-active — polls skipped",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "returns_foreground",
+      "expected": "Polling resumes on next interval; no immediate catch-up refresh",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "screen_lock_unlock",
+      "expected": "Depends on RN AppState transitions to background/active",
+      "status": "NOT_MEASURED_NATIVE"
+    },
+    {
+      "scenario": "navigate_away_from_results",
+      "expected": "Poller lives in tabs _layout — continues while any tab mounted",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "change_elections",
+      "expected": "refreshLive uses selectedUnion/year; mismatched responses discarded",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "logout",
+      "expected": "Tabs layout redirects when signed out — poller unmounts with layout",
+      "status": "STATIC_ANALYSIS"
+    },
+    {
+      "scenario": "network_interrupt_restore",
+      "expected": "refreshLive catch keeps on-screen totals; no special resume",
+      "status": "STATIC_ANALYSIS"
+    }
+  ],
+  "failed": []
+}

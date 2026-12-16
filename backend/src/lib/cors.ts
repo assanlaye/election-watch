@@ -7,6 +7,7 @@ const DEFAULT_ORIGINS = [
   "http://localhost:4000",
   "https://electionwatch.live",
   "https://www.electionwatch.live",
+  "https://local.electionwatch.live",
   "https://electionwatchapp.vercel.app",
 ];
 
@@ -14,6 +15,7 @@ const DEFAULT_ORIGINS = [
 const BUILTIN_PWA_ORIGINS = [
   "https://electionwatch.live",
   "https://www.electionwatch.live",
+  "https://local.electionwatch.live",
   "https://electionwatchapp.vercel.app",
 ];
 
@@ -47,8 +49,13 @@ function isAllowedOrigin(origin: string, allowed: string[]): boolean {
     if (
       hostname === "electionwatch.live" ||
       hostname === "www.electionwatch.live" ||
+      hostname === "local.electionwatch.live" ||
       hostname === "electionwatchapp.vercel.app"
     ) {
+      return true;
+    }
+    // Any subdomain of the production domain (Clerk local.electionwatch.live, etc.).
+    if (hostname.endsWith(".electionwatch.live")) {
       return true;
     }
     if (

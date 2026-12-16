@@ -1,0 +1,71 @@
+{
+  "kind": "PHASE_2B1_PROPAGATION",
+  "generatedAt": "2026-12-16T12:09:39.374Z",
+  "pollIntervalMs": 6000,
+  "cacheTtlMs": 8000,
+  "expectedWorstCaseMs": 14000,
+  "twoSecondTargetAchievableWithCurrentIntervals": false,
+  "twoSecondRationale": "Polling interval is 6s and app-data TTL is 8s; without changing either, other viewers cannot be guaranteed <2s freshness under normal polling. Post-vote fresh=1 can be sub-second for the casting client.",
+  "baseTotal": 8001,
+  "trials": [
+    {
+      "trial": 1,
+      "castMs": 49.31,
+      "voterSeesViaFreshMs": 309.63,
+      "otherSeesViaCachedPollMs": 8263.08,
+      "voterFresh": {
+        "ms": 309.63159999999993,
+        "status": 200,
+        "total": 8002,
+        "polls": true
+      },
+      "otherCached": {
+        "ms": 8263.0835,
+        "status": 200,
+        "total": 8002,
+        "polls": true
+      }
+    },
+    {
+      "trial": 2,
+      "castMs": 1.49,
+      "voterSeesViaFreshMs": 249.89,
+      "otherSeesViaCachedPollMs": 7946.23,
+      "voterFresh": {
+        "ms": 249.88789999999972,
+        "status": 200,
+        "total": 8003,
+        "polls": true
+      },
+      "otherCached": {
+        "ms": 7946.227300000002,
+        "status": 200,
+        "total": 8003,
+        "polls": true
+      }
+    },
+    {
+      "trial": 3,
+      "castMs": 2.18,
+      "voterSeesViaFreshMs": 245.54,
+      "otherSeesViaCachedPollMs": 8165.05,
+      "voterFresh": {
+        "ms": 245.54290000000037,
+        "status": 200,
+        "total": 8004,
+        "polls": true
+      },
+      "otherCached": {
+        "ms": 8165.052599999999,
+        "status": 200,
+        "total": 8004,
+        "polls": true
+      }
+    }
+  ],
+  "observed": {
+    "voterFreshMedianMs": 249.89,
+    "otherViewerWorstMs": 8263.08,
+    "otherViewerMedianMs": 8165.05
+  }
+}

@@ -26,6 +26,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { api } from "@/lib/adminClient";
+import { adminToast } from "@/lib/adminToast";
 import { ELECTION_TYPES } from "@/lib/electionTypes";
 
 type Election = {
@@ -39,6 +40,9 @@ type Election = {
   resultsSnapshotHash: string | null;
   showLiveResultsToPublic?: boolean;
   registeredVoters: number;
+  eligibleVoterCount?: number;
+  candidateCount?: number;
+  requiresEligibleVoters?: boolean;
 };
 
 const DEFAULT_TYPES = [...ELECTION_TYPES];
@@ -128,11 +132,17 @@ export default function ElectionsPage() {
           showLiveResultsToPublic: showLiveResults,
         },
       });
+      adminToast.success({
+        title: "Election created",
+        description: `${res.election.title} ${res.election.year} is ready for candidates.`,
+      });
       router.push(
         `/admin/candidates?electionId=${encodeURIComponent(res.election.id)}&created=1`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Create failed");
+      const msg = err instanceof Error ? err.message : "Create failed";
+      setError(msg);
+      adminToast.error({ title: "Could not create election", description: msg });
       setBusy(false);
     }
   }
@@ -146,14 +156,27 @@ export default function ElectionsPage() {
   async function setStatus(id: string, status: string) {
     setError(null);
     setActionBusy(`${id}:${status}`);
+    const el = elections.find((e) => e.id === id);
+    const label = el ? `${el.type || el.title} ${el.year}` : "Election";
     try {
       await api(`/api/admin/elections/${id}/status`, {
         method: "PATCH",
         json: { status },
       });
-      await load();
+      setElections((prev) =>
+        prev.map((row) => (row.id === id ? { ...row, status } : row)),
+      );
+      const statusLabel =
+        status === "open" ? "opened" : status === "closed" ? "closed" : "set to draft";
+      adminToast.success({
+        title: `Election ${statusLabel}`,
+        description: label,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update status");
+      const msg =
+        err instanceof Error ? err.message : "Could not update status";
+      setError(msg);
+      adminToast.error({ title: "Status update failed", description: msg });
     } finally {
       setActionBusy(null);
     }
@@ -175,11 +198,15 @@ export default function ElectionsPage() {
       }>(`/api/admin/elections/${el.id}/reset-ballots`, { method: "POST" });
       setError(null);
       await load();
-      window.alert(
-        `Cleared ${res.deletedBallots} ballot(s). ${res.candidatesUntouched} candidate(s) untouched.`,
-      );
+      adminToast.success({
+        title: "Ballots reset",
+        description: `Cleared ${res.deletedBallots} ballot${res.deletedBallots === 1 ? "" : "s"} · ${res.candidatesUntouched} candidate${res.candidatesUntouched === 1 ? "" : "s"} kept.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reset ballots");
+      const msg =
+        err instanceof Error ? err.message : "Could not reset ballots";
+      setError(msg);
+      adminToast.error({ title: "Reset failed", description: msg });
     } finally {
       setActionBusy(null);
     }
@@ -195,9 +222,16 @@ export default function ElectionsPage() {
     setActionBusy(`${el.id}:delete`);
     try {
       await api(`/api/admin/elections/${el.id}`, { method: "DELETE" });
-      await load();
+      setElections((prev) => prev.filter((row) => row.id !== el.id));
+      adminToast.success({
+        title: "Election deleted",
+        description: `${el.title} ${el.year} was removed permanently.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete election");
+      const msg =
+        err instanceof Error ? err.message : "Could not delete election";
+      setError(msg);
+      adminToast.error({ title: "Delete failed", description: msg });
       await load().catch(() => undefined);
     } finally {
       setActionBusy(null);
@@ -349,7 +383,9 @@ export default function ElectionsPage() {
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
                       <span className="text-xs font-semibold text-foreground">
-                        {el.registeredVoters.toLocaleString()} sign-ins
+                        {(el.eligibleVoterCount ?? 0) > 0
+                          ? `${(el.eligibleVoterCount ?? 0).toLocaleString()} on roster`
+                          : `${el.registeredVoters.toLocaleString()} registered`}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 md:px-6">
@@ -369,37 +405,24 @@ export default function ElectionsPage() {
                               Candidates
                             </TooltipContent>
                           </Tooltip>
-                          {el.status !== "open" ? (
+                          {el.status === "draft" ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  aria-label="Publish for voting"
-                                  disabled={
-                                    actionBusy === `${el.id}:open` ||
-                                    endTimeIsPast(el.closesAt)
-                                  }
-                                  onClick={() => {
-                                    if (endTimeIsPast(el.closesAt)) {
-                                      setError(
-                                        "Voting end time has passed. This election cannot be reopened.",
-                                      );
-                                      return;
-                                    }
-                                    void setStatus(el.id, "open");
-                                  }}
-                                  className="grid h-9 w-9 place-content-center rounded-full bg-election-navy text-white shadow-[0_2px_8px_rgba(22,43,90,0.2)] transition hover:opacity-95 disabled:opacity-50"
+                                <Link
+                                  href={`/admin/elections/${encodeURIComponent(el.id)}/launch`}
+                                  aria-label="Continue setup"
+                                  className="grid h-9 w-9 place-content-center rounded-full bg-election-navy text-white shadow-[0_2px_8px_rgba(22,43,90,0.2)] transition hover:opacity-95"
                                 >
                                   <PlayCircle size={17} strokeWidth={ICON_STROKE} />
-                                </button>
+                                </Link>
                               </TooltipTrigger>
                               <TooltipContent side="top" sideOffset={8}>
-                                {endTimeIsPast(el.closesAt)
-                                  ? "Voting window ended — cannot reopen"
-                                  : "Publish for voting"}
+                                {(el.eligibleVoterCount ?? 0) > 0
+                                  ? "Review & start"
+                                  : "Continue setup"}
                               </TooltipContent>
                             </Tooltip>
-                          ) : (
+                          ) : el.status === "open" ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <button
@@ -416,7 +439,7 @@ export default function ElectionsPage() {
                                 Close voting
                               </TooltipContent>
                             </Tooltip>
-                          )}
+                          ) : null}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Link

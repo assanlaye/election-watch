@@ -12,6 +12,14 @@ import {
   type Tallies,
   type UserAppData,
 } from "@/lib/electionLogic";
+import {
+  perfAddMs,
+  perfEnabled,
+  perfRequestLocalBegin,
+  perfRequestLocalSnapshot,
+  perfStatus,
+  perfTrace,
+} from "@/lib/perfInstrument";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { cacheGetOrSet } from "@/lib/ttlCache";
@@ -187,9 +195,13 @@ async function buildAppData(params: {
 }
 
 export async function GET(req: NextRequest) {
+  const t0 = performance.now();
+  if (perfEnabled()) perfRequestLocalBegin();
+
   const ip = clientIp(req.headers) || "anon";
   const limited = rateLimit(`public:${ip}`, 120, 60_000);
   if (!limited.ok) {
+    perfStatus(429);
     return withCors(
       req,
       Response.json(
@@ -213,20 +225,29 @@ export async function GET(req: NextRequest) {
   const cacheKey = `app-data:v2:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
   // Published history can cache longer; live races stay short.
   // fresh=1 is reserved for post-vote (or explicit) bypass — not interval polling.
+  // NOTE (Phase 2B.1): ETag/304 is evaluated AFTER this build/cache step.
+  const tBuild0 = performance.now();
   const bundled = fresh
     ? await buildAppData({ electionId, year, type, fresh: true })
     : await cacheGetOrSet(cacheKey, 8_000, () =>
         buildAppData({ electionId, year, type }),
       );
+  const buildMs = performance.now() - tBuild0;
+  if (perfEnabled()) perfAddMs("dbWork", buildMs);
 
   if (!bundled) {
+    perfStatus(404);
     return withCors(
       req,
       Response.json({ error: "No election found" }, { status: 404 }),
     );
   }
 
+  const tEtag0 = performance.now();
   const etag = appDataEtag(bundled.data);
+  const etagMs = performance.now() - tEtag0;
+  if (perfEnabled()) perfAddMs("etagCompute", etagMs);
+
   if (!fresh && etagsMatch(ifNoneMatch, etag)) {
     const notModified = new Response(null, {
       status: 304,
@@ -237,10 +258,34 @@ export async function GET(req: NextRequest) {
           : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
       },
     });
+    const totalMs = performance.now() - t0;
+    if (perfEnabled()) {
+      perfAddMs("request", totalMs);
+      perfStatus(304);
+      const local = perfRequestLocalSnapshot();
+      perfTrace({
+        at: new Date().toISOString(),
+        path: "/api/public/app-data",
+        fresh,
+        hadIfNoneMatch: Boolean(ifNoneMatch),
+        status: 304,
+        cache: fresh ? "bypass" : "n/a",
+        tallyCalls: local.tallyCalls,
+        sqlDuring: local.sqlDuring,
+        etagMs,
+        buildMs,
+        serializeMs: 0,
+        totalMs,
+        bodyBytes: 0,
+      });
+    }
     return withCors(req, notModified);
   }
 
+  const tSer0 = performance.now();
   const res = Response.json({ data: bundled.data, source: "api" });
+  const serializeMs = performance.now() - tSer0;
+  if (perfEnabled()) perfAddMs("serialize", serializeMs);
   res.headers.set("ETag", etag);
   res.headers.set(
     "Cache-Control",
@@ -248,5 +293,28 @@ export async function GET(req: NextRequest) {
       ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
       : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
   );
+  const totalMs = performance.now() - t0;
+  if (perfEnabled()) {
+    perfAddMs("request", totalMs);
+    perfStatus(200);
+    const local = perfRequestLocalSnapshot();
+    // Approximate body size from JSON length without double-serializing hot path.
+    const bodyBytes = Number(res.headers.get("content-length") || 0);
+    perfTrace({
+      at: new Date().toISOString(),
+      path: "/api/public/app-data",
+      fresh,
+      hadIfNoneMatch: Boolean(ifNoneMatch),
+      status: 200,
+      cache: fresh ? "bypass" : "n/a",
+      tallyCalls: local.tallyCalls,
+      sqlDuring: local.sqlDuring,
+      etagMs,
+      buildMs,
+      serializeMs,
+      totalMs,
+      bodyBytes,
+    });
+  }
   return withCors(req, res);
 }

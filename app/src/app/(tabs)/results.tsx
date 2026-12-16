@@ -766,6 +766,9 @@ function RaceBarsView({
   );
 }
 
+const COMPARE_PHOTO = 28;
+const COMPARE_BAR_H = 20;
+
 function CompareCampRow({
   pct,
   delayMs,
@@ -784,38 +787,57 @@ function CompareCampRow({
   colors: ReturnType<typeof useThemeColors>["colors"];
 }) {
   const tip = Math.max(0, Math.min(100, pct));
+  const [trackW, setTrackW] = useState(0);
+  // Keep the face on the bar tip without sliding over the vote figures.
+  const photoLeft =
+    trackW <= 0
+      ? 0
+      : Math.min(
+          (tip / 100) * trackW,
+          Math.max(0, trackW - COMPARE_PHOTO),
+        );
+
   return (
-    <View className="flex-row items-center gap-2">
-      <View className="relative flex-1" style={{ height: 28 }}>
+    <View className="flex-row items-center gap-3">
+      <View
+        className="relative flex-1"
+        style={{ height: COMPARE_PHOTO }}
+        onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}
+      >
+        {/* Colored bar only — no muted rounded track behind it. */}
         <View
-          className="absolute inset-0 overflow-hidden rounded-md"
-          style={{ backgroundColor: `${colors.muted}66` }}
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: (COMPARE_PHOTO - COMPARE_BAR_H) / 2,
+            height: COMPARE_BAR_H,
+            overflow: "hidden",
+            borderRadius: 4,
+          }}
         >
-          <View style={{ marginTop: 4 }}>
-            <AnimatedFillBar
-              pct={pct}
-              delayMs={delayMs}
-              color={color}
-              height={20}
-              animKey={animKey}
-            />
-          </View>
+          <AnimatedFillBar
+            pct={pct}
+            delayMs={delayMs}
+            color={color}
+            height={COMPARE_BAR_H}
+            animKey={animKey}
+          />
         </View>
-        {/* Portrait floats just past the growing tip of the bar */}
         <View
           pointerEvents="none"
           style={{
             position: "absolute",
-            left: `${tip}%`,
+            left: photoLeft,
             top: 0,
-            marginLeft: 6,
-            width: 28,
-            height: 28,
-            borderRadius: 14,
+            width: COMPARE_PHOTO,
+            height: COMPARE_PHOTO,
+            borderRadius: COMPARE_PHOTO / 2,
             borderWidth: 2,
             borderColor: color,
             overflow: "hidden",
             backgroundColor: colors.card,
+            zIndex: 2,
           }}
         >
           {candidate ? (
@@ -823,20 +845,19 @@ function CompareCampRow({
               name={candidate.name}
               photo={candidate.photo}
               fallback="circle"
-              style={{ width: "100%", height: "100%", borderRadius: 12 }}
-            />
-          ) : (
-            <View
               style={{
-                flex: 1,
-                backgroundColor: color,
+                width: "100%",
+                height: "100%",
+                borderRadius: COMPARE_PHOTO / 2 - 2,
               }}
             />
+          ) : (
+            <View style={{ flex: 1, backgroundColor: color }} />
           )}
         </View>
       </View>
       <AppText
-        className="w-10 text-right text-xs"
+        className="min-w-[44px] text-right text-xs"
         style={{
           fontFamily: "Manrope_700Bold",
           color: colors.foreground,

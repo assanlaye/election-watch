@@ -1,0 +1,366 @@
+{
+  "kind": "PHASE_2C1_CONCURRENCY",
+  "generatedAt": "2026-12-16T13:44:28.184Z",
+  "host": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 8,
+    "cpuModel": "Intel(R) Core(TM) i7-8565U CPU @ 1.80GHz",
+    "totalMemMb": 16132.3,
+    "freeMemMb": 1111.6,
+    "node": "v22.23.2"
+  },
+  "pollMs": 6000,
+  "appDataTtlMs": 8000,
+  "runtimeNote": "see env-metadata.json",
+  "runs": [
+    {
+      "name": "C_synchronized_expiry_c1",
+      "viewers": 1,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.27,
+      "requests": 1,
+      "http200": 1,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 1,
+        "median": 391.93,
+        "p95": 391.93,
+        "p99": 391.93,
+        "mean": 391.93
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 2,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 318.73399999999674,
+        "resources": {
+          "at": "2026-12-16T13:43:39.025Z",
+          "rssMb": 1199.98,
+          "heapUsedMb": 460.49,
+          "heapTotalMb": 488.12,
+          "externalMb": 275.69,
+          "cpuUserMs": 156,
+          "cpuSystemMs": 94,
+          "cpuUserDeltaMs": 156,
+          "cpuSystemDeltaMs": 94,
+          "eventLoopDelayP50Ms": 30.523,
+          "eventLoopDelayP99Ms": 32.522,
+          "eventLoopDelayMaxMs": 32.522,
+          "freeMemMb": 1134.2,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.47,
+      "sqlPerMin": 6.47
+    },
+    {
+      "name": "C_synchronized_expiry_c5",
+      "viewers": 5,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.35,
+      "requests": 5,
+      "http200": 5,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 5,
+        "median": 647.65,
+        "p95": 648.79,
+        "p99": 648.79,
+        "mean": 646.09
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 6,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 473.17230000000563,
+        "resources": {
+          "at": "2026-12-16T13:43:48.449Z",
+          "rssMb": 1200.39,
+          "heapUsedMb": 466.79,
+          "heapTotalMb": 487.12,
+          "externalMb": 275.66,
+          "cpuUserMs": 250,
+          "cpuSystemMs": 93,
+          "cpuUserDeltaMs": 250,
+          "cpuSystemDeltaMs": 93,
+          "eventLoopDelayP50Ms": 25.395,
+          "eventLoopDelayP99Ms": 115.868,
+          "eventLoopDelayMaxMs": 115.868,
+          "freeMemMb": 864.4,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.42,
+      "sqlPerMin": 6.42
+    },
+    {
+      "name": "C_synchronized_expiry_c10",
+      "viewers": 10,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.69,
+      "requests": 10,
+      "http200": 10,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 10,
+        "median": 887.18,
+        "p95": 889.63,
+        "p99": 889.63,
+        "mean": 887.01
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 9,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 11,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 637.3769999999931,
+        "resources": {
+          "at": "2026-12-16T13:43:58.178Z",
+          "rssMb": 799.07,
+          "heapUsedMb": 417.71,
+          "heapTotalMb": 445.69,
+          "externalMb": 259.08,
+          "cpuUserMs": 359,
+          "cpuSystemMs": 187,
+          "cpuUserDeltaMs": 359,
+          "cpuSystemDeltaMs": 187,
+          "eventLoopDelayP50Ms": 30.736,
+          "eventLoopDelayP99Ms": 274.203,
+          "eventLoopDelayMaxMs": 274.203,
+          "freeMemMb": 1180.3,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.19,
+      "sqlPerMin": 6.19
+    },
+    {
+      "name": "C_synchronized_expiry_c25",
+      "viewers": 25,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.15,
+      "requests": 25,
+      "http200": 25,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 25,
+        "median": 433.68,
+        "p95": 436.44,
+        "p99": 436.54,
+        "mean": 432.91
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 24,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 26,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 253.9615999999951,
+        "resources": {
+          "at": "2026-12-16T13:44:07.495Z",
+          "rssMb": 817.3,
+          "heapUsedMb": 435.52,
+          "heapTotalMb": 460.83,
+          "externalMb": 259.12,
+          "cpuUserMs": 453,
+          "cpuSystemMs": 203,
+          "cpuUserDeltaMs": 453,
+          "cpuSystemDeltaMs": 203,
+          "eventLoopDelayP50Ms": 20.136,
+          "eventLoopDelayP99Ms": 256.901,
+          "eventLoopDelayMaxMs": 256.901,
+          "freeMemMb": 1226.7,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.56,
+      "sqlPerMin": 6.56
+    },
+    {
+      "name": "C_synchronized_expiry_c50",
+      "viewers": 50,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.43,
+      "requests": 50,
+      "http200": 50,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 50,
+        "median": 691.45,
+        "p95": 697.75,
+        "p99": 698.15,
+        "mean": 691.22
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 49,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 51,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 472.7314999999944,
+        "resources": {
+          "at": "2026-12-16T13:44:17.027Z",
+          "rssMb": 853.63,
+          "heapUsedMb": 465.39,
+          "heapTotalMb": 498.84,
+          "externalMb": 261.02,
+          "cpuUserMs": 938,
+          "cpuSystemMs": 359,
+          "cpuUserDeltaMs": 938,
+          "cpuSystemDeltaMs": 359,
+          "eventLoopDelayP50Ms": 24.461,
+          "eventLoopDelayP99Ms": 478.675,
+          "eventLoopDelayMaxMs": 478.675,
+          "freeMemMb": 1160,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.36,
+      "sqlPerMin": 6.36
+    },
+    {
+      "name": "C_synchronized_expiry_c100",
+      "viewers": 100,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 10.8,
+      "requests": 100,
+      "http200": 100,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 100,
+        "median": 1996.96,
+        "p95": 2012.28,
+        "p99": 2012.69,
+        "mean": 1996.22
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 99,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 101,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 1519.3650999999954,
+        "resources": {
+          "at": "2026-12-16T13:44:28.165Z",
+          "rssMb": 903.69,
+          "heapUsedMb": 499.81,
+          "heapTotalMb": 538.21,
+          "externalMb": 261.15,
+          "cpuUserMs": 843,
+          "cpuSystemMs": 328,
+          "cpuUserDeltaMs": 843,
+          "cpuSystemDeltaMs": 328,
+          "eventLoopDelayP50Ms": 23.364,
+          "eventLoopDelayP99Ms": 1521.484,
+          "eventLoopDelayMaxMs": 1521.484,
+          "freeMemMb": 902.6,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 5.56,
+      "sqlPerMin": 5.56
+    }
+  ]
+}

@@ -88,7 +88,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       Response.json(
         {
           error:
-            "Candidates can only be changed while the election is draft or open",
+            "Candidates can only be changed while the election is draft",
         },
         { status: 403 },
       ),
@@ -320,7 +320,7 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
         Response.json(
           {
             error:
-              "Candidates can only be changed while the election is draft or open",
+              "Candidates can only be changed while the election is draft",
           },
           { status: 403 },
         ),

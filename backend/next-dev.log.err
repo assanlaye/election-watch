@@ -1,0 +1,30 @@
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SyntaxError: Unexpected end of JSON input
+    at JSON.parse (<anonymous>) {
+  page: '/admin'
+}
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ ⨯ TypeError: __webpack_modules__[moduleId] is not a function
+    at eval (webpack-internal:///(ssr)/./src/components/AdminShell.tsx:5:79)
+    at (ssr)/./src/components/AdminShell.tsx (C:\Users\Ms-Electronics\Desktop\election-watch\backend\.next\server\app\admin\page.js:221:1) {
+  digest: '854914354'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\Ms-Electronics\Desktop\election-watch\backend\.next\server\app\admin\page.js'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\Ms-Electronics\\Desktop\\election-watch\\backend\\.next\\server\\app\\admin\\page.js',
+  page: '/admin'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\Ms-Electronics\Desktop\election-watch\backend\.next\server\pages\_document.js'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\Ms-Electronics\\Desktop\\election-watch\\backend\\.next\\server\\pages\\_document.js'
+}

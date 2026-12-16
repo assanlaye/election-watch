@@ -22,6 +22,7 @@ import {
   SidebarIcon,
   type SidebarIconComponent,
 } from "@/components/icons/SidebarIcon";
+import { Toaster } from "@/components/ui/sonner";
 import {
   api,
   clearSession,
@@ -423,6 +424,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </div>
+      <Toaster />
     </div>
   );
 }

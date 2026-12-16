@@ -10,6 +10,7 @@ import {
 
 import { SidebarIcon } from "@/components/icons/SidebarIcon";
 import { api } from "@/lib/adminClient";
+import { adminToast } from "@/lib/adminToast";
 import { cn } from "@/lib/utils";
 
 type StationRow = {
@@ -55,7 +56,6 @@ function formatWhen(iso: string | null | undefined) {
 export default function PublishResultsPage() {
   const [data, setData] = useState<LiveResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load() {
@@ -99,7 +99,7 @@ export default function PublishResultsPage() {
     if (!data) return;
     setBusyId(stationId);
     setError(null);
-    setMessage(null);
+    const station = data.live.byStation.find((s) => s.id === stationId);
     try {
       const res = await api<{ ballotCount: number }>(
         "/api/admin/results/publish",
@@ -111,13 +111,27 @@ export default function PublishResultsPage() {
           },
         },
       );
-      const station = data.live.byStation.find((s) => s.id === stationId);
-      setMessage(
-        `Published ${station?.name ?? "station"} — public total now ${res.ballotCount.toLocaleString()}`,
-      );
-      await load();
+      adminToast.success({
+        title: "Station published",
+        description: `${station?.name ?? "Station"} · public total ${res.ballotCount.toLocaleString()}`,
+      });
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          live: {
+            ...prev.live,
+            ballotCount: res.ballotCount,
+            byStation: prev.live.byStation.map((s) =>
+              s.id === stationId ? { ...s, isPublished: true } : s,
+            ),
+          },
+        };
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Publish failed");
+      const msg = err instanceof Error ? err.message : "Publish failed";
+      setError(msg);
+      adminToast.error({ title: "Publish failed", description: msg });
     } finally {
       setBusyId(null);
     }
@@ -127,7 +141,6 @@ export default function PublishResultsPage() {
     if (!data) return;
     setBusyId("all");
     setError(null);
-    setMessage(null);
     try {
       const res = await api<{ ballotCount: number }>(
         "/api/admin/results/publish",
@@ -139,12 +152,28 @@ export default function PublishResultsPage() {
           },
         },
       );
-      setMessage(
-        `Published all stations — ${res.ballotCount.toLocaleString()} ballots are public`,
-      );
-      await load();
+      adminToast.success({
+        title: "All stations published",
+        description: `${res.ballotCount.toLocaleString()} ballots are now public`,
+      });
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          live: {
+            ...prev.live,
+            ballotCount: res.ballotCount,
+            byStation: prev.live.byStation.map((s) => ({
+              ...s,
+              isPublished: true,
+            })),
+          },
+        };
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Publish failed");
+      const msg = err instanceof Error ? err.message : "Publish failed";
+      setError(msg);
+      adminToast.error({ title: "Publish failed", description: msg });
     } finally {
       setBusyId(null);
     }
@@ -280,9 +309,6 @@ export default function PublishResultsPage() {
 
         {error ? (
           <p className="mt-5 text-sm text-destructive">{error}</p>
-        ) : null}
-        {message ? (
-          <p className="mt-5 text-sm text-election-success">{message}</p>
         ) : null}
       </section>
 

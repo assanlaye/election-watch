@@ -18,14 +18,12 @@ export const POSITION_RANK: Record<string, number> = {
   "Technical & Logistics Minister": 12,
   "Technical & Logistic Minister": 12,
   "Sports Minister": 13,
-  "Justice Minister": 14,
 };
 
 /** Seats contested in UTGSU but not in ITCA/ECOMANSA-style associations. */
 export const ASSOCIATION_EXCLUDED_POSITIONS = [
   "Welfare & Culture Minister",
   "Agriculture & Environment Minister",
-  "Justice Minister",
 ] as const;
 
 /** Seats contested in ITCA/ECOMANSA-style associations only (not UTGSU). */

@@ -108,5 +108,4 @@ export const POSITIONS = [
   "Gender & Health Minister",
   "Sports Minister",
   "Auditor General",
-  "Justice Minister",
 ] as const;

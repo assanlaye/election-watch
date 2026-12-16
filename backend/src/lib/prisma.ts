@@ -1,7 +1,15 @@
 import { PrismaClient } from "@prisma/client";
 
+import {
+  perfAddMs,
+  perfEnabled,
+  perfInc,
+  perfRequestLocalSql,
+} from "@/lib/perfInstrument";
+
 type GlobalPrisma = {
   prisma?: PrismaClient;
+  prismaInstrumented?: boolean;
 };
 
 const globalForPrisma = globalThis as unknown as GlobalPrisma;
@@ -35,16 +43,53 @@ function resolveDatabaseUrl(): string {
   return url.toString();
 }
 
-function createPrismaClient() {
-  return new PrismaClient({
+function createPrismaClient(): PrismaClient {
+  const base = new PrismaClient({
     datasources: { db: { url: resolveDatabaseUrl() } },
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    log:
+      process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
+
+  // Phase 2C.1: reliable SQL counting via Client Extensions.
+  // Note: log:['query'] only prints to stdout; $on('query') needs emit:'event'
+  // and was still unreliable under Next bundling — $allOperations is authoritative.
+  if (process.env.PERF_INSTRUMENT === "1") {
+    const extended = base.$extends({
+      query: {
+        async $allOperations({ args, query }) {
+          const t0 = performance.now();
+          try {
+            return await query(args);
+          } finally {
+            if (perfEnabled()) {
+              perfInc("sqlQueries");
+              perfRequestLocalSql();
+              perfAddMs("sql", performance.now() - t0);
+            }
+          }
+        },
+      },
+    });
+    return extended as unknown as PrismaClient;
+  }
+  return base;
 }
 
 export function getPrisma(): PrismaClient {
+  const wantInstrument = process.env.PERF_INSTRUMENT === "1";
+  if (
+    globalForPrisma.prisma &&
+    wantInstrument &&
+    !globalForPrisma.prismaInstrumented
+  ) {
+    // Recreate if a non-instrumented singleton was created first.
+    const previous = globalForPrisma.prisma;
+    globalForPrisma.prisma = undefined;
+    void previous.$disconnect().catch(() => undefined);
+  }
   if (!globalForPrisma.prisma) {
     globalForPrisma.prisma = createPrismaClient();
+    globalForPrisma.prismaInstrumented = wantInstrument;
     // Warm the first socket so the initial admin/app request is not a cold TLS hit.
     void globalForPrisma.prisma.$connect().catch(() => undefined);
   }
@@ -54,10 +99,13 @@ export function getPrisma(): PrismaClient {
 export async function resetPrisma(): Promise<PrismaClient> {
   const previous = globalForPrisma.prisma;
   globalForPrisma.prisma = undefined;
+  globalForPrisma.prismaInstrumented = false;
   if (previous) {
     await previous.$disconnect().catch(() => undefined);
   }
   globalForPrisma.prisma = createPrismaClient();
+  globalForPrisma.prismaInstrumented =
+    process.env.PERF_INSTRUMENT === "1";
   return globalForPrisma.prisma;
 }
 

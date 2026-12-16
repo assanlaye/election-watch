@@ -1,0 +1,1059 @@
+{
+  "kind": "PHASE_2C1_CONCURRENCY_MERGED",
+  "generatedAt": "2026-12-16T13:45:32.984Z",
+  "note": "A/B rows rebuilt from captured summary after concurrency.json overwrite by C-only re-run; C rows from concurrency-C.json full objects.",
+  "runs": [
+    {
+      "name": "A_staggered_warm_c1",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 1,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 133.32,
+        "p95": 424.45
+      },
+      "http200": 1,
+      "http304": 1,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_warm_c5",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 5,
+      "talliesPerMin": 6.93,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 469.61,
+        "p95": 743.31
+      },
+      "http200": 5,
+      "http304": 5,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_warm_c10",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 10,
+      "talliesPerMin": 5.72,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 274.97,
+        "p95": 473.41
+      },
+      "http200": 10,
+      "http304": 10,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_warm_c25",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 25,
+      "talliesPerMin": 5.17,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 5,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 107.31,
+        "p95": 461.62
+      },
+      "http200": 25,
+      "http304": 25,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_warm_c50",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 50,
+      "talliesPerMin": 3.66,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 6,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 104.8,
+        "p95": 377.5
+      },
+      "http200": 50,
+      "http304": 50,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_warm_c100",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 100,
+      "talliesPerMin": 6.8,
+      "server": {
+        "cacheSingleFlightStarts": 6,
+        "cacheCoalesced": 14,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 10
+      },
+      "latency": {
+        "median": 114.31,
+        "p95": 422.57
+      },
+      "http200": 100,
+      "http304": 100,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_cold_cache_c1",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 1,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 112.14,
+        "p95": 185.03
+      },
+      "http200": 2,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_cold_cache_c5",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 5,
+      "talliesPerMin": 6.76,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 608.18,
+        "p95": 1672.7
+      },
+      "http200": 10,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_cold_cache_c10",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 10,
+      "talliesPerMin": 6.27,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 488.7,
+        "p95": 1137.08
+      },
+      "http200": 20,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_cold_cache_c25",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 25,
+      "talliesPerMin": 10.08,
+      "server": {
+        "cacheSingleFlightStarts": 4,
+        "cacheCoalesced": 10,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 7
+      },
+      "latency": {
+        "median": 876.12,
+        "p95": 1490.54
+      },
+      "http200": 50,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_cold_cache_c50",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 50,
+      "talliesPerMin": 3.48,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 5,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 112.21,
+        "p95": 1634.91
+      },
+      "http200": 100,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_staggered_cold_cache_c100",
+      "scenario": "A",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 100,
+      "talliesPerMin": 6.62,
+      "server": {
+        "cacheSingleFlightStarts": 6,
+        "cacheCoalesced": 23,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 10
+      },
+      "latency": {
+        "median": 116.17,
+        "p95": 1269.29
+      },
+      "http200": 200,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_warm_c1",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "warm",
+      "viewers": 1,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 106.13,
+        "p95": 186.71
+      },
+      "http200": 1,
+      "http304": 1,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_warm_c5",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "warm",
+      "viewers": 5,
+      "talliesPerMin": 8.04,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 3,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 269.98,
+        "p95": 842.96
+      },
+      "http200": 5,
+      "http304": 5,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_warm_c10",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "warm",
+      "viewers": 10,
+      "talliesPerMin": 6.99,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 9,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 345.64,
+        "p95": 1895.09
+      },
+      "http200": 10,
+      "http304": 10,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_warm_c25",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "warm",
+      "viewers": 25,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 686.71,
+        "p95": 760.82
+      },
+      "http200": 25,
+      "http304": 25,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_warm_c50",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "warm",
+      "viewers": 50,
+      "talliesPerMin": 5.92,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 48,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 1274.46,
+        "p95": 1762.3
+      },
+      "http200": 50,
+      "http304": 50,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_warm_c100",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "warm",
+      "viewers": 100,
+      "talliesPerMin": 5.52,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 99,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 2159.63,
+        "p95": 2242.18
+      },
+      "http200": 100,
+      "http304": 100,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_cold_cache_c1",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "cold_cache",
+      "viewers": 1,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 78.05,
+        "p95": 96.83
+      },
+      "http200": 2,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_cold_cache_c5",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "cold_cache",
+      "viewers": 5,
+      "talliesPerMin": 8.65,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 225.56,
+        "p95": 628.24
+      },
+      "http200": 10,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_cold_cache_c10",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "cold_cache",
+      "viewers": 10,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 248.6,
+        "p95": 296.32
+      },
+      "http200": 20,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_cold_cache_c25",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "cold_cache",
+      "viewers": 25,
+      "talliesPerMin": 7.68,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 24,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 740.65,
+        "p95": 976.92
+      },
+      "http200": 50,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_cold_cache_c50",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "cold_cache",
+      "viewers": 50,
+      "talliesPerMin": 6.99,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 48,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 1206.65,
+        "p95": 1254.15
+      },
+      "http200": 100,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "A_synchronized_cold_cache_c100",
+      "scenario": "A",
+      "sync": "synchronized",
+      "phase": "cold_cache",
+      "viewers": 100,
+      "talliesPerMin": 6.69,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 99,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 1347.72,
+        "p95": 1546.6
+      },
+      "http200": 200,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_warm_c1",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 1,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 54.3,
+        "p95": 70.56
+      },
+      "http200": 1,
+      "http304": 1,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_warm_c5",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 5,
+      "talliesPerMin": 8.22,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 3,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 4
+      },
+      "latency": {
+        "median": 84.27,
+        "p95": 369.26
+      },
+      "http200": 5,
+      "http304": 5,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_warm_c10",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 10,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 0
+      },
+      "latency": {
+        "median": 93.87,
+        "p95": 846.35
+      },
+      "http200": 10,
+      "http304": 10,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_warm_c25",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 25,
+      "talliesPerMin": 4.36,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 6,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 534.69,
+        "p95": 1082.25
+      },
+      "http200": 25,
+      "http304": 25,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_warm_c50",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 50,
+      "talliesPerMin": 3.66,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 7,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 111.91,
+        "p95": 427.82
+      },
+      "http200": 50,
+      "http304": 50,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_warm_c100",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "warm",
+      "viewers": 100,
+      "talliesPerMin": 6.82,
+      "server": {
+        "cacheSingleFlightStarts": 6,
+        "cacheCoalesced": 19,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 3
+      },
+      "latency": {
+        "median": 133.84,
+        "p95": 774.69
+      },
+      "http200": 100,
+      "http304": 100,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_cold_cache_c1",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 1,
+      "talliesPerMin": 0,
+      "server": {
+        "cacheSingleFlightStarts": 0,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 0
+      },
+      "latency": {
+        "median": 85.58,
+        "p95": 122.58
+      },
+      "http200": 2,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "B_staggered_cold_cache_c5",
+      "scenario": "B",
+      "sync": "staggered",
+      "phase": "cold_cache",
+      "viewers": 5,
+      "talliesPerMin": 5.84,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "sqlQueries": 1
+      },
+      "latency": {
+        "median": 570.22,
+        "p95": 3140.71
+      },
+      "http200": 10,
+      "http304": 0,
+      "errors": 0,
+      "source": "rebuilt_from_run_summary"
+    },
+    {
+      "name": "C_synchronized_expiry_c1",
+      "viewers": 1,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.27,
+      "requests": 1,
+      "http200": 1,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 1,
+        "median": 391.93,
+        "p95": 391.93,
+        "p99": 391.93,
+        "mean": 391.93
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 0,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 2,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 318.73399999999674,
+        "resources": {
+          "at": "2026-12-16T13:43:39.025Z",
+          "rssMb": 1199.98,
+          "heapUsedMb": 460.49,
+          "heapTotalMb": 488.12,
+          "externalMb": 275.69,
+          "cpuUserMs": 156,
+          "cpuSystemMs": 94,
+          "cpuUserDeltaMs": 156,
+          "cpuSystemDeltaMs": 94,
+          "eventLoopDelayP50Ms": 30.523,
+          "eventLoopDelayP99Ms": 32.522,
+          "eventLoopDelayMaxMs": 32.522,
+          "freeMemMb": 1134.2,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.47,
+      "sqlPerMin": 6.47
+    },
+    {
+      "name": "C_synchronized_expiry_c5",
+      "viewers": 5,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.35,
+      "requests": 5,
+      "http200": 5,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 5,
+        "median": 647.65,
+        "p95": 648.79,
+        "p99": 648.79,
+        "mean": 646.09
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 4,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 6,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 473.17230000000563,
+        "resources": {
+          "at": "2026-12-16T13:43:48.449Z",
+          "rssMb": 1200.39,
+          "heapUsedMb": 466.79,
+          "heapTotalMb": 487.12,
+          "externalMb": 275.66,
+          "cpuUserMs": 250,
+          "cpuSystemMs": 93,
+          "cpuUserDeltaMs": 250,
+          "cpuSystemDeltaMs": 93,
+          "eventLoopDelayP50Ms": 25.395,
+          "eventLoopDelayP99Ms": 115.868,
+          "eventLoopDelayMaxMs": 115.868,
+          "freeMemMb": 864.4,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.42,
+      "sqlPerMin": 6.42
+    },
+    {
+      "name": "C_synchronized_expiry_c10",
+      "viewers": 10,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.69,
+      "requests": 10,
+      "http200": 10,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 10,
+        "median": 887.18,
+        "p95": 889.63,
+        "p99": 889.63,
+        "mean": 887.01
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 9,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 11,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 637.3769999999931,
+        "resources": {
+          "at": "2026-12-16T13:43:58.178Z",
+          "rssMb": 799.07,
+          "heapUsedMb": 417.71,
+          "heapTotalMb": 445.69,
+          "externalMb": 259.08,
+          "cpuUserMs": 359,
+          "cpuSystemMs": 187,
+          "cpuUserDeltaMs": 359,
+          "cpuSystemDeltaMs": 187,
+          "eventLoopDelayP50Ms": 30.736,
+          "eventLoopDelayP99Ms": 274.203,
+          "eventLoopDelayMaxMs": 274.203,
+          "freeMemMb": 1180.3,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.19,
+      "sqlPerMin": 6.19
+    },
+    {
+      "name": "C_synchronized_expiry_c25",
+      "viewers": 25,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.15,
+      "requests": 25,
+      "http200": 25,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 25,
+        "median": 433.68,
+        "p95": 436.44,
+        "p99": 436.54,
+        "mean": 432.91
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 24,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 26,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 253.9615999999951,
+        "resources": {
+          "at": "2026-12-16T13:44:07.495Z",
+          "rssMb": 817.3,
+          "heapUsedMb": 435.52,
+          "heapTotalMb": 460.83,
+          "externalMb": 259.12,
+          "cpuUserMs": 453,
+          "cpuSystemMs": 203,
+          "cpuUserDeltaMs": 453,
+          "cpuSystemDeltaMs": 203,
+          "eventLoopDelayP50Ms": 20.136,
+          "eventLoopDelayP99Ms": 256.901,
+          "eventLoopDelayMaxMs": 256.901,
+          "freeMemMb": 1226.7,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.56,
+      "sqlPerMin": 6.56
+    },
+    {
+      "name": "C_synchronized_expiry_c50",
+      "viewers": 50,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 9.43,
+      "requests": 50,
+      "http200": 50,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 50,
+        "median": 691.45,
+        "p95": 697.75,
+        "p99": 698.15,
+        "mean": 691.22
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 49,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 51,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 472.7314999999944,
+        "resources": {
+          "at": "2026-12-16T13:44:17.027Z",
+          "rssMb": 853.63,
+          "heapUsedMb": 465.39,
+          "heapTotalMb": 498.84,
+          "externalMb": 261.02,
+          "cpuUserMs": 938,
+          "cpuSystemMs": 359,
+          "cpuUserDeltaMs": 938,
+          "cpuSystemDeltaMs": 359,
+          "eventLoopDelayP50Ms": 24.461,
+          "eventLoopDelayP99Ms": 478.675,
+          "eventLoopDelayMaxMs": 478.675,
+          "freeMemMb": 1160,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 6.36,
+      "sqlPerMin": 6.36
+    },
+    {
+      "name": "C_synchronized_expiry_c100",
+      "viewers": 100,
+      "sync": "synchronized",
+      "scenario": "C",
+      "phase": "expiry",
+      "elapsedSec": 10.8,
+      "requests": 100,
+      "http200": 100,
+      "http304": 0,
+      "errors": 0,
+      "latency": {
+        "n": 100,
+        "median": 1996.96,
+        "p95": 2012.28,
+        "p99": 2012.69,
+        "mean": 1996.22
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 99,
+        "cacheStampedeStarts": 0,
+        "cacheHits": 0,
+        "cacheMisses": 101,
+        "sqlQueries": 1,
+        "sqlQueryMsTotal": 1519.3650999999954,
+        "resources": {
+          "at": "2026-12-16T13:44:28.165Z",
+          "rssMb": 903.69,
+          "heapUsedMb": 499.81,
+          "heapTotalMb": 538.21,
+          "externalMb": 261.15,
+          "cpuUserMs": 843,
+          "cpuSystemMs": 328,
+          "cpuUserDeltaMs": 843,
+          "cpuSystemDeltaMs": 328,
+          "eventLoopDelayP50Ms": 23.364,
+          "eventLoopDelayP99Ms": 1521.484,
+          "eventLoopDelayMaxMs": 1521.484,
+          "freeMemMb": 902.6,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 2,
+          "active": 1,
+          "idle": 1,
+          "idle_in_tx": 0
+        }
+      },
+      "talliesPerMin": 5.56,
+      "sqlPerMin": 5.56
+    }
+  ]
+}

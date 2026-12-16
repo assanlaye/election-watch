@@ -8,8 +8,6 @@ const PHOTOS = {
     "/candidates_profiles/alliance/profile_alasan_tamba_alliance_2027.jpg",
   "Amie Sowe":
     "/candidates_profiles/alliance/profile_amie_sowe_alliance_2027.jpg",
-  "Amina Touray":
-    "/candidates_profiles/alliance/profile_amina_touray_alliance_2027.jpg",
   "Binta Saidy":
     "/candidates_profiles/alliance/profile_binta_saidy_alliance_2027.jpg",
   "Fatim Faal":
@@ -55,8 +53,6 @@ const PHOTOS = {
     "/candidates_profiles/coalition/profile_musa_bojang_coalition_2027.jpg",
   "Ousman Jatta":
     "/candidates_profiles/coalition/profile_ousman_jatta_coalition_2027.jpg",
-  "Saikou Sowe":
-    "/candidates_profiles/coalition/profile_saikou_sowe_coalition_2027.jpg",
 };
 
 function norm(name) {

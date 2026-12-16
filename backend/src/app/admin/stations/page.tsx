@@ -35,12 +35,17 @@ export default function StationsPage() {
 
   async function onCreateStation(e: FormEvent) {
     e.preventDefault();
-    await api("/api/admin/stations", {
-      method: "POST",
-      json: { electionId, name, location },
-    });
-    setName("");
-    await load();
+    setError(null);
+    try {
+      const created = await api<{ station: Station }>("/api/admin/stations", {
+        method: "POST",
+        json: { electionId, name, location },
+      });
+      setName("");
+      setStations((prev) => [...prev, created.station]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create station");
+    }
   }
 
   return (

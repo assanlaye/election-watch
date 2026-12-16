@@ -15,6 +15,7 @@ import { FloatingField } from "@/components/ui/floating-field";
 import { PillArrowButton } from "@/components/ui/pill-arrow-button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api, getStoredUser } from "@/lib/adminClient";
+import { adminToast } from "@/lib/adminToast";
 
 type Election = { id: string; title: string; year: string };
 type Announcement = {
@@ -153,8 +154,19 @@ export default function AnnouncementsPage() {
       setBody("");
       setType("info");
       await load(electionId);
+      adminToast.success({
+        title: isChair ? "Announcement published" : "Announcement submitted",
+        description: isChair
+          ? "Students can see it now."
+          : "Waiting for chairman approval.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Create failed");
+      const msg = err instanceof Error ? err.message : "Create failed";
+      setError(msg);
+      adminToast.error({
+        title: "Could not create announcement",
+        description: msg,
+      });
     } finally {
       setBusy(false);
     }
@@ -167,9 +179,23 @@ export default function AnnouncementsPage() {
       await api(`/api/admin/announcements/${id}/${action}`, {
         method: "PATCH",
       });
-      await load(electionId);
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === id
+            ? {
+                ...row,
+                approvalStatus: action === "approve" ? "approved" : "rejected",
+              }
+            : row,
+        ),
+      );
+      adminToast.success({
+        title: action === "approve" ? "Announcement approved" : "Announcement rejected",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Update failed");
+      const msg = err instanceof Error ? err.message : "Update failed";
+      setError(msg);
+      adminToast.error({ title: "Update failed", description: msg });
     } finally {
       setActionBusy(null);
     }

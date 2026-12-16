@@ -26,21 +26,42 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
           announcements: true,
           stations: true,
           ballots: true,
+          eligibleVoters: true,
+          partyCamps: true,
         },
+      },
+      candidates: {
+        select: {
+          id: true,
+          name: true,
+          position: true,
+          party: true,
+          photoUrl: true,
+        },
+        orderBy: [{ party: "asc" }, { position: "asc" }, { name: "asc" }],
       },
     },
   });
   if (!election) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
-  return withCors(req, Response.json({ election }));
+  return withCors(
+    req,
+    Response.json({
+      election: {
+        ...election,
+        eligibleVoterCount: election._count.eligibleVoters,
+      },
+    }),
+  );
 }
 
 const patchSchema = z.object({
   title: z.string().min(1).optional(),
   type: z.string().optional(),
   registeredVoters: z.number().int().nonnegative().optional(),
-  /** End time is fixed at create — updates are rejected below. */
+  showLiveResultsToPublic: z.boolean().optional(),
+  /** Editable while draft; locked once the election is open or closed. */
   closesAt: z.string().datetime().nullable().optional(),
 });
 
@@ -78,19 +99,56 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  // Voting end time is permanent once set at create — no extend / reset.
-  if (parsed.data.closesAt !== undefined) {
+  const isDraft = before.status === "draft";
+
+  if (!isDraft && parsed.data.closesAt !== undefined) {
     return withCors(
       req,
       Response.json(
         {
-          error:
-            "Voting end time cannot be changed after the election is created.",
+          error: "Voting end time cannot be changed after the election has started.",
           code: "closes_at_locked",
         },
         { status: 400 },
       ),
     );
+  }
+
+  if (
+    !isDraft &&
+    (parsed.data.title !== undefined ||
+      parsed.data.type !== undefined ||
+      parsed.data.showLiveResultsToPublic !== undefined)
+  ) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: "Election details cannot be changed after the election has started.",
+          code: "election_locked",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  let closesAt: Date | null | undefined = undefined;
+  if (parsed.data.closesAt !== undefined) {
+    if (parsed.data.closesAt === null) {
+      closesAt = null;
+    } else {
+      const next = new Date(parsed.data.closesAt);
+      if (Number.isNaN(next.getTime()) || next.getTime() <= Date.now()) {
+        return withCors(
+          req,
+          Response.json(
+            { error: "Voting end time must be in the future" },
+            { status: 400 },
+          ),
+        );
+      }
+      closesAt = next;
+    }
   }
 
   const election = await prisma.election.update({
@@ -99,6 +157,8 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       title: parsed.data.title,
       type: parsed.data.type,
       registeredVoters: parsed.data.registeredVoters,
+      showLiveResultsToPublic: parsed.data.showLiveResultsToPublic,
+      ...(closesAt !== undefined ? { closesAt } : {}),
     },
   });
 

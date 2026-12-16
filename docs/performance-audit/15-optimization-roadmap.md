@@ -17,11 +17,23 @@ Phase 1 stops here. Below is the **recommended** sequence after your review.
 **Tests:** ETag smoke 200→304; `fresh=1` still bypasses — see `phase-2b/00-live-poll-cache-fix.md`  
 **Rollback:** Revert poller/`refreshLive`/`app-data` ETag commit  
 
-## Phase 2C — Shared tally computation
+## Phase 2B.1 — Verification / correctness / regression ✅ done
 
-**Findings:** DB-001, IN-001, BE-001  
-**Work:** Maintain aggregate counters on cast (transactional) or Redis/shared cache; single station-filtered query  
-**Outcomes:** Stable p95 under 500–2k viewers  
+**Work:** Before/after proxy benches, workload traces, concurrency A–D, stampede, oracle correctness, ETag isolation, propagation, AppState static analysis, bandwidth, scorecard  
+**Evidence:** `docs/performance-audit/phase-2b1/` + `scripts/performance/phase-2b1/`  
+**Gate:** Steady-state improvements confirmed; stampede + miss-then-304 documented before 2C  
+
+## Phase 2C.1 — Single-flight + instrumentation ✅ done
+
+**Work:** Process-local `cacheGetOrSet` single-flight + generation-aware `cacheDel`; SQL/CPU/mem/DB-conn instrumentation recovery  
+**Evidence:** `docs/performance-audit/phase-2c1/` — 25 sync misses → 1 tally  
+**Not included:** Redis, materialized tallies, TTL/poll changes  
+
+## Phase 2C — Shared tally / freshness architecture (later)
+
+**Findings:** DB-001, IN-001, BE-001 + freshness bound (~8s)  
+**Work:** Optional revision wakeups / adaptive poll / Redis / materialized tallies (separate authorizations)  
+**Outcomes:** Stable p95 under 500–2k viewers; sub-TTL freshness if approved  
 **Risk:** Integrity — must update counters in same TX as ballot insert  
 **Rollback:** Fall back to SQL aggregate  
 

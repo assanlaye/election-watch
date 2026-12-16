@@ -20,6 +20,13 @@ import {
   isForeignPartyCamp,
   isPositionAllowedForElection,
 } from "@/lib/electionRules";
+import {
+  perfAddMs,
+  perfEnabled,
+  perfInc,
+  perfRequestLocalSql,
+  perfRequestLocalTally,
+} from "@/lib/perfInstrument";
 import { prisma, withDb } from "@/lib/prisma";
 import { cacheGetOrSet } from "@/lib/ttlCache";
 import { formatYearLevel } from "@/lib/yearLevel";
@@ -524,6 +531,7 @@ export async function aggregateLiveTallies(
 
   const load = () =>
     withDb(async (db) => {
+      const tSql0 = performance.now();
       const rows = await db.$queryRaw<
         {
           kind: string;
@@ -610,6 +618,12 @@ export async function aggregateLiveTallies(
         WHERE NOT EXISTS (SELECT 1 FROM votes)
           AND NOT EXISTS (SELECT 1 FROM by_station)
       `;
+      // Explicit tally SQL counter — independent of Prisma event/extension hooks.
+      if (perfEnabled()) {
+        perfInc("sqlQueries");
+        perfRequestLocalSql();
+        perfAddMs("sql", performance.now() - tSql0);
+      }
 
       const votesByCandidate: Record<string, number> = {};
       const votesByCandidateByStation: Record<
@@ -649,6 +663,12 @@ export async function aggregateLiveTallies(
         includedBallotIds: [],
       };
     });
+
+  if (perfEnabled()) {
+    perfInc("tallyAggregations");
+    if (options?.bypassCache) perfInc("tallyBypassCache");
+    perfRequestLocalTally();
+  }
 
   if (options?.bypassCache) return load();
   return cacheGetOrSet(cacheKey, 4_000, load);

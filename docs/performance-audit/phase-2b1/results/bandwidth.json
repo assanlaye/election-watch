@@ -1,0 +1,152 @@
+{
+  "kind": "PHASE_2B1_BANDWIDTH",
+  "generatedAt": "2026-12-16T12:09:13.564Z",
+  "pollMs": 6000,
+  "scenario": "no_result_changes_single_viewer",
+  "before": {
+    "mode": "before_proxy",
+    "changeEvery": 0,
+    "measured": {
+      "cycles": 5,
+      "elapsedMin": 0.5,
+      "requests": 5,
+      "http200": 5,
+      "http304": 0,
+      "bytesBody": 99575,
+      "bytesHeadersEst": 3295,
+      "bytesTotal": 102870,
+      "samples": [
+        {
+          "status": 200,
+          "bytes": 19915,
+          "ms": 985.9602
+        },
+        {
+          "status": 200,
+          "bytes": 19915,
+          "ms": 663.2057999999997
+        },
+        {
+          "status": 200,
+          "bytes": 19915,
+          "ms": 1266.9934000000012
+        },
+        {
+          "status": 200,
+          "bytes": 19915,
+          "ms": 1120.3839999999982
+        },
+        {
+          "status": 200,
+          "bytes": 19915,
+          "ms": 261.78510000000097
+        }
+      ],
+      "kind": "MEASURED"
+    },
+    "extrapolated": {
+      "m5": {
+        "minutes": 5,
+        "estimatedBytes": 1028700,
+        "estimatedMB": 0.981,
+        "estimatedRequests": 50,
+        "kind": "EXTRAPOLATED"
+      },
+      "m15": {
+        "minutes": 15,
+        "estimatedBytes": 3086100,
+        "estimatedMB": 2.943,
+        "estimatedRequests": 150,
+        "kind": "EXTRAPOLATED"
+      },
+      "m30": {
+        "minutes": 30,
+        "estimatedBytes": 6172200,
+        "estimatedMB": 5.886,
+        "estimatedRequests": 300,
+        "kind": "EXTRAPOLATED"
+      },
+      "m60": {
+        "minutes": 60,
+        "estimatedBytes": 12344400,
+        "estimatedMB": 11.773,
+        "estimatedRequests": 600,
+        "kind": "EXTRAPOLATED"
+      }
+    }
+  },
+  "after": {
+    "mode": "after",
+    "changeEvery": 0,
+    "measured": {
+      "cycles": 5,
+      "elapsedMin": 0.5,
+      "requests": 5,
+      "http200": 1,
+      "http304": 4,
+      "bytesBody": 19915,
+      "bytesHeadersEst": 3055,
+      "bytesTotal": 22970,
+      "samples": [
+        {
+          "status": 200,
+          "bytes": 19915,
+          "ms": 220.6330999999991
+        },
+        {
+          "status": 304,
+          "bytes": 0,
+          "ms": 32.64510000000155
+        },
+        {
+          "status": 304,
+          "bytes": 0,
+          "ms": 239.41860000000452
+        },
+        {
+          "status": 304,
+          "bytes": 0,
+          "ms": 31.85160000000178
+        },
+        {
+          "status": 304,
+          "bytes": 0,
+          "ms": 226.15800000000309
+        }
+      ],
+      "kind": "MEASURED"
+    },
+    "extrapolated": {
+      "m5": {
+        "minutes": 5,
+        "estimatedBytes": 229700,
+        "estimatedMB": 0.219,
+        "estimatedRequests": 50,
+        "kind": "EXTRAPOLATED"
+      },
+      "m15": {
+        "minutes": 15,
+        "estimatedBytes": 689100,
+        "estimatedMB": 0.657,
+        "estimatedRequests": 150,
+        "kind": "EXTRAPOLATED"
+      },
+      "m30": {
+        "minutes": 30,
+        "estimatedBytes": 1378200,
+        "estimatedMB": 1.314,
+        "estimatedRequests": 300,
+        "kind": "EXTRAPOLATED"
+      },
+      "m60": {
+        "minutes": 60,
+        "estimatedBytes": 2756400,
+        "estimatedMB": 2.629,
+        "estimatedRequests": 600,
+        "kind": "EXTRAPOLATED"
+      }
+    }
+  },
+  "measuredReductionPct": 77.67,
+  "note": "Occasional/frequent change bandwidth captured indirectly via concurrency scenario B/C body sizes."
+}

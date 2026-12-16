@@ -1,0 +1,102 @@
+{
+  "kind": "PHASE_2B1_CORRECTNESS",
+  "generatedAt": "2026-12-16T12:08:43.275Z",
+  "electionId": "cmxpvbf2z088guybcc1tl5m30",
+  "oracleSource": "direct SQL jsonb_each_text on Ballot.selectionsJson",
+  "checks": [
+    {
+      "name": "fresh_matches_oracle_candidate_votes",
+      "pass": true,
+      "detail": {
+        "oracleBallots": 8000,
+        "apiTotal": 8000
+      }
+    },
+    {
+      "name": "cached_matches_oracle_candidate_votes",
+      "pass": true,
+      "detail": {
+        "apiTotal": 8000
+      }
+    },
+    {
+      "name": "fresh_ballot_count_matches_oracle",
+      "pass": true,
+      "detail": {
+        "api": 8000,
+        "oracle": 8000
+      }
+    },
+    {
+      "name": "station_breakdown_present",
+      "pass": true,
+      "detail": {
+        "stations": 6
+      }
+    },
+    {
+      "name": "successful_vote_increments_oracle",
+      "pass": true,
+      "detail": {
+        "before": 8000,
+        "after": 8001
+      }
+    },
+    {
+      "name": "successful_vote_visible_fresh",
+      "pass": true,
+      "detail": {
+        "api": 8001,
+        "oracle": 8001
+      }
+    },
+    {
+      "name": "duplicate_vote_rejected",
+      "pass": true,
+      "detail": {
+        "ballotCount": 8001
+      }
+    },
+    {
+      "name": "no_cross_election_leakage",
+      "pass": true,
+      "detail": {
+        "itcaApi": 3000,
+        "itcaOracle": 3000,
+        "electionId": "cmxpvbgng0m6muybcjaq4b9x8"
+      }
+    },
+    {
+      "name": "vote_percentages_reasonable_or_absent",
+      "pass": true,
+      "detail": {
+        "sample": [
+          {
+            "id": "cmxpvbf4w08aguybcmetmrytq",
+            "votes": 2668
+          },
+          {
+            "id": "cmxpvbf4x08aiuybcul9uocnu",
+            "votes": 2667
+          },
+          {
+            "id": "cmxpvbf5008akuybcakxsswp0",
+            "votes": 2666
+          }
+        ]
+      }
+    },
+    {
+      "name": "live_reveal_flag_consistent",
+      "pass": true,
+      "detail": {
+        "showLiveResultsToPublic": true,
+        "resultsPublishedAt": null,
+        "status": "open"
+      }
+    }
+  ],
+  "failed": [],
+  "passed": 10,
+  "total": 10
+}

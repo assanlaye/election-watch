@@ -1,0 +1,92 @@
+{
+  "kind": "PHASE_2C1_UNIT_SINGLE_FLIGHT",
+  "generatedAt": "2026-12-16T13:18:50.311Z",
+  "checks": [
+    {
+      "name": "A_25_sync_one_loader",
+      "pass": true,
+      "detail": {
+        "loaderCalls": 1
+      }
+    },
+    {
+      "name": "A_25_same_result",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "B_100_one_loader",
+      "pass": true,
+      "detail": {
+        "loaderCalls": 1
+      }
+    },
+    {
+      "name": "C_independent_keys_two_loaders",
+      "pass": true,
+      "detail": {
+        "loaderCalls": 2
+      }
+    },
+    {
+      "name": "J_old_inflight_does_not_win_cache",
+      "pass": true,
+      "detail": {
+        "cached": {
+          "votes": 101,
+          "gen": "new"
+        },
+        "oldVal": {
+          "votes": 100,
+          "gen": "old"
+        },
+        "freshVal": {
+          "votes": 101,
+          "gen": "new"
+        }
+      }
+    },
+    {
+      "name": "J_old_still_resolves_for_waiters",
+      "pass": true,
+      "detail": {
+        "oldVal": {
+          "votes": 100,
+          "gen": "old"
+        }
+      }
+    },
+    {
+      "name": "J_two_loaders_after_invalidate",
+      "pass": true,
+      "detail": {
+        "loaderCalls": 2
+      }
+    },
+    {
+      "name": "K_inflight_cleared_after_fail",
+      "pass": true,
+      "detail": {
+        "inflight": 0
+      }
+    },
+    {
+      "name": "K_retry_succeeds",
+      "pass": true,
+      "detail": {
+        "attempts": 2,
+        "ok": "ok"
+      }
+    },
+    {
+      "name": "warm_hit_single_loader",
+      "pass": true,
+      "detail": {
+        "loaderCalls": 1
+      }
+    }
+  ],
+  "failed": [],
+  "passed": 10,
+  "total": 10
+}

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api, getStoredUser } from "@/lib/adminClient";
+import { adminToast } from "@/lib/adminToast";
 import {
   INDEPENDENT_COLORS,
   PARTY_PREVIEW_COLORS,
@@ -74,7 +75,6 @@ export default function PartiesPage() {
   const [electionId, setElectionId] = useState("");
   const [camps, setCamps] = useState<PartyCamp[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [canManage, setCanManage] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -162,7 +162,6 @@ export default function PartiesPage() {
     if (!canManage || !electionId) return;
     setBusy(true);
     setError(null);
-    setMessage(null);
     try {
       if (asIndependent && !editingId) {
         if (!color) {
@@ -185,9 +184,10 @@ export default function PartiesPage() {
             isActive,
           },
         });
-        setMessage(
-          "Independent party added.",
-        );
+        adminToast.success({
+          title: "Independent party added",
+          description: "Ready for a single candidate on this slate.",
+        });
         resetForm();
         await loadCamps(electionId);
         return;
@@ -219,18 +219,26 @@ export default function PartiesPage() {
           method: "PATCH",
           json: payload,
         });
-        setMessage("Party updated.");
+        adminToast.success({
+          title: "Party updated",
+          description: payload.name,
+        });
       } else {
         await api("/api/admin/camps", {
           method: "POST",
           json: { electionId, ...payload },
         });
-        setMessage("Party added.");
+        adminToast.success({
+          title: "Party added",
+          description: payload.name,
+        });
       }
       resetForm();
       await loadCamps(electionId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Save failed");
+      const msg = err instanceof Error ? err.message : "Save failed";
+      setError(msg);
+      adminToast.error({ title: "Could not save party", description: msg });
     } finally {
       setBusy(false);
     }
@@ -239,22 +247,31 @@ export default function PartiesPage() {
   async function onDelete(camp: PartyCamp) {
     if (!canManage) return;
     setError(null);
-    setMessage(null);
     try {
       const res = await api<{
         ok?: boolean;
         deactivated?: boolean;
         message?: string;
       }>(`/api/admin/camps/${camp.id}`, { method: "DELETE" });
-      setMessage(
-        res.deactivated
-          ? res.message || "Party deactivated (candidates still linked)."
-          : "Party deleted.",
-      );
+      if (res.deactivated) {
+        adminToast.warning({
+          title: "Party deactivated",
+          description:
+            res.message ||
+            "Candidates are still linked — remove them to delete fully.",
+        });
+      } else {
+        adminToast.success({
+          title: "Party deleted",
+          description: camp.name,
+        });
+      }
       if (editingId === camp.id) resetForm();
       await loadCamps(electionId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      const msg = err instanceof Error ? err.message : "Delete failed";
+      setError(msg);
+      adminToast.error({ title: "Could not delete party", description: msg });
     }
   }
 
@@ -267,7 +284,6 @@ export default function PartiesPage() {
             value={electionId}
             onChange={(next) => {
               setElectionId(next);
-              setMessage(null);
             }}
             options={elections.map((el) => ({
               value: el.id,
@@ -282,9 +298,6 @@ export default function PartiesPage() {
 
       {error ? (
         <p className="text-sm font-semibold text-destructive">{error}</p>
-      ) : null}
-      {message ? (
-        <p className="text-sm font-semibold text-election-success">{message}</p>
       ) : null}
 
       {canManage ? (

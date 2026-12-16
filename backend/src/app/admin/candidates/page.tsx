@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { ICON_STROKE } from "@/lib/iconography";
 import { useSearchParams } from "next/navigation";
 
@@ -13,6 +14,7 @@ import {
 import {
   Check,
   ChevronLeft,
+  Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { positions as POSITION_OPTIONS } from "@/data/mockData";
 import { api, getStoredUser } from "@/lib/adminClient";
+import { adminToast } from "@/lib/adminToast";
 import {
   UNKNOWN_AVATAR,
   resolveCandidatePhotoUrl,
@@ -130,13 +133,15 @@ function stepHeading(title: string, description: string) {
 export default function CandidatesPage() {
   const searchParams = useSearchParams();
   const electionIdFromUrl = searchParams.get("electionId");
-  const [tab, setTab] = useState<"add" | "view">("add");
+  const tabFromUrl = searchParams.get("tab");
+  const [tab, setTab] = useState<"add" | "view">(
+    tabFromUrl === "view" ? "view" : "add",
+  );
   const [elections, setElections] = useState<Election[]>([]);
   const [electionId, setElectionId] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [partyCamps, setPartyCamps] = useState<PartyCamp[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [isChair, setIsChair] = useState(false);
   const [search, setSearch] = useState("");
@@ -228,6 +233,12 @@ export default function CandidatesPage() {
     loadElections().catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionIdFromUrl]);
+
+  useEffect(() => {
+    if (tabFromUrl === "view" || tabFromUrl === "add") {
+      setTab(tabFromUrl);
+    }
+  }, [tabFromUrl, electionIdFromUrl]);
 
   useEffect(() => {
     loadCandidates(electionId).catch((e) => setError(e.message));
@@ -412,12 +423,12 @@ export default function CandidatesPage() {
   }
 
   function beginPartySlate(partyName: string) {
+    if (!canEditCandidates) return;
     if (partySlateComplete(partyName)) return;
     const nextParty = normParty(partyName);
     setEditingId(null);
     setFormStep(1);
     setError(null);
-    setMessage(null);
     setName("");
     setFaculty(lockedFaculty ?? "");
     setDepartment("");
@@ -547,6 +558,10 @@ export default function CandidatesPage() {
   }
 
   function startEdit(c: Candidate) {
+    if (!canEditCandidates) {
+      setError("Candidates can only be edited while the election is draft.");
+      return;
+    }
     setEditingId(c.id);
     setAddPhase("form");
     setFormStep(1);
@@ -634,10 +649,12 @@ export default function CandidatesPage() {
       goNextStep();
       return;
     }
-    if (!isChair) return;
+    if (!canEditCandidates) {
+      setError("Candidates can only be changed while the election is draft.");
+      return;
+    }
     setBusy(true);
     setError(null);
-    setMessage(null);
     try {
       if (!position || !positionIsAssignable(position)) {
         setError(
@@ -701,7 +718,10 @@ export default function CandidatesPage() {
           method: "PATCH",
           json: payload,
         });
-        setMessage("Candidate updated.");
+        adminToast.success({
+          title: "Candidate updated",
+          description: name.trim() || undefined,
+        });
         resetForm();
         await loadCandidates(electionId);
         setAddPhase("pick-party");
@@ -715,20 +735,25 @@ export default function CandidatesPage() {
         const updated = await loadCandidates(electionId);
         setTab("add");
         if (isIndependentParty(savedParty)) {
-          setMessage(`${savedParty} filled (1/1).`);
+          adminToast.success({
+            title: "Independent slot filled",
+            description: `${savedParty} · 1/1`,
+          });
           resetForm();
           setAddPhase("pick-party");
         } else if (partySlateComplete(savedParty, updated)) {
-          setMessage(
-            `${savedParty} slate complete (${electionSeats.length}/${electionSeats.length}).`,
-          );
+          adminToast.success({
+            title: "Slate complete",
+            description: `${savedParty} · ${electionSeats.length}/${electionSeats.length} seats`,
+          });
           resetForm();
           setAddPhase("pick-party");
         } else {
           const filled = partyFilledCount(savedParty, updated);
-          setMessage(
-            `${savedParty} candidate added (${filled}/${electionSeats.length}).`,
-          );
+          adminToast.success({
+            title: "Candidate added",
+            description: `${savedParty} · ${filled}/${electionSeats.length} seats`,
+          });
           resetForm({
             keepParty: savedParty,
             justFilled: { position, party: savedParty },
@@ -737,34 +762,54 @@ export default function CandidatesPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Save failed");
+      const msg = err instanceof Error ? err.message : "Save failed";
+      setError(msg);
+      adminToast.error({ title: "Could not save candidate", description: msg });
     } finally {
       setBusy(false);
     }
   }
 
   async function onDelete(id: string) {
-    if (!isChair) return;
+    if (!canEditCandidates) {
+      setError("Candidates can only be deleted while the election is draft.");
+      return;
+    }
     setError(null);
-    setMessage(null);
     try {
       await api(`/api/admin/candidates/${id}`, { method: "DELETE" });
-      setMessage("Candidate deleted.");
+      adminToast.success({ title: "Candidate deleted" });
       await loadCandidates(electionId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      const msg = err instanceof Error ? err.message : "Delete failed";
+      setError(msg);
+      adminToast.error({ title: "Could not delete candidate", description: msg });
       // Candidate may already be gone if audit logging failed after delete.
       await loadCandidates(electionId).catch(() => undefined);
     }
   }
 
   const electionStatus = (selectedElection?.status || "").toLowerCase();
+  /** Add / edit / delete only while draft. Locked after the election starts. */
+  const canEditCandidates = isChair && electionStatus === "draft";
   const statusBadge =
     electionStatus === "open"
       ? { label: "Open", className: "bg-[#E8F8EE] text-[#15803D]" }
       : electionStatus === "closed"
         ? { label: "Closed", className: "bg-[#F3F4F6] text-[#6B7280]" }
         : { label: "Draft", className: "bg-[#EEF1F6] text-[#5B657A]" };
+
+  function openPartyCard(partyName: string) {
+    if (!canEditCandidates) return;
+    if (partySlateComplete(partyName)) {
+      setPartyFilter(partyName);
+      setEditingId(null);
+      setAddPhase("pick-party");
+      setTab("view");
+      return;
+    }
+    beginPartySlate(partyName);
+  }
 
   return (
     <div className="space-y-6">
@@ -779,7 +824,6 @@ export default function CandidatesPage() {
               value={electionId}
               onChange={(next) => {
                 setElectionId(next);
-                setMessage(null);
               }}
               options={elections.map((el) => ({
                 value: el.id,
@@ -843,9 +887,6 @@ export default function CandidatesPage() {
       {error ? (
         <p className="text-sm font-semibold text-destructive">{error}</p>
       ) : null}
-      {message ? (
-        <p className="text-sm font-semibold text-election-success">{message}</p>
-      ) : null}
 
       {tab === "add" && isChair && !editingId && addPhase === "pick-party" ? (
         <section className="space-y-5">
@@ -854,9 +895,17 @@ export default function CandidatesPage() {
               Choose a party slate
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Select a party to add a candidate to its slate.
+              {canEditCandidates
+                ? "Add candidates, or open a full slate to edit or replace nominees."
+                : "This election has started — candidate slates are locked."}
             </p>
           </div>
+          {!canEditCandidates ? (
+            <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+              Switch to View candidates to browse the slate. Editing unlocks again
+              only if the election returns to draft.
+            </p>
+          ) : null}
           {slateParties.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
               No parties yet.
@@ -876,9 +925,10 @@ export default function CandidatesPage() {
                 return (
                   <div
                     key={partyName}
-                    className={`flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm ${
-                      complete ? "opacity-70" : ""
-                    }`}
+                    className={cn(
+                      "flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm",
+                      !canEditCandidates && "opacity-80",
+                    )}
                   >
                     <div className="flex items-center gap-3.5">
                       {avatar ? (
@@ -921,14 +971,19 @@ export default function CandidatesPage() {
 
                     <button
                       type="button"
-                      disabled={complete}
-                      onClick={() => beginPartySlate(partyName)}
+                      disabled={!canEditCandidates}
+                      onClick={() => openPartyCard(partyName)}
                       className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-election-navy text-sm font-bold text-white transition hover:bg-election-navy/90 active:bg-election-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:bg-[#D8DEE8] disabled:text-[#5B657A]"
                     >
-                      {complete ? (
+                      {!canEditCandidates ? (
                         <>
                           <Check size={16} strokeWidth={ICON_STROKE} />
-                          Slate complete
+                          Slate locked
+                        </>
+                      ) : complete ? (
+                        <>
+                          <Pencil size={16} strokeWidth={ICON_STROKE} />
+                          Manage slate
                         </>
                       ) : (
                         <>
@@ -942,11 +997,23 @@ export default function CandidatesPage() {
               })}
             </div>
           )}
-          {slateParties.length > 0 &&
+          {canEditCandidates &&
+          slateParties.length > 0 &&
           slateParties.every((p) => partySlateComplete(p)) ? (
-            <p className="rounded-xl border border-election-success/20 bg-[#F0FAF4] px-4 py-3 text-sm font-semibold text-election-success">
-              All party slots are filled.
-            </p>
+            <div className="flex flex-col gap-3 rounded-xl border border-election-success/20 bg-[#F0FAF4] px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm font-semibold text-election-success">
+                All party slots are filled. You can still edit nominees until the
+                election starts.
+              </p>
+              {electionId ? (
+                <Link
+                  href={`/admin/elections/${encodeURIComponent(electionId)}/launch`}
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-election-navy px-4 text-sm font-bold text-white transition hover:bg-election-navy/90"
+                >
+                  Continue to voter roster
+                </Link>
+              ) : null}
+            </div>
           ) : null}
         </section>
       ) : null}
@@ -1613,7 +1680,7 @@ export default function CandidatesPage() {
               <p className="text-sm font-bold text-election-navy">
                 No candidates for this election yet
               </p>
-              {isChair ? (
+              {canEditCandidates ? (
                 <button
                   type="button"
                   onClick={() => setTab("add")}
@@ -1683,7 +1750,7 @@ export default function CandidatesPage() {
                           {c.faculty || "—"}
                         </td>
                         <td className="py-3 text-right">
-                          {isChair ? (
+                          {canEditCandidates ? (
                             <div className="flex justify-end gap-2">
                               <button
                                 type="button"
@@ -1700,6 +1767,10 @@ export default function CandidatesPage() {
                                 Delete
                               </button>
                             </div>
+                          ) : isChair ? (
+                            <span className="text-xs font-medium text-muted-foreground">
+                              Locked
+                            </span>
                           ) : null}
                         </td>
                       </tr>

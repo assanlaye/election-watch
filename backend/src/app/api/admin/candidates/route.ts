@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
       Response.json(
         {
           error:
-            "Candidates can only be changed while the election is draft or open",
+            "Candidates can only be changed while the election is draft",
         },
         { status: 403 },
       ),

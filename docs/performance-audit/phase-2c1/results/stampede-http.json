@@ -1,0 +1,158 @@
+{
+  "kind": "PHASE_2C1_STAMPEDE_HTTP",
+  "generatedAt": "2026-12-16T13:31:04.337Z",
+  "note": "Process-local single-flight. Nested caches (app-data 8s + tallies 4s) may each start one flight.",
+  "trials": [
+    {
+      "trial": 1,
+      "N": 25,
+      "wallMs": 612.78,
+      "statuses": {
+        "200": 25
+      },
+      "latencyMean": 593.82,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 24,
+        "cacheStampedeStarts": 0,
+        "tallyAggregations": 1,
+        "sqlQueries": 4,
+        "sqlQueryMsTotal": 785.2342000000062,
+        "resources": {
+          "at": "2026-12-16T13:30:41.601Z",
+          "rssMb": 565.39,
+          "heapUsedMb": 372.19,
+          "heapTotalMb": 398.34,
+          "externalMb": 80.83,
+          "cpuUserMs": 344,
+          "cpuSystemMs": 219,
+          "cpuUserDeltaMs": 344,
+          "cpuSystemDeltaMs": 219,
+          "eventLoopDelayP50Ms": 22.217,
+          "eventLoopDelayP99Ms": 359.924,
+          "eventLoopDelayMaxMs": 359.924,
+          "freeMemMb": 1182.8,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 1,
+          "active": 1,
+          "idle": 0,
+          "idle_in_tx": 0
+        }
+      },
+      "pass": {
+        "okStatuses": true,
+        "passSingle": true,
+        "passCoalesce": true,
+        "passNoStampede": true
+      }
+    },
+    {
+      "trial": 2,
+      "N": 25,
+      "wallMs": 785.27,
+      "statuses": {
+        "200": 25
+      },
+      "latencyMean": 776.35,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 24,
+        "cacheStampedeStarts": 0,
+        "tallyAggregations": 1,
+        "sqlQueries": 4,
+        "sqlQueryMsTotal": 922.8338999999978,
+        "resources": {
+          "at": "2026-12-16T13:30:51.160Z",
+          "rssMb": 427.07,
+          "heapUsedMb": 282.11,
+          "heapTotalMb": 390.47,
+          "externalMb": 74.98,
+          "cpuUserMs": 422,
+          "cpuSystemMs": 125,
+          "cpuUserDeltaMs": 422,
+          "cpuSystemDeltaMs": 125,
+          "eventLoopDelayP50Ms": 28.836,
+          "eventLoopDelayP99Ms": 302.514,
+          "eventLoopDelayMaxMs": 302.514,
+          "freeMemMb": 1197.8,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 1,
+          "active": 1,
+          "idle": 0,
+          "idle_in_tx": 0
+        }
+      },
+      "pass": {
+        "okStatuses": true,
+        "passSingle": true,
+        "passCoalesce": true,
+        "passNoStampede": true
+      }
+    },
+    {
+      "trial": 3,
+      "N": 25,
+      "wallMs": 4085.23,
+      "statuses": {
+        "200": 25
+      },
+      "latencyMean": 4020.06,
+      "server": {
+        "cacheSingleFlightStarts": 2,
+        "cacheCoalesced": 24,
+        "cacheStampedeStarts": 0,
+        "tallyAggregations": 1,
+        "sqlQueries": 4,
+        "sqlQueryMsTotal": 5813.432899999985,
+        "resources": {
+          "at": "2026-12-16T13:31:04.324Z",
+          "rssMb": 425.97,
+          "heapUsedMb": 277.16,
+          "heapTotalMb": 351.86,
+          "externalMb": 75.03,
+          "cpuUserMs": 1516,
+          "cpuSystemMs": 437,
+          "cpuUserDeltaMs": 1516,
+          "cpuSystemDeltaMs": 437,
+          "eventLoopDelayP50Ms": 27.41,
+          "eventLoopDelayP99Ms": 2824.864,
+          "eventLoopDelayMaxMs": 2824.864,
+          "freeMemMb": 1174.4,
+          "totalMemMb": 16132.3,
+          "loadAvg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "dbConnections": {
+          "total": 1,
+          "active": 1,
+          "idle": 0,
+          "idle_in_tx": 0
+        }
+      },
+      "pass": {
+        "okStatuses": true,
+        "passSingle": true,
+        "passCoalesce": true,
+        "passNoStampede": true
+      }
+    }
+  ],
+  "allPass": true
+}

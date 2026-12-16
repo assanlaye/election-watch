@@ -1,0 +1,39 @@
+{
+  "kind": "PHASE_2B1_RUN_ALL",
+  "generatedAt": "2026-12-16T12:07:04.017Z",
+  "steps": [
+    {
+      "script": "analyze-appstate.mjs",
+      "code": 0
+    },
+    {
+      "script": "bench-workload-trace.mjs",
+      "code": 0
+    },
+    {
+      "script": "bench-etag-isolation.mjs",
+      "code": 1
+    },
+    {
+      "script": "regress-correctness.mjs",
+      "code": 1
+    },
+    {
+      "script": "bench-stampede.mjs",
+      "code": 0
+    },
+    {
+      "script": "bench-bandwidth.mjs",
+      "code": 0
+    },
+    {
+      "script": "bench-propagation.mjs",
+      "code": 0
+    },
+    {
+      "script": "bench-concurrency.mjs",
+      "code": 0
+    }
+  ],
+  "correctnessFailed": true
+}

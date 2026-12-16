@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
   const before = await prisma.election.findUnique({
     where: { id },
     include: {
-      _count: { select: { candidates: true } },
+      _count: { select: { candidates: true, eligibleVoters: true } },
     },
   });
   if (!before) {
@@ -54,11 +54,23 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
         ),
       );
     }
+    if (before.requiresEligibleVoters && before._count.eligibleVoters < 1) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: "Upload the eligible voter roster before starting the election",
+            code: "roster_required",
+          },
+          { status: 400 },
+        ),
+      );
+    }
     if (!before.closesAt) {
       return withCors(
         req,
         Response.json(
-          { error: "Set a voting end time when creating the election" },
+          { error: "Set a voting end time before starting the election" },
           { status: 400 },
         ),
       );

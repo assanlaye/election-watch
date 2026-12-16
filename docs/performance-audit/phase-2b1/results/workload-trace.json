@@ -1,0 +1,302 @@
+{
+  "kind": "PHASE_2B1_WORKLOAD_TRACE",
+  "generatedAt": "2026-12-16T12:08:43.662Z",
+  "note": "ETag is computed after buildAppData/cacheGetOrSet. 304 avoids body serialization but not prior build work on cache miss.",
+  "cases": [
+    {
+      "name": "A_initial_no_etag",
+      "client": {
+        "status": 200,
+        "ms": 31.978000000000975,
+        "bytes": 19915,
+        "etag": "W/\"eFcJaG6KZuFdxemQcXuC636bUbM\"",
+        "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+        "headersBytes": 659,
+        "recordedTotalVotes": 8001,
+        "electionId": "cmxpvbf2z088guybcc1tl5m30"
+      },
+      "server": {
+        "tallyAggregations": 2,
+        "tallyBypassCache": 1,
+        "sqlQueries": 0,
+        "cacheHits": 1,
+        "cacheMisses": 2,
+        "cacheStampedeStarts": 0,
+        "cacheMaxInflightPerKey": 1,
+        "serializeCount": 3,
+        "http200": 3,
+        "http304": 0,
+        "http429": 0,
+        "etagComputeCount": 3,
+        "etagComputeMsTotal": 0.1287999999767635,
+        "serializeMsTotal": 0.5705000000016298,
+        "dbWorkMsTotal": 383.14400000000023
+      },
+      "traces": [
+        {
+          "at": "2026-12-16T12:08:48.762Z",
+          "path": "/api/public/app-data",
+          "fresh": true,
+          "hadIfNoneMatch": false,
+          "status": 200,
+          "cache": "bypass",
+          "tallyCalls": 1,
+          "sqlDuring": 0,
+          "etagMs": 0.04149999999208376,
+          "buildMs": 192.48689999998896,
+          "serializeMs": 0.1790000000037253,
+          "totalMs": 192.77650000000722,
+          "bodyBytes": 0
+        },
+        {
+          "at": "2026-12-16T12:08:48.983Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": false,
+          "status": 200,
+          "cache": "n/a",
+          "tallyCalls": 1,
+          "sqlDuring": 0,
+          "etagMs": 0.0450999999884516,
+          "buildMs": 190.62470000001485,
+          "serializeMs": 0.2114000000001397,
+          "totalMs": 190.93450000000303,
+          "bodyBytes": 0
+        },
+        {
+          "at": "2026-12-16T12:08:52.716Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": false,
+          "status": 200,
+          "cache": "n/a",
+          "tallyCalls": 0,
+          "sqlDuring": 0,
+          "etagMs": 0.042199999996228144,
+          "buildMs": 0.03239999999641441,
+          "serializeMs": 0.18009999999776483,
+          "totalMs": 0.306799999991199,
+          "bodyBytes": 0
+        }
+      ]
+    },
+    {
+      "name": "B_matching_etag",
+      "client": {
+        "status": 304,
+        "ms": 46.22279999999955,
+        "bytes": 0,
+        "etag": "W/\"eFcJaG6KZuFdxemQcXuC636bUbM\"",
+        "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+        "headersBytes": 599,
+        "recordedTotalVotes": null,
+        "electionId": null
+      },
+      "server": {
+        "tallyAggregations": 0,
+        "tallyBypassCache": 0,
+        "sqlQueries": 0,
+        "cacheHits": 1,
+        "cacheMisses": 0,
+        "cacheStampedeStarts": 0,
+        "cacheMaxInflightPerKey": 0,
+        "serializeCount": 0,
+        "http200": 0,
+        "http304": 1,
+        "http429": 0,
+        "etagComputeCount": 1,
+        "etagComputeMsTotal": 0.09799999999813735,
+        "serializeMsTotal": 0,
+        "dbWorkMsTotal": 0.03419999999459833
+      },
+      "traces": [
+        {
+          "at": "2026-12-16T12:08:53.009Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": true,
+          "status": 304,
+          "cache": "n/a",
+          "tallyCalls": 0,
+          "sqlDuring": 0,
+          "etagMs": 0.09799999999813735,
+          "buildMs": 0.03419999999459833,
+          "serializeMs": 0,
+          "totalMs": 0.22990000000572763,
+          "bodyBytes": 0
+        }
+      ]
+    },
+    {
+      "name": "C_wrong_etag_warm",
+      "client": {
+        "status": 200,
+        "ms": 44.27089999999953,
+        "bytes": 19915,
+        "etag": "W/\"eFcJaG6KZuFdxemQcXuC636bUbM\"",
+        "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+        "headersBytes": 659,
+        "recordedTotalVotes": 8001,
+        "electionId": "cmxpvbf2z088guybcc1tl5m30"
+      },
+      "server": {
+        "tallyAggregations": 0,
+        "tallyBypassCache": 0,
+        "sqlQueries": 0,
+        "cacheHits": 1,
+        "cacheMisses": 0,
+        "cacheStampedeStarts": 0,
+        "cacheMaxInflightPerKey": 0,
+        "serializeCount": 1,
+        "http200": 1,
+        "http304": 0,
+        "http429": 0,
+        "etagComputeCount": 1,
+        "etagComputeMsTotal": 0.08549999998649582,
+        "serializeMsTotal": 0.37309999999706633,
+        "dbWorkMsTotal": 0.08329999999841675
+      },
+      "traces": [
+        {
+          "at": "2026-12-16T12:08:53.297Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": true,
+          "status": 200,
+          "cache": "n/a",
+          "tallyCalls": 0,
+          "sqlDuring": 0,
+          "etagMs": 0.08549999998649582,
+          "buildMs": 0.08329999999841675,
+          "serializeMs": 0.37309999999706633,
+          "totalMs": 0.6999000000068918,
+          "bodyBytes": 0
+        }
+      ]
+    },
+    {
+      "name": "D_fresh_bypass",
+      "client": {
+        "status": 200,
+        "ms": 256.3675000000003,
+        "bytes": 19915,
+        "etag": "W/\"eFcJaG6KZuFdxemQcXuC636bUbM\"",
+        "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+        "headersBytes": 659,
+        "recordedTotalVotes": 8001,
+        "electionId": "cmxpvbf2z088guybcc1tl5m30"
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "tallyBypassCache": 1,
+        "sqlQueries": 0,
+        "cacheHits": 0,
+        "cacheMisses": 0,
+        "cacheStampedeStarts": 0,
+        "cacheMaxInflightPerKey": 0,
+        "serializeCount": 1,
+        "http200": 1,
+        "http304": 0,
+        "http429": 0,
+        "etagComputeCount": 1,
+        "etagComputeMsTotal": 0.07739999998011626,
+        "serializeMsTotal": 0.3456000000005588,
+        "dbWorkMsTotal": 194.83860000001732
+      },
+      "traces": [
+        {
+          "at": "2026-12-16T12:08:53.822Z",
+          "path": "/api/public/app-data",
+          "fresh": true,
+          "hadIfNoneMatch": false,
+          "status": 200,
+          "cache": "bypass",
+          "tallyCalls": 1,
+          "sqlDuring": 0,
+          "etagMs": 0.07739999998011626,
+          "buildMs": 194.83860000001732,
+          "serializeMs": 0.3456000000005588,
+          "totalMs": 195.39320000002044,
+          "bodyBytes": 0
+        }
+      ]
+    },
+    {
+      "name": "E_after_ttl_with_etag",
+      "client": {
+        "status": 304,
+        "ms": 30.222099999999045,
+        "bytes": 0,
+        "etag": "W/\"eFcJaG6KZuFdxemQcXuC636bUbM\"",
+        "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+        "headersBytes": 599,
+        "recordedTotalVotes": null,
+        "electionId": null
+      },
+      "server": {
+        "tallyAggregations": 1,
+        "tallyBypassCache": 0,
+        "sqlQueries": 0,
+        "cacheHits": 2,
+        "cacheMisses": 2,
+        "cacheStampedeStarts": 0,
+        "cacheMaxInflightPerKey": 1,
+        "serializeCount": 0,
+        "http200": 0,
+        "http304": 3,
+        "http429": 0,
+        "etagComputeCount": 3,
+        "etagComputeMsTotal": 0.16190000003552996,
+        "serializeMsTotal": 0,
+        "dbWorkMsTotal": 196.97899999999208
+      },
+      "traces": [
+        {
+          "at": "2026-12-16T12:08:55.031Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": true,
+          "status": 304,
+          "cache": "n/a",
+          "tallyCalls": 0,
+          "sqlDuring": 0,
+          "etagMs": 0.06300000002374873,
+          "buildMs": 0.061199999996460974,
+          "serializeMs": 0,
+          "totalMs": 0.29019999998854473,
+          "bodyBytes": 0
+        },
+        {
+          "at": "2026-12-16T12:09:01.285Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": true,
+          "status": 304,
+          "cache": "n/a",
+          "tallyCalls": 1,
+          "sqlDuring": 0,
+          "etagMs": 0.061600000015459955,
+          "buildMs": 196.88529999999446,
+          "serializeMs": 0,
+          "totalMs": 197.125400000019,
+          "bodyBytes": 0
+        },
+        {
+          "at": "2026-12-16T12:09:02.617Z",
+          "path": "/api/public/app-data",
+          "fresh": false,
+          "hadIfNoneMatch": true,
+          "status": 304,
+          "cache": "n/a",
+          "tallyCalls": 0,
+          "sqlDuring": 0,
+          "etagMs": 0.037299999996321276,
+          "buildMs": 0.03250000000116415,
+          "serializeMs": 0,
+          "totalMs": 0.2024000000092201,
+          "bodyBytes": 0
+        }
+      ]
+    }
+  ]
+}

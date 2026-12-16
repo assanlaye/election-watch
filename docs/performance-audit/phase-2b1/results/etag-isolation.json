@@ -1,0 +1,92 @@
+{
+  "kind": "PHASE_2B1_ETAG_ISOLATION",
+  "generatedAt": "2026-12-16T12:08:38.328Z",
+  "authNote": "GET /api/public/app-data is unauthenticated by design. Authorization for unpublished live tallies is gated by shouldRevealVotesToPublic / election status — not per-user. No user-private payload in this response.",
+  "dimensionsCovered": [
+    "electionId/year/type cache key",
+    "ETag from electionId+year+status+recordedTotalVotes+votingOpen+candidate votes",
+    "fresh=1 bypass",
+    "Cache-Control public short TTL for live"
+  ],
+  "notApplicable": [
+    "user-specific response reuse (public endpoint)",
+    "role/permission scope on this route",
+    "logout/account switching affecting public tallies"
+  ],
+  "cases": [
+    {
+      "name": "initial_no_etag",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+      "bytes": 19915,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "matching_etag_304",
+      "pass": true,
+      "status": 304,
+      "etag": "W/\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+      "bytes": 0,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "outdated_etag_200",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+      "bytes": 19915,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "invalid_etag_200",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+      "bytes": 19915,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "fresh_bypasses_304",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+      "bytes": 19915,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "election_switch_different_etag",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"jUs4dKu77597Ds3nmsKXCKmOMOA\"",
+      "bytes": 5247,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "utgsu_etag_on_itca_not_304",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"jUs4dKu77597Ds3nmsKXCKmOMOA\"",
+      "bytes": 5247,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "cache_control_live_short",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+      "bytes": 19915,
+      "cacheControl": "public, max-age=3, s-maxage=5, stale-while-revalidate=15"
+    },
+    {
+      "name": "published_history_cache_control",
+      "pass": true,
+      "status": 200,
+      "etag": "W/\"0pjCQ-zykBn3iD6LTEZ8F4FIryQ\"",
+      "bytes": 4583,
+      "cacheControl": "public, max-age=30, s-maxage=60, stale-while-revalidate=120",
+      "published": true
+    }
+  ],
+  "failed": []
+}

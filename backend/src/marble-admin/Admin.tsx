@@ -59,7 +59,7 @@ import {
   sanitizeAchievements,
   type CandidateFormValues,
 } from "./admin/candidateFormUtils";
-import { toast } from "sonner";
+import { adminToast } from "@/lib/adminToast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Popover,
@@ -1590,11 +1590,11 @@ const Admin = () => {
   }, []);
 
   const notifySuccess = useCallback((message: string, description?: string) => {
-    toast.success(message, { description });
+    adminToast.success({ title: message, description });
   }, []);
 
   const notifyError = useCallback((message: string, description?: string) => {
-    toast.error(message, { description });
+    adminToast.error({ title: message, description });
   }, []);
 
   const handleAddPartyCamp = async (payload: PartyCampDialogPayload) => {
@@ -2735,8 +2735,10 @@ const Admin = () => {
 
     if (status === "closed" && activeElection.status !== "closed") {
       setPendingElectionStatus("closed");
-      toast("Confirm election closure", {
+      adminToast.warning({
+        title: "Confirm election closure",
         description: "Click the confirmation button to close this election.",
+        durationMs: 8000,
       });
       return;
     }

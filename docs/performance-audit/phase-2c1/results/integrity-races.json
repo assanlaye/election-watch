@@ -1,0 +1,56 @@
+{
+  "kind": "PHASE_2C1_INTEGRITY",
+  "generatedAt": "2026-12-16T13:29:38.656Z",
+  "checks": [
+    {
+      "name": "I_fresh_bypasses_304",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "bytes": 19915
+      }
+    },
+    {
+      "name": "L_etag_304",
+      "pass": true,
+      "detail": {
+        "a": 200,
+        "b": 304
+      }
+    },
+    {
+      "name": "C_elections_isolated",
+      "pass": true,
+      "detail": {
+        "u": "cmxpvbf2z088guybcc1tl5m30",
+        "i": "cmxpvbgng0m6muybcjaq4b9x8"
+      }
+    },
+    {
+      "name": "J_fresh_sees_new_vote",
+      "pass": true,
+      "detail": {
+        "beforeTotal": 8027,
+        "afterTotal": 8028
+      }
+    },
+    {
+      "name": "duplicate_vote_rejected",
+      "pass": true,
+      "detail": {
+        "dup": true
+      }
+    },
+    {
+      "name": "N_fresh_matches_ballot_count",
+      "pass": true,
+      "detail": {
+        "api": 8030,
+        "count": 8030
+      }
+    }
+  ],
+  "failed": [],
+  "passed": 6,
+  "total": 6
+}

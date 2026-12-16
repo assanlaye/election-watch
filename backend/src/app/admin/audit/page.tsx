@@ -62,13 +62,16 @@ export default function AuditPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
   const [actorFilter, setActorFilter] = useState("all");
   const [exporting, setExporting] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(opts?: { soft?: boolean }) {
+    const soft = Boolean(opts?.soft);
+    if (soft) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       const res = await api<{ logs: AuditLog[] }>(
@@ -78,12 +81,14 @@ export default function AuditPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load audit logs");
     } finally {
-      setLoading(false);
+      if (soft) setRefreshing(false);
+      else setLoading(false);
     }
   }
 
   useEffect(() => {
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const actionOptions = useMemo(() => {
@@ -169,13 +174,15 @@ export default function AuditPage() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => void load()}
-              disabled={loading}
+              onClick={() => void load({ soft: true })}
+              disabled={loading || refreshing}
               className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-semibold text-election-navy transition hover:bg-muted disabled:opacity-60"
             >
               <RefreshCw
                 size={15}
-                className={loading ? "animate-spin" : undefined}
+                className={
+                  loading || refreshing ? "animate-spin" : undefined
+                }
               />
               Refresh
             </button>

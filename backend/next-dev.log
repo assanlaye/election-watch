@@ -4,74 +4,232 @@
    - Environments: .env
 
  ✓ Starting...
- ✓ Ready in 9.9s
- ○ Compiling /login ...
- ✓ Compiled /api/public/web-push-vapid-public-key in 33.5s (665 modules)
- GET /api/public/web-push-vapid-public-key 200 in 10177ms
- GET /login 200 in 36085ms
- ○ Compiling /admin/publish ...
- ✓ Compiled /admin/publish in 69.7s (9749 modules)
- GET /admin/publish 200 in 70733ms
- GET /admin/publish 200 in 397ms
- ○ Compiling /api/admin/elections ...
- ✓ Compiled /api/admin/elections in 11.9s (9892 modules)
- GET /api/admin/results/live 401 in 80ms
- GET /api/admin/elections 200 in 16363ms
- GET /api/admin/results/live 200 in 19350ms
- GET /api/admin/results/live 200 in 1682ms
- GET /api/admin/results/live 401 in 105ms
- GET /api/admin/results/live 200 in 2176ms
- GET /admin/publish 200 in 1229ms
- GET /api/admin/results/live 200 in 1842ms
- GET /api/admin/results/live 200 in 3076ms
- GET /admin/publish 200 in 400ms
- GET /api/admin/results/live 200 in 1787ms
- GET /api/admin/results/live 200 in 1772ms
+ ✓ Ready in 14s
  ○ Compiling /admin/elections ...
- ✓ Compiled /admin/elections in 12.8s (9997 modules)
- GET /admin/elections 200 in 13538ms
+ ✓ Compiled /api/admin/candidates in 63.3s (10108 modules)
+ GET /admin/elections 200 in 1481ms
+ GET /login 200 in 58725ms
+ GET /api/public/app-data?year=2026&type=UTGSU 304 in 28880ms
+ GET /admin/elections 200 in 8896ms
+ POST /api/admin/candidates 201 in 22017ms
+ GET /admin/elections 200 in 3235ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1797ms
  ○ Compiling /api/admin/elections ...
- ✓ Compiled /api/admin/elections in 1850ms (5201 modules)
- GET /api/admin/results/live 200 in 5244ms
- GET /api/admin/elections 200 in 3305ms
- GET /api/admin/elections 200 in 360ms
- ○ Compiling /admin/candidates ...
- ✓ Compiled /admin/candidates in 6.6s (10124 modules)
- GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 7198ms
- GET /api/admin/elections 200 in 1186ms
- GET /api/admin/elections 200 in 574ms
+ ✓ Compiled /admin/candidates in 13s (10137 modules)
+ GET /api/admin/elections 401 in 14175ms
+ GET /api/admin/elections 401 in 2097ms
+ GET /login 200 in 2154ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 13690ms
+ GET /api/admin/elections 401 in 601ms
+ GET /login 200 in 599ms
+ GET /api/admin/elections 401 in 369ms
+ GET /login 200 in 652ms
+ GET /api/admin/elections 200 in 959ms
+ GET /api/admin/elections 200 in 385ms
+ ○ Compiling /api/admin/camps ...
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 2037ms
+ ✓ Compiled /api/admin/camps in 4.2s (10139 modules)
+ GET /api/admin/elections 200 in 5618ms
+ GET /api/admin/camps?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 6696ms
+ ○ Compiling /api/auth/login ...
+ ✓ Compiled /api/auth/login in 1584ms (10141 modules)
+ POST /api/auth/login 401 in 2542ms
+ POST /api/admin/candidates 201 in 2364ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 762ms
+ ○ Compiling /admin/publish ...
+ ✓ Compiled /admin/publish in 24.8s (10136 modules)
+ GET /login 200 in 1716ms
+ GET /admin/publish 200 in 18352ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 2426ms
+ GET /login 200 in 132ms
+ POST /api/admin/candidates 201 in 1962ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 773ms
+ POST /api/admin/candidates 201 in 5984ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1341ms
+ POST /api/admin/candidates 201 in 3010ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 924ms
+ POST /api/admin/candidates 201 in 1771ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 768ms
+ POST /api/admin/candidates 201 in 2025ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 768ms
+ POST /api/admin/candidates 201 in 7840ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1361ms
+ ○ Compiling /api/public/candidates/[id]/photo ...
+ ✓ Compiled /api/public/candidates/[id]/photo in 6.7s (10136 modules)
+ GET /api/public/candidates/cmxq1sg0k0005uy9gkd2ubm63/photo 200 in 14975ms
+ GET /api/public/candidates/cmxq1xnb40001uyasld0dv1g7/photo 200 in 14976ms
+ GET /api/public/candidates/cmxq24cpr000duyasskze9ukv/photo 200 in 14976ms
+ GET /api/public/candidates/cmxq22p1j0009uyaswau2gv02/photo 200 in 14976ms
+ GET /api/public/candidates/cmxq1zvnx0005uyasa6polc5s/photo 200 in 14976ms
+ GET /api/public/candidates/cmxq28gt7000luyas9vugkj1n/photo 200 in 15036ms
+ GET /api/public/candidates/cmxq1ou7l0001uy9gkf59cgyd/photo 200 in 487ms
+ GET /api/public/candidates/cmxq2c2gk000tuyasj8ieoouu/photo 200 in 2294ms
+ GET /api/public/candidates/cmxq271b8000huyas5doxreos/photo 200 in 2306ms
+ GET /api/public/candidates/cmxq2ae0a000puyas3iyq75bi/photo 200 in 2306ms
+ ✓ Compiled in 12.3s (9966 modules)
  ○ Compiling /api/admin/candidates ...
- ✓ Compiled /api/admin/candidates in 11.4s (10129 modules)
- GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 13465ms
- GET /api/admin/camps?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 13941ms
- ○ Compiling /api/public/app-signup ...
- ✓ Compiled /api/public/app-signup in 11.5s (10027 modules)
- OPTIONS /api/public/app-signup 204 in 12226ms
- OPTIONS /api/public/app-signup 204 in 12235ms
- OPTIONS /api/public/app-signup 204 in 12233ms
- GET /api/public/elections 200 in 14038ms
- POST /api/public/app-signup 200 in 1825ms
- ○ Compiling /api/public/app-data ...
- POST /api/public/app-signup 200 in 2234ms
- POST /api/public/app-signup 200 in 2258ms
- ✓ Compiled /api/public/app-data in 4.6s (10037 modules)
- POST /api/public/app-signup 200 in 5717ms
- GET /api/public/app-data?year=2026&type=UTGSU 200 in 8009ms
+ ✓ Compiled /api/admin/candidates in 4.2s (5226 modules)
+ GET /login 200 in 1381ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1389ms
+ POST /api/admin/candidates 201 in 7246ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 755ms
+ POST /api/admin/candidates 201 in 7825ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1655ms
+ POST /api/admin/candidates 201 in 3827ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1365ms
+ POST /api/admin/candidates 201 in 4051ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 886ms
+ POST /api/admin/candidates 201 in 3184ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 743ms
+ POST /api/admin/candidates 201 in 2937ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1100ms
+ POST /api/admin/candidates 201 in 5126ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1382ms
+ POST /api/admin/candidates 201 in 2004ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 745ms
+ POST /api/admin/candidates 201 in 4130ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1301ms
+ POST /api/admin/candidates 201 in 2572ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 892ms
+ POST /api/admin/candidates 201 in 2163ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 757ms
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+prisma:error 
+Invalid `prisma.adminUser.findUnique()` invocation:
+
+
+Timed out fetching a new connection from the connection pool. More info: http://pris.ly/d/connection-pool (Current connection pool timeout: 20, connection limit: 3)
+ POST /api/admin/candidates 201 in 25232ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1344ms
+ GET /admin/elections 200 in 206ms
+ ○ Compiling /api/admin/elections ...
+ ✓ Compiled /api/admin/elections in 5.4s (5229 modules)
+ GET /login 200 in 607ms
+ GET /admin/elections 200 in 627ms
+ GET /api/admin/elections 200 in 6994ms
+ GET /api/admin/elections 200 in 407ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 209ms
+ GET /api/admin/elections 200 in 391ms
+ GET /api/admin/elections 200 in 484ms
+ ○ Compiling /api/admin/camps ...
+ ✓ Compiled /api/admin/camps in 1105ms (5231 modules)
+ ✓ Compiled in 0ms (5231 modules)
+ ✓ Compiled in 0ms (5231 modules)
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 3881ms
+ ✓ Compiled in 0ms (5231 modules)
+ GET /login 200 in 6707ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 6724ms
+ GET /api/admin/camps?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 8394ms
+ ○ Compiling /api/public/candidates/[id]/photo ...
+ ✓ Compiled /api/public/candidates/[id]/photo in 3.6s (5236 modules)
+ GET /api/public/candidates/cmxq2lg2h0019uyasdrxhto1k/photo 200 in 5234ms
+ GET /api/public/candidates/cmxq2mmvb001duyasjg7czjjq/photo 200 in 5234ms
+ GET /api/public/candidates/cmxq2po16001puyasd644u74e/photo 200 in 5234ms
+ GET /api/public/candidates/cmxq2nm4j001huyas6g720pcc/photo 200 in 5233ms
+ GET /api/public/candidates/cmxq2oir4001luyaslok6wbtm/photo 200 in 5233ms
+ GET /api/public/candidates/cmxq2rwri001xuyask7r1qwrf/photo 200 in 5307ms
+ GET /admin/elections 200 in 524ms
+ GET /api/public/candidates/cmxq2i3vz000xuyasn5d459di/photo 200 in 621ms
+ GET /api/public/candidates/cmxq2vi9g0025uyasvvjbxzqe/photo 200 in 1180ms
+ GET /api/public/candidates/cmxq2quyb001tuyas1c3bfisf/photo 200 in 1179ms
+ GET /api/public/candidates/cmxq2jlyp0011uyas4ngflxgj/photo 200 in 1159ms
+ GET /api/public/candidates/cmxq2kcml0015uyaszji0tq3d/photo 200 in 1373ms
+ GET /api/public/candidates/cmxq2tilf0021uyasw9r1dyo9/photo 200 in 802ms
+ GET /admin/elections 200 in 143ms
+ GET /api/admin/elections 200 in 2492ms
+ GET /api/admin/elections 200 in 631ms
+ GET /admin/candidates 200 in 123ms
+ GET /api/admin/elections 200 in 328ms
+ GET /api/admin/elections 200 in 378ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 953ms
+ GET /api/admin/camps?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 1540ms
+ GET /admin/elections 200 in 105ms
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+ GET /admin/elections 200 in 88ms
+ GET /api/admin/elections 200 in 2464ms
+ GET /api/admin/elections 200 in 344ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 107ms
+ GET /api/admin/elections 200 in 379ms
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+ GET /api/admin/elections 200 in 444ms
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 2553ms
+ GET /api/admin/camps?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 3532ms
+ ✓ Compiled in 2.1s (4919 modules)
+ GET /login 200 in 300ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 306ms
+ ✓ Compiled in 22.2s (10151 modules)
+ GET /login 200 in 2292ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 3284ms
+ ✓ Compiled in 3.9s (4919 modules)
+ ✓ Compiled in 14.1s (10151 modules)
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 12237ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 164ms
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 179ms
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
+ ○ Compiling /admin/results ...
+ ✓ Compiled /admin/results in 93.1s (10963 modules)
+ ○ Compiling /admin/results ...
+ ✓ Compiled /admin/results in 22.2s (10972 modules)
+ GET /admin/results 200 in 118579ms
+ GET /admin 200 in 24980ms
+ GET /admin 200 in 122ms
+ ○ Compiling /api/admin/dashboard ...
+ ✓ Compiled /api/admin/dashboard in 7s (11043 modules)
+prisma:error 
+Invalid `prisma.adminUser.findUnique()` invocation:
+
+
+Can't reach database server at `ep-patient-bonus-bcpj9qoi.c-16.us-east-1.aws.neon.tech:5432`
+
+Please make sure your database server is running at `ep-patient-bonus-bcpj9qoi.c-16.us-east-1.aws.neon.tech:5432`.
+ GET /api/admin/dashboard 200 in 127295ms
+ GET /api/admin/dashboard 200 in 123573ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 25.9s (10544 modules)
+ GET /api/admin/dashboard 404 in 34017ms
+   Reload env: .env.local
+ GET /api/admin/dashboard 200 in 79465ms
+ ✓ Compiled in 7.3s (10472 modules)
+ GET /admin 200 in 1362ms
+ ○ Compiling /api/admin/dashboard ...
+ ✓ Compiled /api/admin/dashboard in 2.1s (5138 modules)
+ GET /api/admin/dashboard 200 in 91376ms
+ ✓ Compiled in 32.7s (5419 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 5.7s (5070 modules)
+ GET /admin 404 in 8179ms
+ ✓ Compiled in 6.2s (5419 modules)
+ ✓ Compiled in 5.6s (5419 modules)
+ ✓ Compiled in 2.1s (5405 modules)
+ ✓ Compiled in 2.9s (5405 modules)
+ ○ Compiling /api/admin/dashboard ...
+ ✓ Compiled /api/admin/dashboard in 2.9s (5139 modules)
+ GET /admin 404 in 1694ms
+ GET /admin 404 in 279ms
+ GET /admin 404 in 1290ms
+ GET /api/admin/dashboard 200 in 13476ms
+ ✓ Compiled in 10.8s (5419 modules)
+ ✓ Compiled in 42.6s (10558 modules)
+ GET /admin 200 in 28275ms
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 44.8s (10843 modules)
+ GET /admin 500 in 50503ms
+ GET /admin 500 in 23451ms
+ ✓ Compiled in 21.1s (10742 modules)
+ GET /admin 200 in 2569ms
+ ✓ Compiled in 10s (5571 modules)
+ GET /admin 200 in 392ms
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
  ○ Compiling /api/voter/ballots ...
- ✓ Compiled /api/voter/ballots in 2.6s (10042 modules)
- OPTIONS /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 204 in 3115ms
- GET /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 404 in 1228ms
- GET /api/public/app-data?year=2026&type=UTGSU 200 in 1522ms
- OPTIONS /api/public/app-data?year=2026&type=UTGSU 204 in 172ms
- OPTIONS /api/public/app-data?year=2026&type=UTGSU 204 in 139ms
- GET /api/public/app-data?year=2026&type=UTGSU 304 in 1510ms
- GET /api/public/app-data?year=2026&type=UTGSU 304 in 109ms
- GET /api/public/elections 200 in 602ms
- POST /api/public/app-signup 200 in 811ms
- POST /api/public/app-signup 200 in 871ms
- POST /api/public/app-signup 200 in 437ms
- GET /api/public/app-data?year=2026&type=UTGSU 200 in 1357ms
- GET /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 404 in 725ms
-prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
-prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
-prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
+ ✓ Compiled /api/voter/ballots in 28.1s (10948 modules)
+ OPTIONS /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 204 in 34324ms
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 11.6s (11035 modules)
+ GET /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 404 in 15823ms
+ GET /admin 500 in 65999ms
+[?25h

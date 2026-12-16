@@ -67,6 +67,18 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+
+  /*
+   * Radix Dialog / remove-scroll hides the scrollbar and injects padding-right.
+   * We already reserve the gutter on html, so that padding double-counts and the
+   * page jumps sideways when a modal opens/closes. Keep the lock, drop the pad.
+   */
+  body[data-scroll-locked],
+  html body[data-scroll-locked] {
+    --removed-body-scroll-bar-size: 0px !important;
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
 }
 
 @layer utilities {
@@ -126,4 +138,49 @@
     stroke-width: unset !important;
   }
 
+}
+
+/* —— Admin toasts (Sonner + AdminToastCard) —— */
+.ew-admin-toast-host {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.ew-admin-toast-enter {
+  animation: ew-toast-in 200ms ease-out both;
+}
+
+.ew-admin-toast-leave {
+  animation: ew-toast-out 150ms ease-in both;
+}
+
+@keyframes ew-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ew-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ew-admin-toast-enter,
+  .ew-admin-toast-leave {
+    animation: none !important;
+  }
 }

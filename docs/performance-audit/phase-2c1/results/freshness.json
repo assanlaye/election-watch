@@ -1,0 +1,26 @@
+{
+  "kind": "PHASE_2C1_FRESHNESS",
+  "generatedAt": "2026-12-16T13:50:00.000Z",
+  "note": "Primary delay decomposition uses Phase 2B.1 measured propagation (identical interval/TTL/fresh semantics). Single-flight does not change those constants.",
+  "pollIntervalMs": 6000,
+  "cacheTtlMs": 8000,
+  "expectedWorstCaseMs": 14000,
+  "phase2b1Observed": {
+    "voterFreshMedianMs": 249.89,
+    "otherViewerWorstMs": 8263.08,
+    "otherViewerMedianMs": 8165.05,
+    "source": "docs/performance-audit/phase-2b1/results/propagation.json"
+  },
+  "components": {
+    "waitNextPollMs": 6000,
+    "waitCacheExpiryMs": 8000,
+    "forcedFreshUpdatesSharedCache": false,
+    "evidence": "aggregateLiveTallies({bypassCache:true}) returns load() without cacheSet; app-data fresh skips cacheGetOrSet",
+    "invalidationTriggers": [
+      "cacheDel('app-data:') and cacheDel('tallies:') on ballot cast",
+      "TTL expiry 8s / 4s"
+    ]
+  },
+  "singleFlightEffect": "Reduces expiry stampede latency spikes; does not reduce poll interval or TTL, so other-viewer worst-case bound remains ≈ poll+TTL unless Phase 2C.2 adds wakeups.",
+  "twoSecondTargetAchievableWithCurrentIntervals": false
+}

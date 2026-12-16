@@ -1,29 +1,33 @@
 "use client";
 
-import { Toaster as Sonner, toast } from "sonner";
+import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
+/**
+ * Admin notification host — bottom-right stack, pause on hover.
+ * Visual chrome lives in AdminToastCard (via adminToast.*).
+ */
 export function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
       theme="light"
-      className="toaster group"
+      position="bottom-right"
+      gap={12}
+      visibleToasts={4}
+      expand={false}
+      closeButton={false}
+      richColors={false}
+      offset={20}
+      mobileOffset={16}
       toastOptions={{
+        unstyled: true,
         classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg data-[type=success]:!border-emerald-600 data-[type=success]:!bg-emerald-600 data-[type=success]:!text-white data-[type=error]:!border-red-600 data-[type=error]:!bg-red-600 data-[type=error]:!text-white",
-          description:
-            "group-[.toast]:text-foreground data-[type=success]:!text-amber-100 data-[type=error]:!text-white",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+          toast: "ew-admin-toast-host",
         },
       }}
+      className="toaster group"
       {...props}
     />
   );
 }
-
-export { toast };

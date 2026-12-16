@@ -1,0 +1,22 @@
+{
+  "kind": "PHASE_2C1_ENV",
+  "generatedAt": "2026-12-16T13:31:00.000Z",
+  "gitCommit": "a9690e60c49aaaa957b58138975a9580e79d4b76",
+  "phase2b1Runtime": "next dev (cold compile mixed into early benches)",
+  "phase2c1RuntimeAttempted": "next build → next start",
+  "phase2c1RuntimeUsed": "next dev -p 4010 with PERF_INSTRUMENT=1",
+  "productionBuildStatus": "FAILED on this Windows host (worker exit during compile; see build-raw.log)",
+  "BUILD_ID": "NOT_AVAILABLE (prod build did not complete)",
+  "node": "v22.23.2",
+  "next": "15.5.28",
+  "prisma": "6.16.2",
+  "database": "postgresql://postgres@127.0.0.1:55433/election_watch_perf (portable PG 16.4)",
+  "dataset": "PERF-C-UTGSU 2088 (~8k+ ballots synthetic)",
+  "hardware": "Windows, ~16 GB RAM, local CPU",
+  "appProcesses": 1,
+  "connection_limit": 10,
+  "pollIntervalMs": 6000,
+  "appDataTtlMs": 8000,
+  "tallyTtlMs": 4000,
+  "coldCompileNote": "next dev compiles routes on first request; Phase 2C.1 benches warm routes before measured runs and separate cold_cache vs warm phases"
+}

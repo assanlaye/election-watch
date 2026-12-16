@@ -54,7 +54,6 @@ export const positions = [
   "Gender & Health Minister",
   "Sports Minister",
   "Auditor General",
-  "Justice Minister",
 ];
 
 export const candidates: Candidate[] = [
