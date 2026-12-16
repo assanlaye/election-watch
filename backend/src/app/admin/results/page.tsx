@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ICON_STROKE } from "@/lib/iconography";
 import { useSearchParams } from "next/navigation";
 import {
   Bar,
@@ -9,18 +10,23 @@ import {
   Cell,
   Pie,
   PieChart,
-  PolarAngleAxis,
-  PolarGrid,
-  Radar,
-  RadarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3, ChartPie, Columns3, Radar as RadarIcon } from "lucide-react";
+import type { PieLabelRenderProps } from "recharts";
+import {
+  ChartBar,
+  ChartBarHorizontal,
+  ChartDonut,
+} from "@phosphor-icons/react";
 
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  SIDEBAR_ICON_WEIGHT,
+  type SidebarIconComponent,
+} from "@/components/icons/SidebarIcon";
 import { api } from "@/lib/adminClient";
 import { cn } from "@/lib/utils";
 import {
@@ -77,7 +83,7 @@ type LiveResponse = {
   };
 };
 
-type ChartView = "bars" | "compare" | "donut" | "radar";
+type ChartView = "bars" | "compare" | "donut";
 
 const INDEPENDENT_COLORS = [
   "#facc15",
@@ -100,12 +106,11 @@ const INDEPENDENT_COLOR_MAP: Record<string, string> = {
 const CHART_VIEWS: {
   id: ChartView;
   label: string;
-  icon: typeof BarChart3;
+  icon: SidebarIconComponent;
 }[] = [
-  { id: "bars", label: "Race bars", icon: BarChart3 },
-  { id: "compare", label: "Compare", icon: Columns3 },
-  { id: "donut", label: "Donut", icon: ChartPie },
-  { id: "radar", label: "Radar", icon: RadarIcon },
+  { id: "bars", label: "Race bars", icon: ChartBarHorizontal },
+  { id: "compare", label: "Compare", icon: ChartBar },
+  { id: "donut", label: "Donut", icon: ChartDonut },
 ];
 
 function fadeGradient(hex: string) {
@@ -158,14 +163,223 @@ function getCandidateBarGradient(
   return fadeGradient(getCandidateColor(candidate, positionCandidates));
 }
 
+function pickTopCampCandidate(
+  peers: ResultCandidate[],
+  party: string,
+): ResultCandidate | null {
+  return (
+    [...peers]
+      .filter((c) => (c.party || "").trim() === party)
+      .sort((a, b) => b.votes - a.votes)[0] ?? null
+  );
+}
+
+function initialsFromName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
+function CandidateFace({
+  name,
+  photo,
+  ringColor,
+  size = 32,
+}: {
+  name: string;
+  photo?: string | null;
+  ringColor: string;
+  size?: number;
+}) {
+  const initials = initialsFromName(name);
+  return photo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={photo}
+      alt=""
+      className="shrink-0 rounded-full object-cover border-2 bg-white"
+      style={{ width: size, height: size, borderColor: ringColor }}
+      title={name}
+    />
+  ) : (
+    <span
+      className="grid shrink-0 place-content-center rounded-full border-2 border-white text-[10px] font-bold text-white"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: ringColor,
+      }}
+      title={name}
+    >
+      {initials}
+    </span>
+  );
+}
+
+/** In-slice % labels — white figures with a soft shadow, like the reference donut. */
+function DonutSlicePercentLabel(props: PieLabelRenderProps) {
+  const { cx, cy, midAngle, innerRadius, outerRadius, percent } = props;
+  if (
+    cx == null ||
+    cy == null ||
+    midAngle == null ||
+    innerRadius == null ||
+    outerRadius == null ||
+    percent == null ||
+    percent < 0.06
+  ) {
+    return null;
+  }
+  const radius =
+    Number(innerRadius) + (Number(outerRadius) - Number(innerRadius)) * 0.5;
+  const rad = (-Number(midAngle) * Math.PI) / 180;
+  const x = Number(cx) + radius * Math.cos(rad);
+  const y = Number(cy) + radius * Math.sin(rad);
+  return (
+    <text
+      x={x}
+      y={y}
+      fill="#ffffff"
+      textAnchor="middle"
+      dominantBaseline="central"
+      style={{
+        fontSize: 13,
+        fontWeight: 700,
+        letterSpacing: 0.2,
+        paintOrder: "stroke",
+        stroke: "rgba(15, 23, 42, 0.35)",
+        strokeWidth: 2.5,
+      }}
+    >
+      {(percent * 100).toFixed(1)}%
+    </text>
+  );
+}
+
+type CompareBarShapeProps = {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fill?: string;
+  payload?: Record<string, unknown>;
+  dataKey?: string;
+  /** Which camp this series represents — resolves photo fields on the row. */
+  side: "left" | "right";
+  ringColor: string;
+};
+
+/** Rounded column + candidate portrait centered on the bar crown. */
+function CompareBarWithPhoto(props: CompareBarShapeProps) {
+  const x = Number(props.x) || 0;
+  const y = Number(props.y) || 0;
+  const width = Math.max(0, Number(props.width) || 0);
+  const height = Math.max(0, Number(props.height) || 0);
+  const fill = props.fill || "#162B5A";
+  const payload = props.payload || {};
+  const photo =
+    props.side === "left"
+      ? (payload.leftPhoto as string | null | undefined)
+      : (payload.rightPhoto as string | null | undefined);
+  const initials =
+    props.side === "left"
+      ? String(payload.leftInitials || "?")
+      : String(payload.rightInitials || "?");
+  const name =
+    props.side === "left"
+      ? String(payload.leftName || "")
+      : String(payload.rightName || "");
+
+  const avatar = Math.min(30, Math.max(20, width + 6));
+  const gap = 10; // clear air between bar crown and portrait
+  const cx = x + width / 2;
+  const cy = y - avatar / 2 - gap;
+  const clipId = `bar-photo-${props.side}-${String(payload.fullPosition || payload.position || "x").replace(/\W+/g, "-")}-${Math.round(x)}`;
+  const radius = Math.min(6, width / 2);
+
+  return (
+    <g>
+      <path
+        d={`
+          M${x},${y + height}
+          L${x},${y + radius}
+          Q${x},${y} ${x + radius},${y}
+          L${x + width - radius},${y}
+          Q${x + width},${y} ${x + width},${y + radius}
+          L${x + width},${y + height}
+          Z
+        `}
+        fill={fill}
+      />
+      {height > 2 || (Number(payload[props.dataKey || ""]) || 0) > 0 ? (
+        <g>
+          <defs>
+            <clipPath id={clipId}>
+              <circle cx={cx} cy={cy} r={avatar / 2} />
+            </clipPath>
+          </defs>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={avatar / 2 + 1.5}
+            fill="#ffffff"
+            stroke={props.ringColor}
+            strokeWidth={2}
+          />
+          {photo ? (
+            <image
+              href={photo}
+              x={cx - avatar / 2}
+              y={cy - avatar / 2}
+              width={avatar}
+              height={avatar}
+              clipPath={`url(#${clipId})`}
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <title>{name}</title>
+            </image>
+          ) : (
+            <>
+              <circle cx={cx} cy={cy} r={avatar / 2} fill={props.ringColor} />
+              <text
+                x={cx}
+                y={cy + 1}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="#ffffff"
+                fontSize={avatar > 24 ? 10 : 8}
+                fontWeight={700}
+                fontFamily="Manrope, system-ui, sans-serif"
+              >
+                {initials}
+              </text>
+            </>
+          )}
+        </g>
+      ) : null}
+    </g>
+  );
+}
+
 function ChartTooltipBox({
   active,
   payload,
   label,
+  leftParty,
+  rightParty,
 }: {
   active?: boolean;
-  payload?: Array<{ name?: string; value?: number; color?: string; payload?: Record<string, unknown> }>;
+  payload?: Array<{
+    name?: string;
+    value?: number;
+    color?: string;
+    dataKey?: string;
+    payload?: Record<string, unknown>;
+  }>;
   label?: string;
+  leftParty?: string;
+  rightParty?: string;
 }) {
   if (!active || !payload?.length) return null;
   return (
@@ -173,16 +387,54 @@ function ChartTooltipBox({
       {label ? (
         <p className="mb-1 text-xs font-bold text-muted-foreground">{label}</p>
       ) : null}
-      <div className="space-y-1">
-        {payload.map((item, i) => (
-          <p
-            key={`${item.name}-${i}`}
-            className="text-sm font-semibold tabular-nums"
-            style={{ color: item.color || "#162B5A" }}
-          >
-            {item.name}: {(item.value ?? 0).toLocaleString()}
-          </p>
-        ))}
+      <div className="space-y-1.5">
+        {payload.map((item, i) => {
+          const row = item.payload || {};
+          const key = String(item.dataKey ?? item.name ?? "");
+          const seriesIsLeft = key === leftParty;
+          const seriesIsRight = key === rightParty;
+          const who = seriesIsLeft
+            ? String(row.leftName || item.name)
+            : seriesIsRight
+              ? String(row.rightName || item.name)
+              : item.name;
+          const photo = seriesIsLeft
+            ? (row.leftPhoto as string | null)
+            : seriesIsRight
+              ? (row.rightPhoto as string | null)
+              : null;
+          const initials = seriesIsLeft
+            ? String(row.leftInitials || "?")
+            : seriesIsRight
+              ? String(row.rightInitials || "?")
+              : "?";
+
+          return (
+            <div key={`${item.name}-${i}`} className="flex items-center gap-2">
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photo}
+                  alt=""
+                  className="h-6 w-6 rounded-full object-cover ring-1 ring-border"
+                />
+              ) : (
+                <span
+                  className="grid h-6 w-6 place-content-center rounded-full text-[9px] font-bold text-white"
+                  style={{ backgroundColor: item.color || "#162B5A" }}
+                >
+                  {initials}
+                </span>
+              )}
+              <p
+                className="text-sm font-semibold tabular-nums"
+                style={{ color: item.color || "#162B5A" }}
+              >
+                {who}: {(item.value ?? 0).toLocaleString()}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -261,13 +513,7 @@ export default function AdminResultsPage() {
       ? orderedPositions
       : orderedPositions.filter((p) => p === selectedPosition);
 
-  const chartCandidates = useMemo(() => {
-    const all = data?.live.candidates ?? [];
-    if (selectedPosition === "all") return all;
-    return all.filter((c) => c.position === selectedPosition);
-  }, [data?.live.candidates, selectedPosition]);
-
-  /** Top two camps for compare/radar (UTGSU / ITCA / association slates). */
+  /** Top two camps for compare charts (UTGSU / ITCA / association slates). */
   const campPair = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of data?.live.candidates ?? []) {
@@ -308,6 +554,8 @@ export default function AdminResultsPage() {
         const peers = (data?.live.candidates ?? []).filter(
           (c) => c.position === position,
         );
+        const leftCand = pickTopCampCandidate(peers, campPair.left);
+        const rightCand = pickTopCampCandidate(peers, campPair.right);
         const leftVotes = peers
           .filter((c) => c.party === campPair.left)
           .reduce((s, c) => s + c.votes, 0);
@@ -319,6 +567,12 @@ export default function AdminResultsPage() {
           fullPosition: position,
           [campPair.left]: leftVotes,
           [campPair.right]: rightVotes,
+          leftPhoto: leftCand?.photo || null,
+          rightPhoto: rightCand?.photo || null,
+          leftName: leftCand?.name || campPair.left,
+          rightName: rightCand?.name || campPair.right,
+          leftInitials: initialsFromName(leftCand?.name || campPair.left),
+          rightInitials: initialsFromName(rightCand?.name || campPair.right),
         };
       });
   }, [
@@ -329,42 +583,51 @@ export default function AdminResultsPage() {
     selectedPosition,
   ]);
 
-  const donutData = useMemo(() => {
-    const source =
+  const donutSections = useMemo(() => {
+    const positions =
       selectedPosition === "all"
-        ? (data?.live.candidates ?? []).filter((c) => c.position === "President")
-        : chartCandidates;
-    const peers = source.length ? source : chartCandidates;
-    return [...peers]
-      .sort((a, b) => b.votes - a.votes)
-      .map((c) => ({
-        id: c.id,
-        name: shortName(c.name),
-        fullName: c.name,
-        votes: c.votes,
-        fill: getCandidateColor(c, peers),
-        party: c.party || "Independent",
-      }));
-  }, [chartCandidates, data?.live.candidates, selectedPosition]);
+        ? orderedPositions
+        : orderedPositions.filter((p) => p === selectedPosition);
+    const all = data?.live.candidates ?? [];
+    return positions
+      .map((position) => {
+        const peers = all
+          .filter((c) => c.position === position)
+          .sort((a, b) => b.votes - a.votes);
+        return {
+          position,
+          title:
+            selectedPosition === "all"
+              ? `${position} race share`
+              : `${position} share`,
+          data: peers.map((c) => ({
+            id: c.id,
+            name: shortName(c.name),
+            fullName: c.name,
+            votes: c.votes,
+            fill: getCandidateColor(c, peers),
+            party: c.party || "Independent",
+            photo: c.photo || null,
+          })),
+        };
+      })
+      .filter((section) => section.data.length > 0);
+  }, [
+    data?.live.candidates,
+    orderedPositions,
+    selectedPosition,
+  ]);
 
-  const radarData = useMemo(() => {
-    return orderedPositions.map((position) => {
-      const peers = (data?.live.candidates ?? []).filter(
-        (c) => c.position === position,
-      );
-      const leftVotes = peers
-        .filter((c) => c.party === campPair.left)
-        .reduce((s, c) => s + c.votes, 0);
-      const rightVotes = peers
-        .filter((c) => c.party === campPair.right)
-        .reduce((s, c) => s + c.votes, 0);
-      return {
-        position: shortPosition(position),
-        [campPair.left]: leftVotes,
-        [campPair.right]: rightVotes,
-      };
-    });
-  }, [campPair.left, campPair.right, data?.live.candidates, orderedPositions]);
+  /** Face of each camp for compare legends (prefer President). */
+  const campFaces = useMemo(() => {
+    const all = data?.live.candidates ?? [];
+    const presidents = all.filter((c) => c.position === "President");
+    const pool = presidents.length ? presidents : all;
+    return {
+      left: pickTopCampCandidate(pool, campPair.left),
+      right: pickTopCampCandidate(pool, campPair.right),
+    };
+  }, [campPair.left, campPair.right, data?.live.candidates]);
 
   const animationKey = `${electionId}-${selectedPosition}-${selectedStation}-${chartView}-${data?.live.recordedTotalVotes ?? 0}`;
 
@@ -447,7 +710,7 @@ export default function AdminResultsPage() {
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <Icon size={16} strokeWidth={2.25} />
+                    <Icon size={18} weight={SIDEBAR_ICON_WEIGHT} />
                   </button>
                 );
               })}
@@ -463,28 +726,34 @@ export default function AdminResultsPage() {
                   </h2>
                 </div>
                 <div className="flex gap-3 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: campPair.leftColor }}
+                  <span className="inline-flex items-center gap-2">
+                    <CandidateFace
+                      name={campFaces.left?.name || campPair.left}
+                      photo={campFaces.left?.photo}
+                      ringColor={campPair.leftColor}
+                      size={28}
                     />
                     {campPair.left}
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: campPair.rightColor }}
+                  <span className="inline-flex items-center gap-2">
+                    <CandidateFace
+                      name={campFaces.right?.name || campPair.right}
+                      photo={campFaces.right?.photo}
+                      ringColor={campPair.rightColor}
+                      size={28}
                     />
                     {campPair.right}
                   </span>
                 </div>
               </div>
-              <div className="h-[360px] w-full">
+              <div className="h-[400px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     key={animationKey}
                     data={compareData}
-                    margin={{ top: 8, right: 8, left: 0, bottom: 48 }}
+                    margin={{ top: 44, right: 8, left: 0, bottom: 48 }}
+                    barCategoryGap="18%"
+                    barGap={6}
                   >
                     <defs>
                       <linearGradient id="campLeftGrad" x1="0" y1="0" x2="0" y2="1">
@@ -512,24 +781,44 @@ export default function AdminResultsPage() {
                       tickLine={false}
                       axisLine={false}
                     />
-                    <Tooltip content={<ChartTooltipBox />} cursor={{ fill: "rgba(22,43,90,0.04)" }} />
+                    <Tooltip
+                      content={
+                        <ChartTooltipBox
+                          leftParty={campPair.left}
+                          rightParty={campPair.right}
+                        />
+                      }
+                      cursor={{ fill: "rgba(22,43,90,0.04)" }}
+                    />
                     <Bar
                       dataKey={campPair.left}
                       fill="url(#campLeftGrad)"
-                      radius={[6, 6, 0, 0]}
                       isAnimationActive
                       animationBegin={80}
                       animationDuration={1100}
                       animationEasing="ease-out"
+                      shape={(barProps) => (
+                        <CompareBarWithPhoto
+                          {...barProps}
+                          side="left"
+                          ringColor={campPair.leftColor}
+                        />
+                      )}
                     />
                     <Bar
                       dataKey={campPair.right}
                       fill="url(#campRightGrad)"
-                      radius={[6, 6, 0, 0]}
                       isAnimationActive
                       animationBegin={220}
                       animationDuration={1100}
                       animationEasing="ease-out"
+                      shape={(barProps) => (
+                        <CompareBarWithPhoto
+                          {...barProps}
+                          side="right"
+                          ringColor={campPair.rightColor}
+                        />
+                      )}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -538,174 +827,152 @@ export default function AdminResultsPage() {
           ) : null}
 
           {chartView === "donut" ? (
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-5">
-              <div className="mb-3">
-                <h2 className="text-lg font-bold text-election-navy">
-                  {selectedPosition === "all"
-                    ? "President race share"
-                    : `${selectedPosition} share`}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                    Hover a slice to see exact vote counts
-                </p>
-              </div>
-              <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-                <div className="h-[340px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart key={animationKey}>
-                      <Pie
-                        data={donutData}
-                        dataKey="votes"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={72}
-                        outerRadius={118}
-                        paddingAngle={2}
-                        isAnimationActive
-                        animationBegin={60}
-                        animationDuration={1200}
-                        animationEasing="ease-out"
-                      >
-                        {donutData.map((entry) => (
-                          <Cell
-                            key={entry.id}
-                            fill={entry.fill}
-                            stroke="#fff"
-                            strokeWidth={2}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (!active || !payload?.length) return null;
-                          const row = payload[0]?.payload as {
-                            fullName?: string;
-                            votes?: number;
-                            party?: string;
-                          };
-                          return (
-                            <div className="rounded-xl border border-border bg-card px-3 py-2 shadow-soft">
-                              <p className="text-sm font-bold">
-                                {row.fullName}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {row.party}
-                              </p>
-                              <p className="mt-1 text-sm font-extrabold tabular-nums text-election-navy">
-                                {(row.votes ?? 0).toLocaleString()} votes
-                              </p>
-                            </div>
-                          );
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="flex flex-col justify-center gap-2.5">
-                  {donutData.map((entry, i) => {
-                    const total = donutData.reduce((s, d) => s + d.votes, 0);
-                    const pct = total
-                      ? Math.round((entry.votes / total) * 1000) / 10
-                      : 0;
-                    return (
-                      <div
-                        key={entry.id}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2.5"
-                        style={{
-                          animation: barsReady
-                            ? `fadeRise 500ms ease-out ${i * 70}ms both`
-                            : undefined,
-                        }}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className="h-3 w-3 shrink-0 rounded-sm"
-                            style={{ backgroundColor: entry.fill }}
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-bold">
-                              {entry.fullName}
+            donutSections.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+                No candidates for this filter yet.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {donutSections.map((section) => {
+                  const sectionTotal = section.data.reduce(
+                    (s, d) => s + d.votes,
+                    0,
+                  );
+                  return (
+                    <section
+                      key={section.position}
+                      className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-5"
+                    >
+                      <div className="mb-3">
+                        <h2 className="text-lg font-bold text-election-navy">
+                          {section.title}
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          Hover a slice to see exact vote counts
+                        </p>
+                      </div>
+                      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+                        <div className="relative h-[340px] w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart
+                              key={`${animationKey}-${section.position}`}
+                            >
+                              <Pie
+                                data={section.data}
+                                dataKey="votes"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={78}
+                                outerRadius={124}
+                                paddingAngle={2}
+                                isAnimationActive
+                                animationBegin={60}
+                                animationDuration={1200}
+                                animationEasing="ease-out"
+                                label={DonutSlicePercentLabel}
+                                labelLine={false}
+                              >
+                                {section.data.map((entry) => (
+                                  <Cell
+                                    key={entry.id}
+                                    fill={entry.fill}
+                                    stroke="#fff"
+                                    strokeWidth={2}
+                                  />
+                                ))}
+                              </Pie>
+                              <Tooltip
+                                content={({ active, payload }) => {
+                                  if (!active || !payload?.length) return null;
+                                  const row = payload[0]?.payload as {
+                                    fullName?: string;
+                                    votes?: number;
+                                    party?: string;
+                                    photo?: string | null;
+                                    fill?: string;
+                                  };
+                                  return (
+                                    <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2 shadow-soft">
+                                      <CandidateFace
+                                        name={row.fullName || "?"}
+                                        photo={row.photo}
+                                        ringColor={row.fill || "#162B5A"}
+                                        size={36}
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-bold">
+                                          {row.fullName}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                          {row.party}
+                                        </p>
+                                        <p className="mt-0.5 text-sm font-extrabold tabular-nums text-election-navy">
+                                          {(row.votes ?? 0).toLocaleString()}{" "}
+                                          votes
+                                        </p>
+                                      </div>
+                                    </div>
+                                  );
+                                }}
+                              />
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                            <p className="text-[13px] font-medium tracking-wide text-muted-foreground">
+                              Total votes
                             </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {entry.party}
+                            <p className="mt-0.5 text-3xl font-bold tabular-nums tracking-tight text-slate-500">
+                              {sectionTotal.toLocaleString()}
                             </p>
                           </div>
                         </div>
-                        <p className="shrink-0 text-sm font-extrabold tabular-nums">
-                          {pct}%
-                        </p>
+                        <div className="flex flex-col justify-center gap-2.5">
+                          {section.data.map((entry, i) => {
+                            const pct = sectionTotal
+                              ? Math.round(
+                                  (entry.votes / sectionTotal) * 1000,
+                                ) / 10
+                              : 0;
+                            return (
+                              <div
+                                key={entry.id}
+                                className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2.5"
+                                style={{
+                                  animation: barsReady
+                                    ? `fadeRise 500ms ease-out ${i * 70}ms both`
+                                    : undefined,
+                                }}
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <CandidateFace
+                                    name={entry.fullName}
+                                    photo={entry.photo}
+                                    ringColor={entry.fill}
+                                    size={32}
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-bold">
+                                      {entry.fullName}
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {entry.party}
+                                    </p>
+                                  </div>
+                                </div>
+                                <p className="shrink-0 text-sm font-extrabold tabular-nums">
+                                  {pct}%
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </section>
+                  );
+                })}
               </div>
-            </section>
-          ) : null}
-
-          {chartView === "radar" ? (
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-5">
-              <div className="mb-3 flex items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-election-navy">
-                    Strength by position
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Radar compare across the full ballot
-                  </p>
-                </div>
-                <div className="flex gap-3 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: campPair.leftColor }}
-                    />
-                    {campPair.left}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: campPair.rightColor }}
-                    />
-                    {campPair.right}
-                  </span>
-                </div>
-              </div>
-              <div className="h-[400px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart key={animationKey} data={radarData} cx="50%" cy="50%" outerRadius="72%">
-                    <PolarGrid stroke="#E5E7EB" />
-                    <PolarAngleAxis
-                      dataKey="position"
-                      tick={{ fontSize: 11, fill: "#6B7280" }}
-                    />
-                    <Radar
-                      name={campPair.left}
-                      dataKey={campPair.left}
-                      stroke={campPair.leftColor}
-                      fill={campPair.leftColor}
-                      fillOpacity={0.28}
-                      isAnimationActive
-                      animationBegin={100}
-                      animationDuration={1300}
-                      animationEasing="ease-out"
-                    />
-                    <Radar
-                      name={campPair.right}
-                      dataKey={campPair.right}
-                      stroke={campPair.rightColor}
-                      fill={campPair.rightColor}
-                      fillOpacity={0.22}
-                      isAnimationActive
-                      animationBegin={260}
-                      animationDuration={1300}
-                      animationEasing="ease-out"
-                    />
-                    <Tooltip content={<ChartTooltipBox />} />
-                  </RadarChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
+            )
           ) : null}
 
           {chartView === "bars" ? (
@@ -760,9 +1027,13 @@ export default function AdminResultsPage() {
                               positionCandidates,
                             );
 
+                            const ring =
+                              getCandidateColor(candidate, positionCandidates);
+                            const initials = initialsFromName(candidate.name);
+
                             return (
                               <div key={candidate.id} className="space-y-1.5">
-                                <div className="flex items-baseline justify-between gap-3">
+                                <div className="flex items-baseline justify-between gap-3 pl-11">
                                   <p className="truncate text-sm font-bold text-foreground">
                                     {candidate.name}
                                   </p>
@@ -771,6 +1042,25 @@ export default function AdminResultsPage() {
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-2.5">
+                                  {candidate.photo ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={candidate.photo}
+                                      alt=""
+                                      className="h-8 w-8 shrink-0 rounded-full object-cover border-2 bg-white"
+                                      style={{ borderColor: ring }}
+                                      title={candidate.name}
+                                    />
+                                  ) : (
+                                    <span
+                                      className="grid h-8 w-8 shrink-0 place-content-center rounded-full border-2 border-white text-[10px] font-bold text-white"
+                                      style={{ backgroundColor: ring }}
+                                      title={candidate.name}
+                                    >
+                                      {initials}
+                                    </span>
+                                  )}
+                                  {/* Clear gap between portrait and bar fill */}
                                   <div className="h-4 min-w-0 flex-1 overflow-hidden rounded-none bg-muted/40">
                                     <div
                                       className="h-full rounded-none"

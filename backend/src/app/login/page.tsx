@@ -92,6 +92,7 @@ export default function LoginPage() {
           variant="app"
           label="Password"
           type="password"
+          passwordToggle
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"

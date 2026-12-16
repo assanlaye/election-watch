@@ -1,0 +1,128 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-HO-07}
+\renewcommand{\ewDocShortTitle}{Project Handover Report}
+\renewcommand{\ewDocTitle}{Project Completion and Handover Report}
+\renewcommand{\ewDocSubtitle}{Deliverables, Status, Checklists, and Acceptance Form}
+\renewcommand{\ewDocVersion}{1.0}
+\renewcommand{\ewDocStatus}{Draft --- Pending formal acceptance}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering}
+\renewcommand{\ewDocReviewer}{Pending client / supervisor}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+\ewdisclaimer
+
+\section{Executive Summary}
+Election Watch is a multi-client campus election platform delivering a student Expo application, a Next.js API with IEC admin console, shared election rules, and an optional marketing site. Electronic voting and controlled result publication are implemented. Physical officer paper-submission intake is not part of the current API. Automated testing and formal certification remain open items.
+
+\section{Project Background}
+Developed to improve transparency and operational control for UTGSU and association elections through a unified digital stack.
+
+\section{Objectives and Achievements}
+\begin{tabularx}{\textwidth}{@{}Xcc@{}}
+\toprule
+\textbf{Objective} & \textbf{Target} & \textbf{Status} \\
+\midrule
+Student information app & Delivered & Achieved \\
+Electronic voting with auth & Delivered & Achieved \\
+IEC admin console & Delivered & Achieved \\
+Publish-gated public results & Delivered & Achieved \\
+Org-scoped admin access & Delivered & Achieved \\
+Physical submissions workflow & --- & Not in current release \\
+Automated QA suite & --- & Outstanding \\
+\bottomrule
+\end{tabularx}
+
+\section{Delivered Features}
+See EW-SRS-01 and EW-SDD-02 for full inventories. Headline capabilities: Clerk student auth, ballot casting, admin election lifecycle, live internal monitoring, publish releases, announcements approval path, audit logs, push plumbing (partial configuration-dependent).
+
+\section{Implementation Status}
+\begin{ewimpl}Core electronic election path.\end{ewimpl}
+\begin{ewpartial}Roster gating; push notifications; marketing waitlist/APK distribution.\end{ewpartial}
+\begin{ewplanned}Physical submissions; production roster mandate; CI/tests.\end{ewplanned}
+
+\section{Project Deliverables}
+\begin{itemize}[leftmargin=1.4em]
+  \item Source repositories / monorepo folders \texttt{app}, \texttt{backend}, \texttt{shared}, \texttt{web}
+  \item Documentation packages EW-SRS-01 through EW-LEG-09
+  \item Environment examples (\texttt{.env.example} files)
+\end{itemize}
+
+\section{Testing and Verification Status}
+No automated suite. Manual UAT catalogue in EW-QA-04 largely \textbf{Not Executed} at documentation time unless operators attach evidence.
+
+\section{Known Limitations}
+\begin{itemize}[leftmargin=1.4em]
+  \item No CI workflows in-repo.
+  \item JWT fallback secret risk if misconfigured.
+  \item PWA caching / Clerk web persistence quirks.
+  \item Documentation historically drifted (\texttt{docs/API.md}).
+\end{itemize}
+
+\section{Outstanding Issues}
+Track SEC findings from EW-SEC-03 and QA recommendations from EW-QA-04 as a backlog before high-stakes production use.
+
+\section{Source Code Handover Checklist}
+\begin{itemize}[leftmargin=1.4em]
+  \item[ ] Repository access granted to maintainers
+  \item[ ] Default branch and release tags identified
+  \item[ ] Secrets excluded from git history review
+  \item[ ] Lockfiles present and installable
+  \item[ ] README runbooks validated on clean machine
+\end{itemize}
+
+\section{System Access Handover Checklist}
+\begin{itemize}[leftmargin=1.4em]
+  \item[ ] Hosting dashboards (Vercel, Render, EAS)
+  \item[ ] Database console (Neon/Render)
+  \item[ ] Clerk production instance
+  \item[ ] DNS / custom domains
+  \item[ ] Admin accounts rotated from demo defaults
+\end{itemize}
+
+\section{Operational Responsibilities}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Role} & \textbf{Responsibility} \\
+\midrule
+IEC operators & Election configuration, publish decisions, announcement approval \\
+Platform maintainer & Deployments, secrets, DB backups, dependency updates \\
+Institutional IT & Network, email domain, device policies \\
+\bottomrule
+\end{tabularx}
+
+\section{Future Development Recommendations}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Introduce automated tests + CI.
+  \item Formalise Prisma migrations.
+  \item Complete production roster mode if IEC requires.
+  \item Independent security assessment.
+  \item Align all public docs with publish-gate behaviour.
+\end{enumerate}
+
+\section{Client Acceptance and Sign-off Form}
+\begin{ewwarn}
+Signing indicates receipt and review of deliverables, not certification of security or fitness for an unchecked production election.
+\end{ewwarn}
+
+\vspace{1em}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Client organisation & \rule{0pt}{16pt}\\[12pt]
+Representative name & \\[12pt]
+Role / title & \\[12pt]
+Date & \\[12pt]
+Signature & \\[18pt]
+Software custodian name & \\[12pt]
+Signature & \\[18pt]
+Comments / conditions & \\[24pt]
+\bottomrule
+\end{tabularx}
+
+\end{document}

@@ -1,0 +1,105 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-MSA-08}
+\renewcommand{\ewDocShortTitle}{Maintenance and Support Agreement}
+\renewcommand{\ewDocTitle}{Maintenance and Support Agreement}
+\renewcommand{\ewDocSubtitle}{DRAFT --- Requires Institutional and Legal Approval}
+\renewcommand{\ewDocVersion}{1.0-DRAFT}
+\renewcommand{\ewDocStatus}{Draft --- Not executed}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering (template)}
+\renewcommand{\ewDocReviewer}{Legal counsel required}
+\renewcommand{\ewDocClassification}{Draft Legal Instrument --- Not Binding Until Signed}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+
+\begin{ewwarn}
+\textbf{DRAFT ONLY.} This agreement is a template for negotiation. It has no legal force until reviewed by competent counsel and executed by authorised signatories of both parties. Placeholders appear in [brackets].
+\end{ewwarn}
+
+\section{Parties}
+This Maintenance and Support Agreement (``Agreement'') is proposed between:
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Provider:} [Software custodian / developer entity]
+  \item \textbf{Client:} [University / IEC / institutional body]
+\end{itemize}
+regarding the Election Watch software described in the handover documentation (``Software'').
+
+\section{Scope of Maintenance}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Defect correction for reproducible bugs in agreed environments.
+  \item Dependency updates required for security patches, within mutually agreed windows.
+  \item Assistance with deployment of approved releases.
+  \item Documentation updates for material behaviour changes.
+\end{enumerate}
+\textbf{Out of scope unless separately contracted:} new feature development, campaign operations staffing, on-site election-day manpower, third-party Clerk/hosting fee payment, formal certification audits.
+
+\section{Technical Support Responsibilities}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Provider} & Triage tickets; provide fixes or workarounds; advise on configuration. \\
+\textbf{Client} & Provide reproduction steps; maintain hosting credentials; appoint a technical contact; run UAT before elections. \\
+\bottomrule
+\end{tabularx}
+
+\section{Bug Reporting Procedures}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Client submits issue via [ticketing channel] including environment, steps, expected/actual behaviour, and sanitized logs.
+  \item Provider acknowledges within [X] business days.
+  \item Severity classification agreed (Critical / High / Medium / Low).
+\end{enumerate}
+
+\section{Software Updates}
+\begin{itemize}[leftmargin=1.4em]
+  \item Updates delivered via version control tags and deployment pipelines controlled by Client credentials unless otherwise agreed.
+  \item Client approves production promotion for election-critical periods (``change freeze'' windows).
+\end{itemize}
+
+\section{Incident Management}
+Critical incidents (voting unavailable during open election) escalate to [named contacts] with bridge call within [Y] hours. Post-incident review within [Z] business days.
+
+\section{Service Availability}
+Hosting availability depends on third-party platforms (e.g.\ Vercel, Render, Neon, Clerk). Provider does not warrant 100\% uptime of those services. Target response objectives are service levels, not penalties, unless a separate SLA schedule is attached.
+
+\section{Maintenance Responsibilities Matrix}
+\begin{tabularx}{\textwidth}{@{}lcc@{}}
+\toprule
+\textbf{Activity} & \textbf{Provider} & \textbf{Client} \\
+\midrule
+Application code fixes & Primary & Approve \\
+Infrastructure billing & --- & Primary \\
+Database backups & Advise & Primary ownership \\
+User administration (IEC accounts) & Advise & Primary \\
+Student support desk & --- & Primary \\
+\bottomrule
+\end{tabularx}
+
+\section{Agreement Limitations}
+\begin{itemize}[leftmargin=1.4em]
+  \item No warranty of uninterrupted or error-free operation.
+  \item No liability for election outcomes, candidate disputes, or institutional policy decisions.
+  \item Indirect damages excluded to the maximum extent permitted by applicable law.
+  \item Cap on liability: [amount / fees paid in prior 12 months], subject to counsel.
+\end{itemize}
+
+\section{Term and Termination}
+Initial term [12 months] commencing [date], renewable by written agreement. Either party may terminate for material breach after [30] days' notice and cure period.
+
+\section{Approval and Signature}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Provider authorised signatory & \\[16pt]
+Name / Title & \\[12pt]
+Date / Signature & \\[18pt]
+Client authorised signatory & \\[16pt]
+Name / Title & \\[12pt]
+Date / Signature & \\[18pt]
+\bottomrule
+\end{tabularx}
+
+\end{document}

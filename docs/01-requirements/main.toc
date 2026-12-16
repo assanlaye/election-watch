@@ -1,0 +1,25 @@
+\contentsline {section}{Document Control}{2}{Doc-Start}%
+\contentsline {section}{\numberline {1}Introduction}{4}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Purpose}{4}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Scope}{4}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Definitions}{5}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}References}{5}{subsection.1.4}%
+\contentsline {section}{\numberline {2}Project Background and Problem Statement}{5}{section.2}%
+\contentsline {section}{\numberline {3}Objectives}{5}{section.3}%
+\contentsline {section}{\numberline {4}Stakeholders and User Roles}{5}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Stakeholders}{6}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Implemented roles}{6}{subsection.4.2}%
+\contentsline {section}{\numberline {5}Functional Requirements}{6}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Student application}{6}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Admin / API}{7}{subsection.5.2}%
+\contentsline {section}{\numberline {6}Non-Functional Requirements}{7}{section.6}%
+\contentsline {section}{\numberline {7}Business Rules}{7}{section.7}%
+\contentsline {section}{\numberline {8}System Constraints}{8}{section.8}%
+\contentsline {section}{\numberline {9}Use Cases}{8}{section.9}%
+\contentsline {subsection}{\numberline {9.1}UC-01 Student casts ballot}{8}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}UC-02 Admin publishes results}{8}{subsection.9.2}%
+\contentsline {subsection}{\numberline {9.3}UC-03 Admin configures election}{8}{subsection.9.3}%
+\contentsline {section}{\numberline {10}Acceptance Criteria (implementation-based)}{8}{section.10}%
+\contentsline {section}{\numberline {11}Requirements Traceability Matrix}{9}{section.11}%
+\contentsline {section}{\numberline {12}Assumptions and Dependencies}{9}{section.12}%
+\contentsline {section}{\numberline {A}Glossary of Source Paths}{9}{appendix.A}%

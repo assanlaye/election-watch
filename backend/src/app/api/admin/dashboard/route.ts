@@ -28,6 +28,17 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const electionId = url.searchParams.get("electionId");
   const unit = url.searchParams.get("unit") || url.searchParams.get("type");
+  const hoursRaw = url.searchParams.get("hours");
+  const hoursParsed = hoursRaw ? Number(hoursRaw) : NaN;
+  const hours =
+    Number.isFinite(hoursParsed) &&
+    hoursParsed > 0 &&
+    [2, 4, 8, 24].includes(hoursParsed)
+      ? hoursParsed
+      : null;
+  const since = hours
+    ? new Date(Date.now() - hours * 60 * 60 * 1000)
+    : null;
 
   const election = await findScopedElection(ctx, { electionId, type: unit });
   if (!election || !electionInScope(election, ctx)) {
@@ -38,7 +49,7 @@ export async function GET(req: NextRequest) {
   }
 
   const payload = await cacheGetOrSet(
-    `dashboard:${election.id}:${ctx.userId}`,
+    `dashboard:${election.id}:${ctx.userId}:h${hours ?? "all"}`,
     5_000,
     async () => {
       const full = await findElectionForPublic({
@@ -48,9 +59,12 @@ export async function GET(req: NextRequest) {
       });
       if (!full) return null;
 
-      const [live, release, pendingAnnouncements, recentAudit] =
+      const [live, windowed, release, pendingAnnouncements, recentAudit] =
         await Promise.all([
           aggregateLiveTallies(full.id),
+          since
+            ? aggregateLiveTallies(full.id, { since })
+            : Promise.resolve(null),
           latestRelease(full.id),
           prisma.announcement.count({
             where: { electionId: full.id, approvalStatus: "pending" },
@@ -76,7 +90,10 @@ export async function GET(req: NextRequest) {
           })(),
         ]);
 
-      const projection = projectUserAppData(full, live, { published: true });
+      const candidateTallies = windowed ?? live;
+      const projection = projectUserAppData(full, candidateTallies, {
+        published: true,
+      });
 
       return {
         election: {
@@ -95,6 +112,7 @@ export async function GET(req: NextRequest) {
           activeUnitCode: full.type || full.title,
         },
         metrics: {
+          // Always all-time — time chips only affect the candidate table.
           recordedTotalVotes: live.ballotCount,
           publishedVotes: release?.ballotCount ?? 0,
           recordedInvalidVotes: 0,
@@ -105,6 +123,7 @@ export async function GET(req: NextRequest) {
           candidateCount: projection.candidates.length,
           stationCount: full.stations.length,
         },
+        rangeHours: hours,
         topCandidates: [...projection.candidates]
           .sort((a, b) => b.votes - a.votes)
           .map((c) => ({
@@ -115,8 +134,9 @@ export async function GET(req: NextRequest) {
             photo: resolveCandidatePhotoUrl(c.name, c.photo) ?? c.photo,
             votes: c.votes,
             share:
-              live.ballotCount > 0
-                ? Math.round((c.votes / live.ballotCount) * 1000) / 10
+              candidateTallies.ballotCount > 0
+                ? Math.round((c.votes / candidateTallies.ballotCount) * 1000) /
+                  10
                 : 0,
           })),
         recentAudit,

@@ -305,8 +305,10 @@ export default function SignInScreen() {
     setLocalError(null);
     const parsed = parseStudentName(fullName);
     const mat = normalizeMatNumber(matNumber);
+    // Always strip +clerk_test aliases first — production must hit the real inbox.
     const baseAddress = toProductionEmail(email);
-    // Dev (pk_test_): use Clerk test inbox — no real email; OTP is always 424242.
+    // Dev (pk_test_) only: Clerk test inbox — no real email; OTP is always 424242.
+    // Production (pk_live_): real @utg.edu.gm delivery.
     const address = isClerkTestInstance()
       ? toClerkTestEmail(baseAddress)
       : baseAddress;
@@ -444,7 +446,7 @@ export default function SignInScreen() {
             </View>
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_800ExtraBold",
+                fontFamily: "Manrope_800ExtraBold",
                 fontSize: 28,
                 color: BrandColors.electionNavy,
                 letterSpacing: -0.4,
@@ -456,7 +458,7 @@ export default function SignInScreen() {
             <AppText
               style={{
                 marginTop: 16,
-                fontFamily: "PlusJakartaSans_400Regular",
+                fontFamily: "Manrope_400Regular",
                 fontSize: 15,
                 lineHeight: 22,
                 color: MUTED,
@@ -566,7 +568,7 @@ export default function SignInScreen() {
                   <AppText
                     style={{
                       textAlign: "center",
-                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontFamily: "Manrope_500Medium",
                       color: BrandColors.electionNavy,
                     }}
                   >
@@ -586,7 +588,7 @@ export default function SignInScreen() {
                   <AppText
                     style={{
                       textAlign: "center",
-                      fontFamily: "PlusJakartaSans_400Regular",
+                      fontFamily: "Manrope_400Regular",
                       color: MUTED,
                     }}
                   >
@@ -600,7 +602,7 @@ export default function SignInScreen() {
               <AppText
                 style={{
                   marginTop: 14,
-                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontFamily: "Manrope_500Medium",
                   color: "#ef4444",
                   textAlign: "center",
                 }}

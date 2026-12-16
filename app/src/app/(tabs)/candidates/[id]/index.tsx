@@ -191,7 +191,7 @@ export default function CandidateDetailScreen() {
           <AppText
             className="text-center text-2xl"
             style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
+              fontFamily: "Manrope_800ExtraBold",
               color: colors.foreground,
             }}
           >
@@ -204,7 +204,7 @@ export default function CandidateDetailScreen() {
             <AppText
               className="text-sm"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: "#ffffff",
               }}
             >
@@ -240,7 +240,7 @@ export default function CandidateDetailScreen() {
                     <AppText
                       className="text-base"
                       style={{
-                        fontFamily: "PlusJakartaSans_600SemiBold",
+                        fontFamily: "Manrope_600SemiBold",
                         color: active ? tabColor : colors.mutedForeground,
                       }}
                     >
@@ -301,8 +301,8 @@ export default function CandidateDetailScreen() {
                     style={{
                       fontFamily:
                         label === "Faculty:"
-                          ? "PlusJakartaSans_700Bold"
-                          : "PlusJakartaSans_600SemiBold",
+                          ? "Manrope_700Bold"
+                          : "Manrope_600SemiBold",
                       color: colors.foreground,
                       lineHeight: label === "Faculty:" ? 26 : undefined,
                     }}
@@ -334,7 +334,7 @@ export default function CandidateDetailScreen() {
                     numberOfLines={1}
                     className="mt-1.5 text-lg"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       color: colors.foreground,
                     }}
                   >
@@ -352,7 +352,7 @@ export default function CandidateDetailScreen() {
                   <AppText
                     className="text-lg"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       color: accent,
                     }}
                   >
@@ -378,7 +378,7 @@ export default function CandidateDetailScreen() {
                 <AppText
                   className="text-xs uppercase"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     letterSpacing: 2.5,
                     color: colors.mutedForeground,
                   }}
@@ -388,7 +388,7 @@ export default function CandidateDetailScreen() {
                 <AppText
                   className="mt-1.5 text-lg"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     color: colors.foreground,
                   }}
                 >
@@ -438,7 +438,7 @@ export default function CandidateDetailScreen() {
                         <AppText
                           className="text-sm"
                           style={{
-                            fontFamily: "PlusJakartaSans_500Medium",
+                            fontFamily: "Manrope_500Medium",
                             letterSpacing: 2,
                             color: colors.mutedForeground,
                           }}
@@ -448,7 +448,7 @@ export default function CandidateDetailScreen() {
                         <AppText
                           className="mt-1.5 text-lg"
                           style={{
-                            fontFamily: "PlusJakartaSans_600SemiBold",
+                            fontFamily: "Manrope_600SemiBold",
                             color: colors.foreground,
                           }}
                         >
@@ -465,7 +465,7 @@ export default function CandidateDetailScreen() {
                             <AppText
                               className="text-xs uppercase"
                               style={{
-                                fontFamily: "PlusJakartaSans_600SemiBold",
+                                fontFamily: "Manrope_600SemiBold",
                                 letterSpacing: 2,
                                 color: colors.mutedForeground,
                               }}

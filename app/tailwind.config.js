@@ -6,11 +6,11 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["PlusJakartaSans_400Regular"],
-        medium: ["PlusJakartaSans_500Medium"],
-        semibold: ["PlusJakartaSans_600SemiBold"],
-        bold: ["PlusJakartaSans_700Bold"],
-        extrabold: ["PlusJakartaSans_800ExtraBold"],
+        sans: ["Manrope_400Regular"],
+        medium: ["Manrope_500Medium"],
+        semibold: ["Manrope_600SemiBold"],
+        bold: ["Manrope_700Bold"],
+        extrabold: ["Manrope_800ExtraBold"],
       },
       colors: {
         border: {

@@ -1,0 +1,488 @@
+{
+  "generatedAt": "2026-12-16T07:17:01.623Z",
+  "gitCommit": "d787a4ff6baabd3616f88819a987ff56ea4a5ce8",
+  "count": 39,
+  "routes": [
+    {
+      "path": "/api/admin/announcements",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/announcements/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/announcements/[id]/approve",
+      "methods": [
+        "PATCH"
+      ],
+      "file": "backend/src/app/api/admin/announcements/[id]/approve/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/announcements/[id]/reject",
+      "methods": [
+        "PATCH"
+      ],
+      "file": "backend/src/app/api/admin/announcements/[id]/reject/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/audit-logs",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/admin/audit-logs/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/admin/camps",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/camps/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/camps/[id]",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "file": "backend/src/app/api/admin/camps/[id]/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/candidates",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/candidates/route.ts",
+      "usesPrisma": true,
+      "usesCache": true,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/candidates/[id]",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "file": "backend/src/app/api/admin/candidates/[id]/route.ts",
+      "usesPrisma": true,
+      "usesCache": true,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/dashboard",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/admin/dashboard/route.ts",
+      "usesPrisma": true,
+      "usesCache": true,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/elections",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/elections/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/elections/[id]/publish",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/elections/[id]/publish/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/elections/[id]/reset-ballots",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/elections/[id]/reset-ballots/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/elections/[id]",
+      "methods": [
+        "GET",
+        "PATCH",
+        "DELETE"
+      ],
+      "file": "backend/src/app/api/admin/elections/[id]/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/elections/[id]/status",
+      "methods": [
+        "PATCH"
+      ],
+      "file": "backend/src/app/api/admin/elections/[id]/status/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/elections/[id]/voters",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/elections/[id]/voters/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/officers",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/officers/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/results/live",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/admin/results/live/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/results/publish",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/results/publish/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/results/unpublish",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/results/unpublish/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/stations",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/stations/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/submissions",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/submissions/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/submissions/[id]/approve",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/submissions/[id]/approve/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/admin/submissions/[id]/reject",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/admin/submissions/[id]/reject/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/auth/login",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/auth/login/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/auth/me",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/auth/me/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": true,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/public/app-data",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/app-data/route.ts",
+      "usesPrisma": true,
+      "usesCache": true,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/app-signup",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/public/app-signup/route.ts",
+      "usesPrisma": false,
+      "usesCache": true,
+      "usesClerk": true,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/camps/[id]/logo",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/camps/[id]/logo/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/public/candidates/[id]/banner",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/candidates/[id]/banner/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/public/candidates/[id]/manifesto",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/candidates/[id]/manifesto/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/public/candidates/[id]/manifesto-pdf",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/candidates/[id]/manifesto-pdf/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/public/candidates/[id]/photo",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/candidates/[id]/photo/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/public/elections",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/elections/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/eligible-elections",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/eligible-elections/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/push-token",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/public/push-token/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/voter-eligibility",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/voter-eligibility/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": true,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/web-push-subscription",
+      "methods": [
+        "POST"
+      ],
+      "file": "backend/src/app/api/public/web-push-subscription/route.ts",
+      "usesPrisma": true,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    },
+    {
+      "path": "/api/public/web-push-vapid-public-key",
+      "methods": [
+        "GET"
+      ],
+      "file": "backend/src/app/api/public/web-push-vapid-public-key/route.ts",
+      "usesPrisma": false,
+      "usesCache": false,
+      "usesClerk": false,
+      "usesAdminAuth": false,
+      "usesRateLimit": false
+    },
+    {
+      "path": "/api/voter/ballots",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "backend/src/app/api/voter/ballots/route.ts",
+      "usesPrisma": true,
+      "usesCache": true,
+      "usesClerk": true,
+      "usesAdminAuth": false,
+      "usesRateLimit": true
+    }
+  ]
+}

@@ -102,7 +102,7 @@ export default function CandidatesScreen() {
                     >
                       <AppText
                         style={{
-                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          fontFamily: "Manrope_600SemiBold",
                           fontSize: 12,
                           lineHeight: 16,
                           color: active

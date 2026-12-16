@@ -1,0 +1,229 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-SRS-01}
+\renewcommand{\ewDocShortTitle}{Software Requirements Specification}
+\renewcommand{\ewDocTitle}{Software Requirements Specification}
+\renewcommand{\ewDocSubtitle}{Election Watch --- Campus Election Monitoring and Electronic Voting Platform}
+\renewcommand{\ewDocVersion}{1.0}
+\renewcommand{\ewDocStatus}{Draft for Academic / Institutional Review}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering (codebase-derived)}
+\renewcommand{\ewDocReviewer}{Pending supervisor / IEC review}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+\ewdisclaimer
+
+\section{Introduction}
+
+\subsection{Purpose}
+This Software Requirements Specification (SRS) defines the functional and non-functional requirements of \textbf{Election Watch} as implemented in the repository. It is intended for academic assessment, institutional adoption discussions, and future maintenance.
+
+\subsection{Scope}
+Election Watch comprises:
+\begin{itemize}[leftmargin=1.4em]
+  \item An \textbf{Expo} student client (PWA and native builds) under \texttt{app/}.
+  \item A \textbf{Next.js} API and IEC admin console under \texttt{backend/}.
+  \item Shared election rules under \texttt{shared/}.
+  \item A separate marketing / waitlist site under \texttt{web/} (out of core election runtime except download/waitlist).
+\end{itemize}
+
+\begin{ewimpl}
+Online student browsing of elections, candidates, parties, announcements; Clerk-authenticated electronic ballot casting; IEC admin management of elections, candidates, camps, stations, announcements; live internal tallies; publish-gated public results; audit logging; org-scoped admin assignments.
+\end{ewimpl}
+
+\begin{ewpartial}
+Eligible-voter roster gating (\texttt{EligibleVoter} model exists; default elections use \texttt{requiresEligibleVoters=false}). Legacy marble-admin local-state concepts coexist with the Next admin. Candidate mutations temporarily allowed while elections are open (policy flag).
+\end{ewpartial}
+
+\begin{ewplanned}
+Physical polling-officer station vote submission workflow (API returns HTTP 410; UI redirects to Publish). Production-only roster CSV enforcement as described in \texttt{docs/architecture-hardening.md}. Automated test suite and CI pipelines (not present).
+\end{ewplanned}
+
+\subsection{Definitions}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Term} & \textbf{Meaning} \\
+\midrule
+IEC & Independent Electoral Commission / campus election administrators using \texttt{/admin}. \\
+UTGSU & University-wide student union election type. \\
+Association & Faculty/association race (e.g.\ ITCA, SoSHSA) scoped by home unit. \\
+Publish & Admin action releasing online ballot tallies to the public student app. \\
+Clerk & Third-party identity provider for student sign-in. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{References}
+\begin{itemize}[leftmargin=1.4em]
+  \item Repository README files: root, \texttt{backend/README.md}, \texttt{app/README.md}, \texttt{web/README.md}
+  \item \texttt{backend/prisma/schema.prisma}
+  \item \texttt{docs/architecture-hardening.md}, \texttt{docs/API.md} (historical; superseded where conflicting with code)
+  \item API routes under \texttt{backend/src/app/api/}
+\end{itemize}
+
+\section{Project Background and Problem Statement}
+Campus elections at the University of The Gambia involve multiple concurrent races (university-wide and association-level), candidate information dissemination, announcement control, and controlled release of results. Manual-only processes and informal digital channels create opacity around turnout, eligibility, and result publication timing.
+
+Election Watch addresses this by providing a single API-backed platform for student information and electronic voting, with an administrative console for election officers to configure races and publish results deliberately.
+
+\section{Objectives}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Provide students with authenticated access to election information and electronic ballots.
+  \item Provide IEC administrators with tools to configure elections, candidates, camps, stations, and announcements.
+  \item Keep public tallies controlled until results are published.
+  \item Scope administrative access by organization unit assignments.
+  \item Maintain audit records of significant administrative actions.
+\end{enumerate}
+
+\section{Stakeholders and User Roles}
+
+\subsection{Stakeholders}
+\begin{itemize}[leftmargin=1.4em]
+  \item Students / voters
+  \item IEC Chairman / unit administrators
+  \item Association electoral committees
+  \item University IT / institutional sponsors (deployment)
+  \item Academic supervisors (assessment)
+\end{itemize}
+
+\subsection{Implemented roles}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Role} & \textbf{Implementation evidence} \\
+\midrule
+Student / Voter & Expo app; Clerk session; \texttt{POST /api/voter/ballots} \\
+Admin \texttt{chairman} & Prisma \texttt{AdminRole}; JWT session; broad admin APIs within assigned units \\
+Admin \texttt{unit\_admin} & Same auth stack; assignment-scoped via \texttt{AdminAssignment} \\
+\bottomrule
+\end{tabularx}
+
+\begin{ewwarn}
+A distinct \textbf{Polling Officer} role for submitting physical station tallies is \textbf{not} implemented in the current API (submissions endpoints return 410 Gone; \texttt{admin/submissions} redirects to Publish). Legacy UI concepts may appear in \texttt{marble-admin} but are not the production Next admin path. User manuals treat ``Polling Officer'' as a historical/planned concept unless a unit\_admin workflow is used for publish-related tasks.
+\end{ewwarn}
+
+\section{Functional Requirements}
+
+\subsection{Student application}
+\begin{longtable}{@{}p{2.2cm}p{9.2cm}p{2.6cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} \\
+\midrule
+FR-S-01 & Student shall sign in via Clerk. & Implemented \\
+FR-S-02 & Student shall browse home, candidates, parties, results, announcements, FAQ, about. & Implemented \\
+FR-S-03 & Student shall cast an electronic ballot for eligible open elections. & Implemented \\
+FR-S-04 & Student shall be limited by home association for association races. & Implemented \\
+FR-S-05 & Student shall see public tallies only when results are published (zeros / pending otherwise). & Implemented \\
+FR-S-06 & App shall fall back to bundled dummy data if API unreachable (must be treated as not connected). & Implemented \\
+FR-S-07 & Student may receive web push / device push notifications when configured. & Partial \\
+\bottomrule
+\end{longtable}
+
+\subsection{Admin / API}
+\begin{longtable}{@{}p{2.2cm}p{9.2cm}p{2.6cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} \\
+\midrule
+FR-A-01 & Admin shall authenticate with username/password and receive JWT. & Implemented \\
+FR-A-02 & Admin shall manage elections (create, status draft/open/closed). & Implemented \\
+FR-A-03 & Admin shall manage candidates, camps, stations, announcements. & Implemented \\
+FR-A-04 & Admin shall view live tallies internally before publish. & Implemented \\
+FR-A-05 & Admin shall publish results; unpublish shall be rejected. & Implemented \\
+FR-A-06 & Admin actions shall write audit log entries. & Implemented \\
+FR-A-07 & Admin access shall be scoped to organization assignments. & Implemented \\
+FR-A-08 & Officer physical vote submissions with approve/reject. & Not implemented (410) \\
+FR-A-09 & Eligible voter CSV roster gating for production. & Deferred / Partial schema \\
+\bottomrule
+\end{longtable}
+
+\section{Non-Functional Requirements}
+\begin{longtable}{@{}p{2.2cm}p{9.2cm}p{2.6cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} \\
+\midrule
+NFR-01 & API shall use PostgreSQL via Prisma. & Implemented \\
+NFR-02 & CORS shall be configurable via \texttt{CORS\_ORIGINS}. & Implemented \\
+NFR-03 & Ballot casting shall be rate-limited. & Implemented \\
+NFR-04 & Voter identity on ballots shall be stored as SHA-256 hash, not clear mat. & Implemented \\
+NFR-05 & Automated regression test suite. & Not implemented \\
+NFR-06 & Formal accessibility audit (WCAG). & Not evidenced \\
+NFR-07 & Horizontal scaling / multi-region active-active. & Not claimed \\
+\bottomrule
+\end{longtable}
+
+\section{Business Rules}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Election status lifecycle: \texttt{draft} $\rightarrow$ \texttt{open} $\rightarrow$ \texttt{closed} (\texttt{ElectionStatus} enum).
+  \item UTGSU casts allowed for signed-in students; association casts require matching home unit (\texttt{shared/access.ts}, \texttt{orgAccess}).
+  \item Party families: Alliance/Coalition for UTGSU; Team Red/Blue (and ITCA camps) for associations (\texttt{shared/partyRules.ts}).
+  \item Unique ballot per election per \texttt{voterKeyHash} (\texttt{@@unique([electionId, voterKeyHash])}).
+  \item Unopposed candidates are listed but not placed on the ballot (\texttt{Candidate.unopposed}).
+  \item Public tallies gated on publish / snapshot (see election logic / hardening docs).
+  \item Published results are not unpublished via API.
+\end{enumerate}
+
+\section{System Constraints}
+\begin{itemize}[leftmargin=1.4em]
+  \item Student auth depends on Clerk availability and correct publishable/secret keys.
+  \item Expo public env vars are build-time (\texttt{EXPO\_PUBLIC\_*}).
+  \item Production PWA proxies \texttt{/api} to Render via \texttt{app/vercel.json}.
+  \item Default JWT secret fallback exists for development only --- must not be used in production.
+  \item No GitHub Actions CI in repository.
+\end{itemize}
+
+\section{Use Cases}
+
+\subsection{UC-01 Student casts ballot}
+\textbf{Actor:} Student. \textbf{Preconditions:} Clerk signed in; election \texttt{open}; eligibility/home unit rules satisfied.\\
+\textbf{Main flow:} Open vote flow $\rightarrow$ select station/home as required $\rightarrow$ select candidates $\rightarrow$ submit $\rightarrow$ API stores hashed ballot.\\
+\textbf{Postcondition:} One ballot row; duplicate cast rejected by unique constraint.
+
+\subsection{UC-02 Admin publishes results}
+\textbf{Actor:} Unit-scoped admin. \textbf{Preconditions:} Authenticated; election in scope; ballots exist.\\
+\textbf{Main flow:} Open Publish $\rightarrow$ select station(s) $\rightarrow$ publish $\rightarrow$ snapshot/hash stored; public app shows tallies on next fetch.
+
+\subsection{UC-03 Admin configures election}
+\textbf{Actor:} Chairman / unit\_admin. \textbf{Flow:} Create election $\rightarrow$ add camps/candidates/stations $\rightarrow$ open election $\rightarrow$ monitor dashboard.
+
+\section{Acceptance Criteria (implementation-based)}
+\begin{itemize}[leftmargin=1.4em]
+  \item AC-01: Unauthenticated ballot POST returns 401 when Clerk required.
+  \item AC-02: Second ballot for same voter hash returns conflict / rejection.
+  \item AC-03: Public app-data without publish does not expose live competitive tallies as official results.
+  \item AC-04: Admin without assignment receives 403.
+  \item AC-05: Submissions API returns 410 with guidance to Publish.
+\end{itemize}
+
+\section{Requirements Traceability Matrix}
+\begin{longtable}{@{}p{2cm}p{4.5cm}p{7.5cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Primary evidence} & \textbf{Notes} \\
+\midrule
+FR-S-01 & \texttt{app/src/app/\_layout.tsx}, Clerk & \\
+FR-S-03 & \texttt{api/voter/ballots/route.ts}, \texttt{vote/*} & \\
+FR-S-04 & \texttt{shared/access.ts}, ballot route & \\
+FR-S-05 & \texttt{electionLogic.ts}, hardening doc & Verify against current projection helpers \\
+FR-A-01 & \texttt{api/auth/login}, \texttt{lib/auth.ts} & \\
+FR-A-05 & \texttt{api/admin/results/publish}, unpublish & \\
+FR-A-06 & \texttt{AuditLog}, \texttt{lib/audit.ts} & \\
+FR-A-07 & \texttt{lib/orgAccess.ts} & \\
+FR-A-08 & submissions \texttt{route.ts} & Explicitly removed \\
+NFR-04 & \texttt{Ballot.voterKeyHash}, \texttt{hashVoterKey} & \\
+\bottomrule
+\end{longtable}
+
+\section{Assumptions and Dependencies}
+\begin{itemize}[leftmargin=1.4em]
+  \item Students use \texttt{@utg.edu.gm} emails for verification paths.
+  \item Institutional operators supply PostgreSQL, Clerk, and hosting credentials.
+  \item Marketing site (\texttt{web/}) is not required for election-day operations.
+\end{itemize}
+
+\appendix
+\section{Glossary of Source Paths}
+Key paths referenced throughout documentation packages: \texttt{backend/src/app/api/**}, \texttt{backend/prisma/schema.prisma}, \texttt{app/src/lib/api.ts}, \texttt{shared/*}.
+
+\end{document}

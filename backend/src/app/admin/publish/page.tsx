@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle,
+  CircleNotch,
+  LockSimple,
+  PaperPlaneTilt,
+} from "@phosphor-icons/react";
 
+import { SidebarIcon } from "@/components/icons/SidebarIcon";
 import { api } from "@/lib/adminClient";
+import { cn } from "@/lib/utils";
 
 type StationRow = {
   id: string;
@@ -33,6 +41,16 @@ type LiveResponse = {
     snapshotHash: string | null;
   } | null;
 };
+
+function formatWhen(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
 
 export default function PublishResultsPage() {
   const [data, setData] = useState<LiveResponse | null>(null);
@@ -72,6 +90,11 @@ export default function PublishResultsPage() {
     [data],
   );
 
+  const pendingCount = useMemo(
+    () => data?.live.byStation.filter((s) => !s.isPublished).length ?? 0,
+    [data],
+  );
+
   async function publishStation(stationId: string) {
     if (!data) return;
     setBusyId(stationId);
@@ -90,7 +113,7 @@ export default function PublishResultsPage() {
       );
       const station = data.live.byStation.find((s) => s.id === stationId);
       setMessage(
-        `Published ${station?.name ?? "station"} — public total now ${res.ballotCount} ballot(s).`,
+        `Published ${station?.name ?? "station"} — public total now ${res.ballotCount.toLocaleString()}`,
       );
       await load();
     } catch (err) {
@@ -117,7 +140,7 @@ export default function PublishResultsPage() {
         },
       );
       setMessage(
-        `Published all stations — ${res.ballotCount} ballot(s) are public.`,
+        `Published all stations — ${res.ballotCount.toLocaleString()} ballots are public`,
       );
       await load();
     } catch (err) {
@@ -129,152 +152,236 @@ export default function PublishResultsPage() {
 
   if (!data) {
     return (
-      <p className="text-sm text-muted-foreground">
-        {error || "Loading live ballots…"}
-      </p>
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <p className="text-sm text-muted-foreground">
+          {error || "Loading…"}
+        </p>
+      </div>
     );
   }
 
   const busy = busyId != null;
+  const stationTotal = data.live.byStation.length;
   const allPublished =
-    data.live.byStation.length > 0 &&
-    data.live.byStation.every((s) => s.isPublished);
+    stationTotal > 0 && data.live.byStation.every((s) => s.isPublished);
+  const publicBallots = data.published?.ballotCount ?? 0;
+  const liveBallots = data.live.ballotCount;
+  const releasePct =
+    liveBallots > 0
+      ? Math.min(100, Math.round((publicBallots / liveBallots) * 1000) / 10)
+      : allPublished
+        ? 100
+        : 0;
+  const lastPublished = formatWhen(data.published?.createdAt);
+  const electionStatus = (data.election.status || "").toLowerCase();
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-black text-election-navy">
-              Publish results
-            </h2>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              Release {data.election.title} {data.election.year} station by
-              station. Once published, results stay public and cannot be
-              unpublished.
-            </p>
-          </div>
-          {!allPublished ? (
-            <button
-              type="button"
-              disabled={busy || data.live.byStation.length === 0}
-              onClick={() => void publishAll()}
-              className="inline-flex h-10 items-center justify-center rounded-full bg-election-navy px-4 text-sm font-bold text-white transition hover:opacity-95 disabled:opacity-50"
-            >
-              {busyId === "all" ? "Publishing…" : "Publish all"}
-            </button>
-          ) : null}
+    <div className="space-y-6">
+      {/* Quiet page header + primary action */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm text-muted-foreground">Publish results</p>
+          <h1 className="text-2xl font-medium tracking-tight text-foreground md:text-[28px]">
+            {data.election.title} {data.election.year}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {electionStatus === "open"
+              ? "Voting open"
+              : electionStatus === "closed"
+                ? "Voting closed"
+                : "Draft"}
+            {allPublished
+              ? " · All stations public"
+              : pendingCount > 0
+                ? ` · ${pendingCount} station${pendingCount === 1 ? "" : "s"} held`
+                : ""}
+            {lastPublished ? ` · Last release ${lastPublished}` : ""}
+          </p>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-border bg-background px-3 py-3">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">
-              Live ballots
+        {!allPublished ? (
+          <button
+            type="button"
+            disabled={busy || stationTotal === 0}
+            onClick={() => void publishAll()}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-election-navy px-4 text-sm font-medium text-white transition-colors hover:bg-election-navy/90 disabled:opacity-50"
+          >
+            {busyId === "all" ? (
+              <>
+                <SidebarIcon
+                  icon={CircleNotch}
+                  size={16}
+                  color="currentColor"
+                  className="animate-spin"
+                />
+                Publishing
+              </>
+            ) : (
+              <>
+                <SidebarIcon
+                  icon={PaperPlaneTilt}
+                  size={16}
+                  color="currentColor"
+                />
+                Publish all
+              </>
+            )}
+          </button>
+        ) : null}
+      </header>
+
+      {/* Moment: release progress */}
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-card">
+        <div className="flex items-baseline justify-between gap-4">
+          <div>
+            <h2 className="text-base font-medium text-foreground">
+              Public share of live count
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Students only see what you have released
             </p>
-            <p className="text-2xl font-black">{data.live.ballotCount}</p>
           </div>
-          <div className="rounded-xl border border-border bg-background px-3 py-3">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">
-              Public ballots
-            </p>
-            <p className="text-2xl font-black text-election-info">
-              {data.published?.ballotCount ?? 0}
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-background px-3 py-3">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">
-              Stations published
-            </p>
-            <p className="text-2xl font-black">
-              {publishedStationCount}
-              <span className="text-base font-semibold text-muted-foreground">
-                /{data.live.byStation.length}
-              </span>
-            </p>
-          </div>
+          <p className="font-mono text-4xl font-medium tabular-nums tracking-tight text-election-navy">
+            {releasePct}
+            <span className="text-lg text-muted-foreground">%</span>
+          </p>
         </div>
+
+        <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-election-navy transition-[width] duration-500 ease-out"
+            style={{ width: `${releasePct}%` }}
+          />
+        </div>
+
+        <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-border pt-5">
+          <div>
+            <dt className="text-sm text-muted-foreground">Live</dt>
+            <dd className="mt-1 font-mono text-xl font-medium tabular-nums text-foreground">
+              {liveBallots.toLocaleString()}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Public</dt>
+            <dd className="mt-1 font-mono text-xl font-medium tabular-nums text-election-navy">
+              {publicBallots.toLocaleString()}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Stations</dt>
+            <dd className="mt-1 font-mono text-xl font-medium tabular-nums text-foreground">
+              {publishedStationCount}
+              <span className="text-sm font-normal text-muted-foreground">
+                /{stationTotal}
+              </span>
+            </dd>
+          </div>
+        </dl>
 
         {error ? (
-          <p className="mt-3 text-sm font-semibold text-destructive">{error}</p>
+          <p className="mt-5 text-sm text-destructive">{error}</p>
         ) : null}
         {message ? (
-          <p className="mt-3 text-sm font-semibold text-election-success">
-            {message}
-          </p>
+          <p className="mt-5 text-sm text-election-success">{message}</p>
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <h3 className="text-lg font-black text-election-navy">Stations</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Publish when a station is ready. Published stations stay public.
-        </p>
+      {/* Quiet station list */}
+      <section className="rounded-2xl border border-border bg-card shadow-card">
+        <div className="border-b border-border px-6 py-4">
+          <h2 className="text-base font-medium text-foreground">
+            Polling stations
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Release one campus at a time, or use Publish all above
+          </p>
+        </div>
 
-        {data.live.byStation.length === 0 ? (
-          <p className="mt-6 text-sm text-muted-foreground">
-            No polling stations for this election yet.
+        {stationTotal === 0 ? (
+          <p className="px-6 py-12 text-center text-sm text-muted-foreground">
+            No polling stations for this election yet
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                  <th className="pb-3 pr-2">Station</th>
-                  <th className="pb-3 pr-2">Live votes</th>
-                  <th className="pb-3 pr-2">Public votes</th>
-                  <th className="pb-3 pr-2">Status</th>
-                  <th className="pb-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.live.byStation.map((s, index) => {
-                  const isLast = index === data.live.byStation.length - 1;
-                  const rowBusy = busyId === s.id;
-                  return (
-                    <tr
-                      key={s.id}
-                      className={
-                        isLast ? undefined : "border-b border-border/70"
-                      }
-                    >
-                      <td className="py-3 pr-2 font-semibold">{s.name}</td>
-                      <td className="py-3 pr-2">{s.liveBallots}</td>
-                      <td className="py-3 pr-2 text-election-info">
-                        {s.isPublished ? s.publishedBallots : 0}
-                      </td>
-                      <td className="py-3 pr-2">
-                        {s.isPublished ? (
-                          <span className="inline-flex rounded-full bg-election-success/10 px-2.5 py-1 text-xs font-bold text-election-success">
-                            Published
-                          </span>
-                        ) : (
-                          <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground">
-                            Not published
-                          </span>
+          <ul>
+            {data.live.byStation.map((s, index) => {
+              const rowBusy = busyId === s.id;
+              const publicCount = s.isPublished ? s.publishedBallots : 0;
+              const isLast = index === data.live.byStation.length - 1;
+              return (
+                <li
+                  key={s.id}
+                  className={cn(
+                    "flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between",
+                    !isLast && "border-b border-border",
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {s.name}
+                      </p>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-xs",
+                          s.isPublished
+                            ? "text-election-success"
+                            : "text-muted-foreground",
                         )}
-                      </td>
-                      <td className="py-3 text-right">
-                        {s.isPublished ? (
-                          <span className="text-xs font-semibold text-muted-foreground">
-                            —
-                          </span>
+                      >
+                        <SidebarIcon
+                          icon={s.isPublished ? CheckCircle : LockSimple}
+                          size={14}
+                          color="currentColor"
+                        />
+                        {s.isPublished ? "Published" : "Held"}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+                      Live {s.liveBallots.toLocaleString()}
+                      <span className="mx-2 text-border">·</span>
+                      Public {publicCount.toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0">
+                    {s.isPublished ? (
+                      <span className="inline-flex h-9 items-center text-xs text-muted-foreground">
+                        Visible to students
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void publishStation(s.id)}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-election-navy px-3 text-xs font-medium text-white transition-colors hover:bg-election-navy/90 disabled:opacity-50"
+                      >
+                        {rowBusy ? (
+                          <>
+                            <SidebarIcon
+                              icon={CircleNotch}
+                              size={14}
+                              color="currentColor"
+                              className="animate-spin"
+                            />
+                            Publishing
+                          </>
                         ) : (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void publishStation(s.id)}
-                            className="rounded-full bg-election-navy px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-50"
-                          >
-                            {rowBusy ? "…" : "Publish"}
-                          </button>
+                          <>
+                            <SidebarIcon
+                              icon={PaperPlaneTilt}
+                              size={14}
+                              color="currentColor"
+                            />
+                            Publish
+                          </>
                         )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </div>

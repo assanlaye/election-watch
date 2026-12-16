@@ -1,0 +1,22 @@
+\contentsline {section}{Document Control}{2}{Doc-Start}%
+\contentsline {section}{\numberline {1}System Requirements}{4}{section.1}%
+\contentsline {section}{\numberline {2}Installation (monorepo)}{4}{section.2}%
+\contentsline {section}{\numberline {3}Local Development Setup}{4}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Database}{4}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Backend}{4}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Student app}{4}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Environment Variables}{5}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Backend (names only)}{5}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}App}{5}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Marketing web}{5}{subsection.4.3}%
+\contentsline {section}{\numberline {5}Database Configuration and Migrations}{5}{section.5}%
+\contentsline {section}{\numberline {6}Production Deployment}{5}{section.6}%
+\contentsline {subsection}{\numberline {6.1}API / Admin (Render or equivalent)}{5}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Student PWA (Vercel)}{5}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Native}{5}{subsection.6.3}%
+\contentsline {section}{\numberline {7}Application Build Procedures}{6}{section.7}%
+\contentsline {section}{\numberline {8}Monitoring and Logging}{6}{section.8}%
+\contentsline {section}{\numberline {9}Backup and Recovery}{6}{section.9}%
+\contentsline {section}{\numberline {10}Disaster Recovery}{6}{section.10}%
+\contentsline {section}{\numberline {11}Troubleshooting}{6}{section.11}%
+\contentsline {section}{\numberline {12}Updates and Rollback}{7}{section.12}%

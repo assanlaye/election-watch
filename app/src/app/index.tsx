@@ -82,7 +82,7 @@ export default function SplashGate() {
           <AppText
             className="text-[30px] leading-none tracking-[0.06em]"
             style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
+              fontFamily: "Manrope_800ExtraBold",
               color: BrandColors.brandNavy,
             }}
           >
@@ -91,7 +91,7 @@ export default function SplashGate() {
           <AppText
             className="text-[30px] leading-none tracking-[0.06em]"
             style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
+              fontFamily: "Manrope_800ExtraBold",
               color: BrandColors.utgGreen,
             }}
           >
@@ -110,7 +110,7 @@ export default function SplashGate() {
         <AppText
           className="text-sm"
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             color: "#707070",
           }}
         >
@@ -119,7 +119,7 @@ export default function SplashGate() {
         <AppText
           className="text-xl tracking-tight"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: "#2E2E2E",
           }}
         >
@@ -128,7 +128,7 @@ export default function SplashGate() {
         <AppText
           className="mt-4 text-[10px] tracking-[0.14em]"
           style={{
-            fontFamily: "PlusJakartaSans_600SemiBold",
+            fontFamily: "Manrope_600SemiBold",
             color: "#8A8A8A",
           }}
         >

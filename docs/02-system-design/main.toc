@@ -1,0 +1,21 @@
+\contentsline {section}{Document Control}{2}{Doc-Start}%
+\contentsline {section}{\numberline {1}System Architecture}{4}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Production topology}{4}{subsection.1.1}%
+\contentsline {section}{\numberline {2}Technology Stack and Justification}{5}{section.2}%
+\contentsline {section}{\numberline {3}Frontend Architecture}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Student app (\texttt {app/src})}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Admin UI}{5}{subsection.3.2}%
+\contentsline {section}{\numberline {4}Backend Architecture}{5}{section.4}%
+\contentsline {section}{\numberline {5}Project Folder Structure}{6}{section.5}%
+\contentsline {section}{\numberline {6}Database Schema and Data Dictionary}{6}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Entity relationship overview}{7}{subsection.6.1}%
+\contentsline {section}{\numberline {7}API Documentation (implemented surface)}{7}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Public}{7}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Auth / Voter}{7}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Admin (Bearer JWT)}{7}{subsection.7.3}%
+\contentsline {section}{\numberline {8}Data Flow Diagrams}{7}{section.8}%
+\contentsline {subsection}{\numberline {8.1}Ballot cast}{8}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}Public results}{8}{subsection.8.2}%
+\contentsline {section}{\numberline {9}Sequence Diagram --- Cast Ballot}{8}{section.9}%
+\contentsline {section}{\numberline {10}Election Lifecycle}{8}{section.10}%
+\contentsline {section}{\numberline {11}Architectural Decisions and Limitations}{8}{section.11}%

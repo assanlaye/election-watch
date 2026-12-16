@@ -1,39 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Image,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Download, HelpCircle, Info, MoreHorizontal } from "lucide-react-native";
+import { HelpCircle, Info, MoreHorizontal } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
-import { IosAddToHomeSheet } from "@/components/IosAddToHomeSheet";
 import { IosToggle } from "@/components/IosToggle";
 import { images } from "@/constants/images";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import {
-  captureBeforeInstallPrompt,
-  hasDeferredInstallPrompt,
-  isIosDevice,
-  isPwaStandalone,
-  promptPwaInstall,
-  subscribePwaInstall,
-} from "@/lib/pwaInstall";
 import { useThemeStore } from "@/store/themeStore";
 
 export function AppMenu() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
-  const [canNativeInstall, setCanNativeInstall] = useState(false);
-  const [alreadyInstalled, setAlreadyInstalled] = useState(false);
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useThemeColors();
   const setMode = useThemeStore((s) => s.setMode);
@@ -48,60 +34,11 @@ export function AppMenu() {
     }).start();
   }, [open, slide]);
 
-  useEffect(() => {
-    if (Platform.OS !== "web" || typeof window === "undefined") return;
-
-    setAlreadyInstalled(isPwaStandalone());
-    setCanNativeInstall(hasDeferredInstallPrompt());
-
-    const onBeforeInstall = (event: Event) => {
-      captureBeforeInstallPrompt(event);
-    };
-    window.addEventListener("beforeinstallprompt", onBeforeInstall);
-    const unsub = subscribePwaInstall(() => {
-      setCanNativeInstall(hasDeferredInstallPrompt());
-      setAlreadyInstalled(isPwaStandalone());
-    });
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
-      unsub();
-    };
-  }, []);
-
   const closeAndGo = (href: "/faq" | "/about") => {
     setOpen(false);
     // Let the drawer close briefly before navigating.
     setTimeout(() => router.push(href), 180);
   };
-
-  const onInstall = () => {
-    setOpen(false);
-    setTimeout(() => {
-      void (async () => {
-        if (isPwaStandalone()) {
-          Alert.alert("Already installed", "Election Watch is on your home screen.");
-          return;
-        }
-        if (isIosDevice()) {
-          setIosGuideOpen(true);
-          return;
-        }
-        if (hasDeferredInstallPrompt() || canNativeInstall) {
-          await promptPwaInstall();
-          setCanNativeInstall(hasDeferredInstallPrompt());
-          setAlreadyInstalled(isPwaStandalone());
-          return;
-        }
-        Alert.alert(
-          "Install Election Watch",
-          "Open your browser menu (⋮) and choose Install app or Add to Home screen.",
-        );
-      })();
-    }, 180);
-  };
-
-  const showInstall = Platform.OS === "web" && !alreadyInstalled;
 
   return (
     <>
@@ -123,10 +60,7 @@ export function AppMenu() {
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.backdrop}>
-          <Pressable
-            style={styles.scrim}
-            onPress={() => setOpen(false)}
-          />
+          <Pressable style={styles.scrim} onPress={() => setOpen(false)} />
           <Animated.View
             style={[
               styles.panel,
@@ -149,7 +83,7 @@ export function AppMenu() {
                 <AppText
                   className="text-2xl tracking-wide"
                   style={{
-                    fontFamily: "PlusJakartaSans_800ExtraBold",
+                    fontFamily: "Manrope_800ExtraBold",
                     color: colors.foreground,
                   }}
                 >
@@ -161,7 +95,7 @@ export function AppMenu() {
                 <AppText
                   className="mb-1.5 text-xs uppercase"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     letterSpacing: 2.2,
                     color: colors.mutedForeground,
                   }}
@@ -187,7 +121,7 @@ export function AppMenu() {
                   <AppText
                     className="mb-3 text-xs uppercase"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       letterSpacing: 2.2,
                       color: colors.mutedForeground,
                     }}
@@ -204,7 +138,7 @@ export function AppMenu() {
                     <AppText
                       className="text-base"
                       style={{
-                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontFamily: "Manrope_500Medium",
                         color: colors.foreground,
                       }}
                     >
@@ -223,7 +157,7 @@ export function AppMenu() {
                   <AppText
                     className="mb-3 text-xs uppercase"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       letterSpacing: 2.2,
                       color: colors.mutedForeground,
                     }}
@@ -242,20 +176,6 @@ export function AppMenu() {
                       About
                     </AppText>
                   </Pressable>
-                  {showInstall ? (
-                    <Pressable
-                      className="flex-row items-center gap-3 rounded-xl px-2 py-3"
-                      onPress={onInstall}
-                    >
-                      <Download size={18} color={colors.mutedForeground} />
-                      <AppText
-                        className="text-base"
-                        style={{ color: colors.foreground }}
-                      >
-                        Install
-                      </AppText>
-                    </Pressable>
-                  ) : null}
                 </View>
               </View>
 
@@ -266,7 +186,7 @@ export function AppMenu() {
                 <AppText
                   className="text-sm uppercase"
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     letterSpacing: 1.4,
                     color: colors.foreground,
                   }}
@@ -284,11 +204,6 @@ export function AppMenu() {
           </Animated.View>
         </View>
       </Modal>
-
-      <IosAddToHomeSheet
-        visible={iosGuideOpen}
-        onClose={() => setIosGuideOpen(false)}
-      />
     </>
   );
 }

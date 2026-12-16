@@ -27,6 +27,8 @@ type Dashboard = {
     stationCount: number;
     candidateCount: number;
   };
+  /** Hours window used for topCandidates; null/undefined = all-time. */
+  rangeHours?: number | null;
   topCandidates: {
     id: string;
     name: string;
@@ -196,37 +198,56 @@ function getCountdown(
   };
 }
 
+const RANGE_HOURS: Record<string, number | null> = {
+  All: null,
+  "2h": 2,
+  "4h": 4,
+  "8h": 8,
+  "24h": 24,
+};
+
 export default function DashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState("All");
+  const [tableLoading, setTableLoading] = useState(false);
   const [positionFilter, setPositionFilter] = useState("All");
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     let cancelled = false;
     let inFlight = false;
-    const load = () => {
+    const load = (opts?: { soft?: boolean }) => {
       if (inFlight) return;
       inFlight = true;
-      api<Dashboard>("/api/admin/dashboard")
+      if (opts?.soft) setTableLoading(true);
+      const hours = RANGE_HOURS[range] ?? null;
+      const path =
+        hours != null
+          ? `/api/admin/dashboard?hours=${hours}`
+          : "/api/admin/dashboard";
+      api<Dashboard>(path)
         .then((d) => {
-          if (!cancelled) setData(d);
+          if (!cancelled) {
+            setData(d);
+            setError(null);
+          }
         })
         .catch((e) => {
           if (!cancelled) setError(e.message);
         })
         .finally(() => {
           inFlight = false;
+          if (!cancelled) setTableLoading(false);
         });
     };
-    load();
-    const id = window.setInterval(load, 30_000);
+    load({ soft: true });
+    const id = window.setInterval(() => load(), 30_000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, []);
+  }, [range]);
 
   useEffect(() => {
     if (data?.election.status === "closed" || data?.election.status === "draft") {
@@ -286,6 +307,18 @@ export default function DashboardPage() {
     }));
   }, [data?.topCandidates, positionFilter]);
 
+  const expectedHours = RANGE_HOURS[range] ?? null;
+  const rangeMatches =
+    data == null ||
+    (expectedHours == null
+      ? data.rangeHours == null
+      : data.rangeHours === expectedHours);
+  const windowHasNoVotes =
+    rangeMatches &&
+    range !== "All" &&
+    filteredCandidates.length > 0 &&
+    filteredCandidates.every((c) => c.votes === 0);
+
   if (error) {
     const noElection = /no election/i.test(error);
     return (
@@ -295,12 +328,6 @@ export default function DashboardPage() {
             ? "No election yet for this organization."
             : error}
         </p>
-        {noElection ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create an election, then add candidates before opening voting or
-            publishing results.
-          </p>
-        ) : null}
         {noElection ? (
           <Link
             href="/admin/elections"
@@ -634,13 +661,22 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredCandidates.length === 0 ? (
+              {!rangeMatches ||
+              tableLoading ||
+              filteredCandidates.length === 0 ||
+              windowHasNoVotes ? (
                 <tr>
                   <td
                     colSpan={6}
                     className="py-8 text-center text-sm text-muted-foreground"
                   >
-                    No candidates for this position.
+                    {!rangeMatches || tableLoading
+                      ? "Updating…"
+                      : windowHasNoVotes
+                        ? `No votes in the last ${range}.`
+                        : positionFilter !== "All"
+                          ? "No candidates for this position."
+                          : "No candidates yet."}
                   </td>
                 </tr>
               ) : (

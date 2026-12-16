@@ -1,0 +1,87 @@
+env: load .env
+env: export CLERK_SECRET_KEY EXPO_PUBLIC_API_BASE_URL EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+Starting project at C:\Users\Ms-Electronics\Desktop\election-watch\app
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+Waiting on http://localhost:8082
+
+Logs for your project will appear below.
+| (node:33308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+Web Bundled 21117ms node_modules\expo-router\entry.js (3713 modules)
+λ Bundled 21456ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (3748 modules)
+λ Bundled 200ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (1 module)
+Web Bundled 1901ms node_modules\expo-router\entry.js (1 module)
+Web Bundled 2382ms node_modules\expo-router\entry.js (3713 modules)
+Web  INFO  %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+Web  LOG  Running application "main" with appParams:
+ {"hydrate": undefined, "rootTag": "#root"} 
+Development-level warnings: ON.
+Performance optimizations: OFF.
+Web  WARN  "shadow*" style props are deprecated. Use "boxShadow".
+Web  WARN  [expo-notifications] Listening to push token changes is not yet fully supported on web. Adding a listener will have no effect.
+Web  ERROR  [ClerkRuntimeError: Clerk: Failed to load Clerk JS, failed to load script: https://clerk.electionwatchapp.vercel.app/npm/@clerk/clerk-js@6/dist/clerk.browser.js
+
+(code="failed_to_load_clerk_js")
+
+] 
+
+Code: loadClerkJsScript.js
+[0m [90m 67 |[39m [36mconst[39m loadClerkJSScript [33m=[39m [36masync[39m (opts) [33m=>[39m {
+ [90m 68 |[39m 	[36mconst[39m timeout [33m=[39m opts[33m?[39m[33m.[39mscriptLoadTimeout [33m?[39m[33m?[39m [35m15e3[39m[33m;[39m
+[31m[1m>[22m[39m[90m 69 |[39m 	[36mconst[39m rejectWith [33m=[39m (error) [33m=>[39m [36mnew[39m require_clerkRuntimeError[33m.[39m[33mClerkRuntimeError[39m([32m"Failed to load Clerk JS"[39m [33m+[39m (error[33m?[39m[33m.[39mmessage [33m?[39m [32m`, ${error.message}`[39m [33m:[39m [32m""[39m)[33m,[39m {
+ [90m    |[39m 	                              [31m[1m^[22m[39m
+ [90m 70 |[39m 		code[33m:[39m [32m"failed_to_load_clerk_js"[39m[33m,[39m
+ [90m 71 |[39m 		cause[33m:[39m error
+ [90m 72 |[39m 	})[33m;[39m[0m
+Call Stack
+  rejectWith (node_modules\@clerk\shared\dist\loadClerkJsScript.js:69:32)
+  require_loadScript.loadScript._catch$argument_0 (node_modules\@clerk\shared\dist\loadClerkJsScript.js:94:9)
+Web  ERROR  
+
+Code: loadClerkJsScript.js
+[0m [90m 67 |[39m [36mconst[39m loadClerkJSScript [33m=[39m [36masync[39m (opts) [33m=>[39m {
+ [90m 68 |[39m 	[36mconst[39m timeout [33m=[39m opts[33m?[39m[33m.[39mscriptLoadTimeout [33m?[39m[33m?[39m [35m15e3[39m[33m;[39m
+[31m[1m>[22m[39m[90m 69 |[39m 	[36mconst[39m rejectWith [33m=[39m (error) [33m=>[39m [36mnew[39m require_clerkRuntimeError[33m.[39m[33mClerkRuntimeError[39m([32m"Failed to load Clerk JS"[39m [33m+[39m (error[33m?[39m[33m.[39mmessage [33m?[39m [32m`, ${error.message}`[39m [33m:[39m [32m""[39m)[33m,[39m {
+ [90m    |[39m 	                              [31m[1m^[22m[39m
+ [90m 70 |[39m 		code[33m:[39m [32m"failed_to_load_clerk_js"[39m[33m,[39m
+ [90m 71 |[39m 		cause[33m:[39m error
+ [90m 72 |[39m 	})[33m;[39m[0m
+Call Stack
+  rejectWith (node_modules\@clerk\shared\dist\loadClerkJsScript.js:69:32)
+  loadClerkJSScript (node_modules\@clerk\shared\dist\loadClerkJsScript.js:87:82)
+  IsomorphicClerk#getClerkJsEntryChunk (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:1458:153)
+  IsomorphicClerk#getEntryChunks (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:1437:29)
+  IsomorphicClerk#constructor (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:1383:39)
+  IsomorphicClerk.getOrCreateInstance (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:634:203)
+  useLoadedIsomorphicClerk (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:1626:66)
+  ClerkProviderBase (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:1607:43)
+  callComponent.react_stack_bottom_frame (node_modules\react-dom\cjs\react-dom-client.development.js:25904:20)
+  renderWithHooks (node_modules\react-dom\cjs\react-dom-client.development.js:7662:22)
+  updateFunctionComponent (node_modules\react-dom\cjs\react-dom-client.development.js:10166:19)
+  beginWork (node_modules\react-dom\cjs\react-dom-client.development.js:11778:18)
+  runWithFiberInDEV (node_modules\react-dom\cjs\react-dom-client.development.js:871:30)
+  performUnitOfWork (node_modules\react-dom\cjs\react-dom-client.development.js:17641:22)
+  workLoopSync (node_modules\react-dom\cjs\react-dom-client.development.js:17469:41)
+  renderRootSync (node_modules\react-dom\cjs\react-dom-client.development.js:17450:11)
+  performWorkOnRoot (node_modules\react-dom\cjs\react-dom-client.development.js:16504:11)
+  performWorkOnRootViaSchedulerTask (node_modules\react-dom\cjs\react-dom-client.development.js:18957:7)
+  performWorkUntilDeadline (node_modules\scheduler\cjs\scheduler.development.js:45:48) 
+
+Code: setupHMR.ts
+[0m [90m 79 |[39m [36mfunction[39m captureCurrentStack() {
+ [90m 80 |[39m   [90m// If you're reading this, look deeper into the call stack to find the actual error source.[39m
+[31m[1m>[22m[39m[90m 81 |[39m   [36mreturn[39m [36mnew[39m [33mNamelessError[39m()[33m.[39mstack[33m;[39m
+ [90m    |[39m          [31m[1m^[22m[39m
+ [90m 82 |[39m }
+ [90m 83 |[39m[0m
+Call Stack
+  captureCurrentStack (node_modules\expo\src\async-require\setupHMR.ts:81:10)
+  addErrorStacks (node_modules\expo\src\async-require\setupHMR.ts:59:19)
+  console.level (node_modules\expo\src\async-require\setupHMR.ts:22:48)
+  consoleErrorMiddleware (node_modules\@expo\log-box\src\LogBox.ts:101:23)
+  console.error (node_modules\@expo\log-box\src\LogBox.ts:33:25)
+  IsomorphicClerk#getEntryChunks (node_modules\@clerk\react\dist\ClerkProvider-BWPdjG4s.cjs:1453:12)

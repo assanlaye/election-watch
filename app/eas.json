@@ -1,4 +1,4 @@
-﻿{
+{
   "cli": {
     "version": ">= 16.0.0",
     "appVersionSource": "local"
@@ -14,7 +14,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_dWx0aW1hdGUtbHlueC04Mzg2LmNsZXJrLmFjY291bnRzLmRldiQ"
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuZWxlY3Rpb253YXRjaC5saXZlJA"
       }
     },
     "production": {
@@ -22,7 +22,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_dWx0aW1hdGUtbHlueC04Mzg2LmNsZXJrLmFjY291bnRzLmRldiQ"
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuZWxlY3Rpb253YXRjaC5saXZlJA"
       }
     }
   },

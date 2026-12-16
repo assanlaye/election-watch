@@ -122,7 +122,7 @@ export default function FaqScreen() {
         <AppText
           className="text-lg tracking-tight"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: colors.foreground,
           }}
         >
@@ -162,7 +162,7 @@ export default function FaqScreen() {
                 <AppText
                   className="min-w-0 flex-1 text-sm"
                   style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
                     color: colors.foreground,
                   }}
                 >
@@ -192,7 +192,7 @@ export default function FaqScreen() {
           <AppText
             className="text-xs uppercase"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               letterSpacing: 2.2,
               color: colors.mutedForeground,
             }}
@@ -209,7 +209,7 @@ export default function FaqScreen() {
             <AppText
               className="text-sm"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: "#ffffff",
               }}
             >
@@ -241,7 +241,7 @@ export default function FaqScreen() {
             <AppText
               className="mb-4 text-lg"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: colors.foreground,
               }}
             >
@@ -251,7 +251,7 @@ export default function FaqScreen() {
             <AppText
               className="text-sm"
               style={{
-                fontFamily: "PlusJakartaSans_500Medium",
+                fontFamily: "Manrope_500Medium",
                 color: colors.foreground,
               }}
             >
@@ -269,14 +269,14 @@ export default function FaqScreen() {
                 borderColor: colors.border,
                 backgroundColor: colors.background,
                 color: colors.foreground,
-                fontFamily: "PlusJakartaSans_400Regular",
+                fontFamily: "Manrope_400Regular",
               }}
             />
 
             <AppText
               className="mt-4 text-sm"
               style={{
-                fontFamily: "PlusJakartaSans_500Medium",
+                fontFamily: "Manrope_500Medium",
                 color: colors.foreground,
               }}
             >
@@ -295,7 +295,7 @@ export default function FaqScreen() {
                 borderColor: colors.border,
                 backgroundColor: colors.background,
                 color: colors.foreground,
-                fontFamily: "PlusJakartaSans_400Regular",
+                fontFamily: "Manrope_400Regular",
               }}
             />
 
@@ -311,7 +311,7 @@ export default function FaqScreen() {
               <AppText
                 className="text-sm"
                 style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontFamily: "Manrope_600SemiBold",
                   color: "#ffffff",
                 }}
               >

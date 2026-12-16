@@ -1,0 +1,34 @@
+{
+    "measuredAt":  "2026-12-16T09:07:09.6730769Z",
+    "mode":  "next-dev :4010 (prod rebuild flaky on Windows ENOENT/worker crash)",
+    "cases":  [
+                  {
+                      "status":  200,
+                      "name":  "initial",
+                      "etag":  "\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+                      "bodyLen":  19915
+                  },
+                  {
+                      "status":  304,
+                      "name":  "if-none-match",
+                      "etag":  "\"lDCG58XJ3MfjRuZJrbXvdZW79uY\"",
+                      "bodyLen":  0
+                  },
+                  {
+                      "status":  200,
+                      "name":  "fresh=1-bypasses-304",
+                      "bodyLen":  19915
+                  },
+                  {
+                      "status":  304,
+                      "name":  "cors-expose-on-304",
+                      "allowOrigin":  "http://localhost:8081",
+                      "expose":  "ETag, Retry-After"
+                  },
+                  {
+                      "status":  200,
+                      "name":  "wrong-etag",
+                      "bodyLen":  19915
+                  }
+              ]
+}

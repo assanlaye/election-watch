@@ -1,0 +1,245 @@
+% !TEX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{hyperref}
+
+\setmainfont{Latin Modern Roman}
+\hypersetup{colorlinks=false,pdfborder={0 0 0}}
+\onehalfspacing
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\pagestyle{plain}
+\captionsetup{font=small,labelfont=bf,textfont=normalfont}
+
+\newcommand{\ewshot}[2]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#1}{%
+      \includegraphics[width=0.62\textwidth,keepaspectratio]{#1}%
+    }{%
+      \fbox{\parbox{0.62\textwidth}{\centering\vspace{12mm}Screenshot unavailable\vspace{12mm}}}%
+    }
+    \caption{#2}
+  \end{figure}
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{10mm}
+\IfFileExists{utg-logo.png}{\includegraphics[height=35mm]{utg-logo.png}\\[8mm]}{}
+{\large University of The Gambia}\\[2mm]
+{\large School of Information and Technology}\\[2mm]
+{\large Department of Computer Science}\\[16mm]
+{\LARGE\bfseries Election Watch}\\[3mm]
+{\Large User Manual}\\[18mm]
+\begin{tabular}{@{}ll@{}}
+Prepared by & Alassan Saine \\[2pt]
+Mat Number & 22226129 \\
+\end{tabular}
+\vfill
+{\large A simple guide for election officers and students}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{What is Election Watch?}
+Election Watch helps the campus run student elections online. There are two ways people use it:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Election officers} use the admin website to set up elections, manage candidates, send announcements, and publish results.
+  \item \textbf{Students} use the Election Watch app to learn about candidates, cast their vote, and view published results.
+\end{itemize}
+
+This manual explains those everyday tasks in plain language. You do not need technical knowledge to follow it.
+
+\section{For election officers}
+
+\subsection{Signing in}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open the admin website at \texttt{https://admin.electionwatch.live/} (or \texttt{http://localhost:4000/login} when running locally).
+  \item Enter your username and password.
+  \item Select \textbf{Continue}.
+  \item You will land on the Admin Dashboard.
+\end{enumerate}
+
+Do not share your login details.
+
+\ewshot{adminlogin.png}{Admin sign in screen.}
+
+\subsection{Finding your way around}
+After you sign in, use the menu on the left:
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Menu item} & \textbf{What it is for} \\
+\midrule
+Dashboard & Quick overview of the current election \\
+Results & Live vote numbers for officers only \\
+Publish results & Make results visible to students \\
+Elections & Create an election and open or close voting \\
+Parties & Add or edit party or camp details \\
+Candidates & Add or edit candidates \\
+Announcements & Write notices for students \\
+Audit logs & See a record of important admin actions \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Dashboard}
+The dashboard shows the current election, how much time is left, and a summary of ballots. Use it as your home screen during voting day.
+
+\ewshot{admindashboard.png}{Admin dashboard.}
+
+\subsection{Setting up an election}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open \textbf{Elections}.
+  \item Enter the election name, year, type (for example UTGSU or ITCA), and the time voting should end.
+  \item Create the election. It starts as a draft.
+  \item Add parties and candidates before you open voting.
+  \item When you are ready, set the election status to \textbf{open}.
+  \item When voting should stop, set the status to \textbf{closed}.
+\end{enumerate}
+
+Students can vote only while the election is open.
+
+\subsection{Adding parties}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open \textbf{Parties}.
+  \item Choose the correct election if asked.
+  \item Add the party or camp name, short name, colour or logo, and motto if needed.
+  \item Save your changes.
+\end{enumerate}
+
+Keep university wide parties (such as Alliance and Coalition) separate from association parties (such as Team Red and Team Blue).
+
+\subsection{Adding candidates}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open \textbf{Candidates}.
+  \item Choose the election and the position.
+  \item Enter the candidate name, party, and other details.
+  \item Add a photo and manifesto if you have them.
+  \item If someone is the only candidate for a seat, mark them as unopposed. They will appear in the app lists, but students will not vote for that seat.
+  \item Save, then add the next candidate.
+\end{enumerate}
+
+\subsection{Sending announcements}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open \textbf{Announcements}.
+  \item Write a clear title and message.
+  \item Save the announcement.
+  \item Approve it if approval is required.
+\end{enumerate}
+
+Students only see announcements that have been approved.
+
+\subsection{Watching results during voting}
+Open \textbf{Results} to see live numbers for officers. These numbers are for administrators only. Students do not see them until results are published.
+
+\subsection{Publishing results to students}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open \textbf{Publish results}.
+  \item Check the live ballot counts for each station.
+  \item Publish one station, or publish all stations, following your election rules.
+  \item Ask a student to refresh the Results page in the app to confirm the numbers appear.
+\end{enumerate}
+
+\ewshot{adminpublish.png}{Publish results screen.}
+
+Important: once results are published, they stay public. Check carefully before you publish.
+
+\subsection{Checklist for election day}
+\begin{itemize}[leftmargin=1.5em]
+  \item[ ] Parties and candidates are complete
+  \item[ ] Photos look correct
+  \item[ ] Election is open and the end time is set
+  \item[ ] Announcements are approved
+  \item[ ] Someone is watching the dashboard
+  \item[ ] You know when and how you will publish results
+\end{itemize}
+
+\subsection{Note about paper ballots}
+Election Watch is built for online voting and for publishing those online results. If your campus also counts paper ballots, follow your official paper counting procedures. The admin Publish page is for releasing the online votes stored in the system.
+
+\section{For students}
+
+\subsection{Opening the app}
+\begin{itemize}[leftmargin=1.5em]
+  \item On the web, open \texttt{https://electionwatch.live}.
+  \item On Android, install the app from the project download page when an APK build is published.
+\end{itemize}
+
+\subsection{Signing in}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Complete the short welcome screens if this is your first time.
+  \item Enter your student details as asked.
+  \item Request a one time code and enter it.
+  \item After a successful sign in, you will see the main tabs.
+\end{enumerate}
+
+Use your university email when the app asks for it.
+
+\subsection{Choosing your home association}
+If you vote in an association election, the app may ask for your home association.
+\begin{enumerate}[leftmargin=1.5em]
+  \item Select your association from the list.
+  \item Confirm once. The app remembers your choice.
+\end{enumerate}
+
+You can vote in the university wide election and in your own association election. You cannot vote in another association election.
+
+\subsection{Browsing the app}
+\begin{description}[leftmargin=1.5em,style=nextline]
+  \item[Home] Quick overview and shortcuts.
+  \item[Candidates] Browse candidates and open their profiles.
+  \item[Parties] Learn about the parties or camps.
+  \item[Results] View charts and winners. Official vote numbers appear after an administrator publishes them.
+  \item[Announcements] Read notices from the administrators.
+\end{description}
+
+\ewshot{apphome.png}{Home screen.}
+\ewshot{appcandidates.png}{Candidates screen.}
+\ewshot{appparties.png}{Parties screen.}
+\ewshot{appresults.png}{Results screen.}
+
+\subsection{How to vote}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Open the Vote flow from the app.
+  \item Confirm your association if asked.
+  \item For each position that needs a vote, choose one candidate.
+  \item Review your choices.
+  \item Submit once and wait for the confirmation message.
+\end{enumerate}
+
+\ewshot{appvote.png}{Voting screen.}
+
+You can vote only once in each election. If a seat is unopposed, it will not appear on your ballot.
+
+\subsection{After you vote}
+You can keep browsing candidates and announcements. Results may show as pending until an administrator publishes them. When that happens, open Results again to see the official numbers.
+
+\subsection{If something goes wrong}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Problem} & \textbf{What to try} \\
+\midrule
+I cannot sign in & Check your details, request a new code, and check your internet connection \\
+The app says this is not my association & Choose the correct home association \\
+It says I already voted & You have already cast your ballot for that election \\
+The screens look old or strange & Close the app fully and open it again, or refresh the page \\
+I still need help & Ask the project administrator or lecturer supervising the system \\
+\bottomrule
+\end{tabularx}
+
+\end{document}

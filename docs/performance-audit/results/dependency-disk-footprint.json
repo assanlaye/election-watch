@@ -1,0 +1,38 @@
+{
+  "generatedAt": "2026-12-16T07:16:41.673Z",
+  "note": "Installed package folder sizes on disk (not shipped JS bundle). Source: static filesystem measurement.",
+  "packages": {
+    "recharts": {
+      "bytes": 7452998,
+      "mb": 7.11
+    },
+    "jspdf": {
+      "bytes": 30192058,
+      "mb": 28.79
+    },
+    "pdfjs-dist": {
+      "bytes": 34913648,
+      "mb": 33.3
+    },
+    "lucide-react": {
+      "bytes": 41055987,
+      "mb": 39.15
+    },
+    "@phosphor-icons/react": {
+      "bytes": 33027417,
+      "mb": 31.5
+    },
+    "next": {
+      "bytes": 141220235,
+      "mb": 134.68
+    },
+    "@clerk/backend": {
+      "bytes": 4122547,
+      "mb": 3.93
+    },
+    "@prisma/client": {
+      "bytes": 76878475,
+      "mb": 73.32
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { Pressable, View } from "react-native";
+import { ICON_STROKE } from "@/constants/icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Check, Eye } from "lucide-react-native";
@@ -80,7 +81,7 @@ export function VoteCandidateCard({
           <AppText
             numberOfLines={2}
             style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
+              fontFamily: "Manrope_800ExtraBold",
               fontSize: nameSize,
               lineHeight: nameSize + 4,
               color: "#ffffff",
@@ -92,7 +93,7 @@ export function VoteCandidateCard({
           <AppText
             numberOfLines={1}
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               fontSize: 12,
               color: "rgba(255,255,255,0.88)",
               letterSpacing: 1.2,
@@ -122,7 +123,7 @@ export function VoteCandidateCard({
           >
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 fontSize: 14,
                 color: "#0f1729",
               }}
@@ -139,7 +140,7 @@ export function VoteCandidateCard({
                 justifyContent: "center",
               }}
             >
-              <Check size={13} color="#ffffff" strokeWidth={3} />
+              <Check size={13} color="#ffffff" strokeWidth={ICON_STROKE} />
             </View>
           </Pressable>
 
@@ -163,7 +164,7 @@ export function VoteCandidateCard({
           >
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 fontSize: 14,
                 color: "#ffffff",
               }}
@@ -181,7 +182,7 @@ export function VoteCandidateCard({
                 justifyContent: "center",
               }}
             >
-              <Eye size={12} color="#ffffff" strokeWidth={2.5} />
+              <Eye size={12} color="#ffffff" strokeWidth={ICON_STROKE} />
             </View>
           </Pressable>
         </View>

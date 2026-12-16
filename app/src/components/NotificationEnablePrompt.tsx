@@ -152,7 +152,7 @@ export function NotificationEnablePrompt() {
           <AppText
             className="text-sm"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -174,7 +174,7 @@ export function NotificationEnablePrompt() {
           <AppText
             className="text-xs"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: "#ffffff",
             }}
           >

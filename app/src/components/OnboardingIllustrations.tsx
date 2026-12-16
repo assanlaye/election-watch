@@ -372,7 +372,7 @@ function OnboardingNotifCard({
               numberOfLines={1}
               style={{
                 flex: 1,
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 fontSize: 11,
                 letterSpacing: 0.2,
                 color: "rgba(60,60,67,0.6)",
@@ -383,7 +383,7 @@ function OnboardingNotifCard({
             </AppText>
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_400Regular",
+                fontFamily: "Manrope_400Regular",
                 fontSize: 11,
                 color: "rgba(60,60,67,0.55)",
                 marginLeft: 8,
@@ -396,7 +396,7 @@ function OnboardingNotifCard({
           <AppText
             numberOfLines={1}
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               fontSize: 13,
               lineHeight: 18,
               color: "#000000",
@@ -407,7 +407,7 @@ function OnboardingNotifCard({
           <AppText
             numberOfLines={2}
             style={{
-              fontFamily: "PlusJakartaSans_400Regular",
+              fontFamily: "Manrope_400Regular",
               fontSize: 12,
               lineHeight: 16,
               color: "rgba(60,60,67,0.85)",

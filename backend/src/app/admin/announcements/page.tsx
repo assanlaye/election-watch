@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ICON_STROKE } from "@/lib/iconography";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -43,7 +44,7 @@ function TypeBadge({ type }: { type: string }) {
   if (type === "urgent") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E11D48]">
-        <AlertTriangle className="h-4 w-4" strokeWidth={2.2} />
+        <AlertTriangle className="h-4 w-4" strokeWidth={ICON_STROKE} />
         Urgent
       </span>
     );
@@ -51,14 +52,14 @@ function TypeBadge({ type }: { type: string }) {
   if (type === "result") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#D4A017]">
-        <Trophy className="h-4 w-4" strokeWidth={2.2} />
+        <Trophy className="h-4 w-4" strokeWidth={ICON_STROKE} />
         Result
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#3B8FE8]">
-      <Info className="h-4 w-4" strokeWidth={2.2} />
+      <Info className="h-4 w-4" strokeWidth={ICON_STROKE} />
       Info
     </span>
   );
@@ -68,7 +69,7 @@ function StatusBadge({ status }: { status: string }) {
   if (status === "approved") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#22C55E]">
-        <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
+        <CheckCircle2 className="h-4 w-4" strokeWidth={ICON_STROKE} />
         Approved
       </span>
     );
@@ -76,14 +77,14 @@ function StatusBadge({ status }: { status: string }) {
   if (status === "rejected") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E11D48]">
-        <XCircle className="h-4 w-4" strokeWidth={2.2} />
+        <XCircle className="h-4 w-4" strokeWidth={ICON_STROKE} />
         Rejected
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-      <CircleDashed className="h-4 w-4" strokeWidth={2.2} />
+      <CircleDashed className="h-4 w-4" strokeWidth={ICON_STROKE} />
       Pending
     </span>
   );
@@ -199,13 +200,6 @@ export default function AnnouncementsPage() {
           <h2 className="text-lg font-extrabold tracking-tight text-election-navy">
             New announcement
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {selectedElection
-              ? `Post to ${selectedElection.title} ${selectedElection.year}${
-                  isChair ? " — publishes immediately." : " — awaits approval."
-                }`
-              : "Select an election, then write the notice."}
-          </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)]">
@@ -261,15 +255,11 @@ export default function AnnouncementsPage() {
           <h2 className="text-lg font-extrabold tracking-tight text-election-navy">
             Announcements
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {items.length} notice{items.length === 1 ? "" : "s"} for this
-            election.
-          </p>
         </div>
 
         {items.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-muted-foreground md:px-6">
-            No announcements yet. Create one above.
+            No announcements yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -315,7 +305,7 @@ export default function AnnouncementsPage() {
                             onClick={() => void setApproval(a.id, "approve")}
                             className="grid h-9 w-9 place-content-center rounded-full bg-[#22C55E] text-white transition hover:opacity-95 disabled:opacity-50"
                           >
-                            <CheckCircle2 size={17} strokeWidth={2.1} />
+                            <CheckCircle2 size={17} strokeWidth={ICON_STROKE} />
                           </button>
                           <button
                             type="button"
@@ -325,7 +315,7 @@ export default function AnnouncementsPage() {
                             onClick={() => void setApproval(a.id, "reject")}
                             className="grid h-9 w-9 place-content-center rounded-full border border-destructive/30 bg-destructive/10 text-destructive transition hover:bg-destructive/15 disabled:opacity-50"
                           >
-                            <XCircle size={17} strokeWidth={2.1} />
+                            <XCircle size={17} strokeWidth={ICON_STROKE} />
                           </button>
                         </div>
                       ) : (

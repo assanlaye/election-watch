@@ -240,7 +240,7 @@ export function LiveElectionCard({
             <AppText
               numberOfLines={1}
               style={{
-                fontFamily: "PlusJakartaSans_800ExtraBold",
+                fontFamily: "Manrope_800ExtraBold",
                 fontSize: 22,
                 lineHeight: 28,
                 color: colors.foreground,
@@ -253,7 +253,7 @@ export function LiveElectionCard({
           <AppText
             numberOfLines={1}
             style={{
-              fontFamily: "PlusJakartaSans_500Medium",
+              fontFamily: "Manrope_500Medium",
               fontSize: 16,
               color: colors.mutedForeground,
             }}
@@ -293,7 +293,7 @@ export function LiveElectionCard({
           >
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 fontSize: 15,
                 color: "#FFFFFF",
                 includeFontPadding: false,

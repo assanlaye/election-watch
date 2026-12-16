@@ -123,7 +123,7 @@ export function OtpDigitInput({
                 backgroundColor: colors.muted,
                 textAlign: "center",
                 fontSize: 18,
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: colors.foreground,
               },
               Platform.OS === "web" ? webInputReset : null,

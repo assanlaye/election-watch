@@ -78,7 +78,7 @@ function AnnouncementCard({ item }: { item: Announcement }) {
           <AppText
             className="mb-1 text-sm uppercase"
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: config.iconColor,
               lineHeight: 24,
             }}
@@ -89,7 +89,7 @@ function AnnouncementCard({ item }: { item: Announcement }) {
           <AppText
             className="mb-1 text-base"
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: colors.foreground,
             }}
           >
@@ -104,7 +104,7 @@ function AnnouncementCard({ item }: { item: Announcement }) {
           <AppText
             className="text-base"
             style={{
-              fontFamily: "PlusJakartaSans_300Light",
+              fontFamily: "Manrope_300Light",
               color: colors.mutedForeground,
             }}
           >

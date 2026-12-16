@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ICON_STROKE } from "@/lib/iconography";
 import { useSearchParams } from "next/navigation";
 
 import {
@@ -9,11 +10,15 @@ import {
   getFacultyMajors,
   getMajorFaculty,
 } from "@/marble-admin/admin/faculty";
-import { Check, ChevronRight } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { FloatingField } from "@/components/ui/floating-field";
-import { PillArrowButton } from "@/components/ui/pill-arrow-button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { positions as POSITION_OPTIONS } from "@/data/mockData";
 import { api, getStoredUser } from "@/lib/adminClient";
@@ -37,6 +42,7 @@ import {
   PARTY_PREVIEW_COLORS,
   partyProfileSrc,
 } from "@/marble-admin/admin/candidateFormUtils";
+import { cn } from "@/lib/utils";
 
 type Election = {
   id: string;
@@ -99,11 +105,26 @@ function readFileAsDataUrl(file: File) {
 }
 
 function fieldClass() {
-  return "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10";
+  return "w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted-foreground hover:border-election-navy/30 focus:border-election-navy/50 focus:ring-2 focus:ring-election-navy/15";
 }
 
 function labelClass() {
-  return "mb-1.5 block text-xs font-semibold text-muted-foreground";
+  return "mb-1 block text-sm font-medium text-foreground";
+}
+
+function fieldHintClass() {
+  return "mt-0.5 mb-1.5 text-xs leading-relaxed text-muted-foreground";
+}
+
+function stepHeading(title: string, description: string) {
+  return (
+    <div className="space-y-1">
+      <h3 className="text-base font-semibold tracking-tight text-election-navy">
+        {title}
+      </h3>
+      <p className="text-sm text-muted-foreground">{description}</p>
+    </div>
+  );
 }
 
 export default function CandidatesPage() {
@@ -137,6 +158,7 @@ export default function CandidatesPage() {
     null,
   );
   const [manifestoPdfName, setManifestoPdfName] = useState<string | null>(null);
+  const [manifestoPdfSize, setManifestoPdfSize] = useState<number | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([
     emptyAchievement(),
   ]);
@@ -407,6 +429,7 @@ export default function CandidatesPage() {
     setBannerImageUrl(null);
     setManifestoPdfDataUrl(null);
     setManifestoPdfName(null);
+    setManifestoPdfSize(null);
     setAchievements([emptyAchievement()]);
     setParty(nextParty);
     setIndependentColor(
@@ -493,6 +516,7 @@ export default function CandidatesPage() {
     setBannerImageUrl(null);
     setManifestoPdfDataUrl(null);
     setManifestoPdfName(null);
+    setManifestoPdfSize(null);
     setAchievements([emptyAchievement()]);
 
     const nextParty = opts?.keepParty
@@ -542,6 +566,7 @@ export default function CandidatesPage() {
     setBannerImageUrl(c.bannerImageUrl);
     setManifestoPdfName(c.manifestoPdfName);
     setManifestoPdfDataUrl(null);
+    setManifestoPdfSize(null);
     try {
       const parsed = JSON.parse(c.achievementsJson || "[]") as Achievement[];
       setAchievements(
@@ -690,21 +715,19 @@ export default function CandidatesPage() {
         const updated = await loadCandidates(electionId);
         setTab("add");
         if (isIndependentParty(savedParty)) {
-          setMessage(
-            `${savedParty} filled (1/1). Add another Independent on Parties, or pick another party.`,
-          );
+          setMessage(`${savedParty} filled (1/1).`);
           resetForm();
           setAddPhase("pick-party");
         } else if (partySlateComplete(savedParty, updated)) {
           setMessage(
-            `${savedParty} slate complete (${electionSeats.length}/${electionSeats.length} seats). Pick another party.`,
+            `${savedParty} slate complete (${electionSeats.length}/${electionSeats.length}).`,
           );
           resetForm();
           setAddPhase("pick-party");
         } else {
           const filled = partyFilledCount(savedParty, updated);
           setMessage(
-            `${savedParty} candidate added (${filled}/${electionSeats.length} seats). Continue this slate.`,
+            `${savedParty} candidate added (${filled}/${electionSeats.length}).`,
           );
           resetForm({
             keepParty: savedParty,
@@ -735,64 +758,55 @@ export default function CandidatesPage() {
     }
   }
 
+  const electionStatus = (selectedElection?.status || "").toLowerCase();
+  const statusBadge =
+    electionStatus === "open"
+      ? { label: "Open", className: "bg-[#E8F8EE] text-[#15803D]" }
+      : electionStatus === "closed"
+        ? { label: "Closed", className: "bg-[#F3F4F6] text-[#6B7280]" }
+        : { label: "Draft", className: "bg-[#EEF1F6] text-[#5B657A]" };
+
   return (
-    <div className="space-y-4">
-      {selectedElection?.status === "open" ? (
-        <p className="rounded-2xl border border-election-navy/15 bg-[#EEF1F6] px-4 py-3 text-sm text-election-navy">
-          Testing build: voting is open, but you can still add or edit
-          candidates on this branch.
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card p-3 shadow-card">
-        <div className="min-w-[200px] flex-1">
-          <SearchableSelect
-            label="Election roster"
-            value={electionId}
-            onChange={(next) => {
-              setElectionId(next);
-              setMessage(null);
-            }}
-            options={elections.map((el) => ({
-              value: el.id,
-              label: `${el.title} ${el.year}${
-                el.status ? ` · ${el.status}` : ""
-              }`,
-            }))}
-            placeholder="Select election"
-          />
-        </div>
-        <div className="min-w-[160px] flex-[0.7]">
-          <SearchableSelect
-            label="Party"
-            value={partyFilter}
-            onChange={setPartyFilter}
-            searchable={false}
-            options={[
-              { value: "all", label: "All parties" },
-              ...allowedParties.map((p) => ({ value: p, label: p })),
-            ]}
-            placeholder="Filter by party"
-          />
-        </div>
-        <div className="relative min-w-[220px] flex-[1.2]">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search candidate, position, faculty"
-            className={fieldClass()}
-          />
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <h1 className="text-2xl font-extrabold tracking-tight text-election-navy sm:text-[28px]">
+          Candidates
+        </h1>
+        <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
+          <div className="w-full min-w-[200px] sm:w-[240px]">
+            <SearchableSelect
+              label="Election"
+              value={electionId}
+              onChange={(next) => {
+                setElectionId(next);
+                setMessage(null);
+              }}
+              options={elections.map((el) => ({
+                value: el.id,
+                label: `${el.title} ${el.year}`,
+              }))}
+              placeholder="Select election"
+            />
+          </div>
+          {selectedElection ? (
+            <span
+              className={`inline-flex h-10 items-center rounded-full px-3.5 text-xs font-bold ${statusBadge.className}`}
+            >
+              {statusBadge.label}
+            </span>
+          ) : null}
         </div>
       </div>
 
-      <div className="-mx-3 border-b border-border bg-card md:-mx-6">
-        <div className="flex">
+      <div className="border-b border-border">
+        <div className="flex gap-1">
           {(
             [
               {
                 id: "add" as const,
-                label: editingId ? "Update Candidate" : "Add Candidate",
+                label: editingId ? "Edit candidate" : "Add candidate",
               },
-              { id: "view" as const, label: "View Candidates" },
+              { id: "view" as const, label: "View candidates" },
             ] as const
           ).map((item) => {
             const active = tab === item.id;
@@ -810,15 +824,15 @@ export default function CandidatesPage() {
                   }
                   setTab(item.id);
                 }}
-                className={`relative flex flex-1 items-center justify-center py-3.5 text-base font-semibold transition ${
+                className={`relative px-3 pb-3 pt-1 text-sm font-semibold transition ${
                   active
                     ? "text-election-navy"
-                    : "text-muted-foreground hover:text-election-navy/70"
+                    : "text-muted-foreground hover:text-election-navy/80"
                 }`}
               >
                 {item.label}
                 {active ? (
-                  <span className="absolute bottom-0 left-1/2 h-[3.5px] w-[4.5rem] -translate-x-1/2 rounded-t-full bg-election-navy" />
+                  <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-election-navy" />
                 ) : null}
               </button>
             );
@@ -834,108 +848,107 @@ export default function CandidatesPage() {
       ) : null}
 
       {tab === "add" && isChair && !editingId && addPhase === "pick-party" ? (
-        <div className="space-y-4 rounded-3xl border border-border bg-card p-4 shadow-card md:p-6">
+        <section className="space-y-5">
           <div>
-            <h3 className="text-base font-extrabold text-election-navy">
+            <h2 className="text-lg font-extrabold tracking-tight text-election-navy">
               Choose a party slate
-            </h3>
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add every seat for one party, then return here. Independent
-              parties (from Parties) take one candidate each. Finished cards
-              are greyed out.
+              Select a party to add a candidate to its slate.
             </p>
           </div>
           {slateParties.length === 0 ? (
-            <p className="rounded-2xl border border-border bg-muted/40 px-4 py-6 text-sm text-muted-foreground">
-              No parties yet. Open Parties to seed this election&apos;s defaults
-              (Alliance/Coalition for UTGSU; Team Dynamic / Innovation and
-              Excellence for ITCA; Team Red/Blue for other associations) or
-              add an Independent.
+            <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+              No parties yet.
             </p>
           ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {slateParties.map((partyName) => {
-              const independent = isIndependentParty(partyName);
-              const complete = partySlateComplete(partyName);
-              const filled = partyFilledCount(partyName);
-              const color = campColorForParty(partyName);
-              const avatar = independent
-                ? null
-                : resolvePartyAvatar(partyName);
-              return (
-                <button
-                  key={partyName}
-                  type="button"
-                  disabled={complete}
-                  onClick={() => beginPartySlate(partyName)}
-                  className={`relative flex min-h-[140px] flex-col items-start justify-between rounded-3xl border p-5 text-left transition ${
-                    complete
-                      ? "cursor-not-allowed border-border bg-[#EEF0F4] opacity-60 grayscale"
-                      : "border-border bg-white hover:border-election-navy/30 hover:shadow-md"
-                  }`}
-                >
-                  <div className="flex w-full items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {slateParties.map((partyName) => {
+                const independent = isIndependentParty(partyName);
+                const complete = partySlateComplete(partyName);
+                const filled = partyFilledCount(partyName);
+                const total = independent ? 1 : electionSeats.length || 1;
+                const pct = Math.min(100, Math.round((filled / total) * 100));
+                const color = campColorForParty(partyName);
+                const avatar = independent
+                  ? null
+                  : resolvePartyAvatar(partyName);
+                return (
+                  <div
+                    key={partyName}
+                    className={`flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm ${
+                      complete ? "opacity-70" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
                       {avatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={avatar}
-                          alt={`${partyName} profile`}
-                          className="h-12 w-12 shrink-0 rounded-2xl border border-black/5 object-cover shadow-sm"
+                          alt=""
+                          className="h-14 w-14 shrink-0 rounded-full border border-black/5 object-cover"
                         />
                       ) : (
                         <span
-                          className="grid h-12 w-12 shrink-0 place-content-center rounded-2xl border border-black/5 text-[10px] font-bold uppercase text-white shadow-sm"
+                          className="grid h-14 w-14 shrink-0 place-content-center rounded-full border border-black/5 text-[11px] font-bold uppercase text-white"
                           style={{ backgroundColor: color }}
                           aria-hidden
                         >
-                          {independent ? "IND" : null}
+                          {independent ? "IND" : partyName.slice(0, 2)}
                         </span>
                       )}
-                      <div>
-                        <p className="text-lg font-extrabold text-election-navy">
-                          {partyName}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {independent
-                            ? `${filled}/1 candidate`
-                            : `${filled}/${electionSeats.length || "—"} seats filled`}
-                        </p>
+                      <p className="text-xl font-extrabold tracking-tight text-election-navy">
+                        {partyName}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="font-medium text-muted-foreground">
+                          {filled} of {total} seat{total === 1 ? "" : "s"} filled
+                        </span>
+                        <span className="font-semibold tabular-nums text-election-navy">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[#E8ECF2]">
+                        <div
+                          className="h-full rounded-full bg-election-navy transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                     </div>
-                    {complete ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D8DEE8] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#5B657A]">
-                        <Check size={12} strokeWidth={2.75} />
-                        Done
-                      </span>
-                    ) : (
-                      <span className="text-sm font-bold text-election-navy">
-                        Add
-                      </span>
-                    )}
+
+                    <button
+                      type="button"
+                      disabled={complete}
+                      onClick={() => beginPartySlate(partyName)}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-election-navy text-sm font-bold text-white transition hover:bg-election-navy/90 active:bg-election-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:bg-[#D8DEE8] disabled:text-[#5B657A]"
+                    >
+                      {complete ? (
+                        <>
+                          <Check size={16} strokeWidth={ICON_STROKE} />
+                          Slate complete
+                        </>
+                      ) : (
+                        <>
+                          <Plus size={16} strokeWidth={ICON_STROKE} />
+                          Add candidate
+                        </>
+                      )}
+                    </button>
                   </div>
-                  <p className="mt-4 text-sm text-muted-foreground">
-                    {complete
-                      ? independent
-                        ? "This Independent already has its one candidate."
-                        : "This party already has a nominee for every seat."
-                      : independent
-                        ? "Add the single candidate for this Independent party."
-                        : `Click to add ${partyName} candidates.`}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
           )}
           {slateParties.length > 0 &&
           slateParties.every((p) => partySlateComplete(p)) ? (
-            <p className="rounded-2xl border border-election-success/20 bg-[#F0FAF4] px-4 py-3 text-sm font-semibold text-election-success">
-              All party slots are filled. Add another Independent on Parties if
-              needed, or review under View Candidates.
+            <p className="rounded-xl border border-election-success/20 bg-[#F0FAF4] px-4 py-3 text-sm font-semibold text-election-success">
+              All party slots are filled.
             </p>
           ) : null}
-        </div>
+        </section>
       ) : null}
 
       {tab === "add" && isChair && (editingId || addPhase === "form") ? (
@@ -944,406 +957,411 @@ export default function CandidatesPage() {
             e.preventDefault();
             void onSubmit(e);
           }}
-          className="space-y-5 rounded-3xl border border-border bg-card p-4 shadow-card md:p-6"
+          className="overflow-hidden rounded-2xl border border-border bg-card shadow-card"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {FORM_STEPS.map((step, index) => {
-                const active = formStep === step.id;
-                const done = formStep > step.id;
-                return (
-                  <div
-                    key={step.id}
-                    className="flex items-center gap-1.5 sm:gap-2"
-                  >
-                    {index > 0 ? (
-                      <ChevronRight
-                        size={16}
-                        strokeWidth={2.25}
-                        className="shrink-0 text-[#C4C9D4]"
-                        aria-hidden
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (step.id < formStep) setFormStep(step.id);
-                      }}
-                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
-                        active
-                          ? "border-election-navy bg-election-navy text-white shadow-sm"
-                          : done
-                            ? "border-[rgba(22,43,90,0.18)] bg-white text-election-navy"
-                            : "border-[#E4E7EE] bg-white text-[#8B93A7]"
-                      }`}
-                    >
-                      {done ? (
-                        <Check
-                          size={16}
-                          strokeWidth={2.75}
-                          className="shrink-0 text-election-navy"
-                          aria-hidden
-                        />
-                      ) : (
-                        <span
-                          className={`grid h-5 w-5 shrink-0 place-content-center rounded-full text-[11px] font-bold ${
-                            active
-                              ? "bg-white/20 text-white"
-                              : "border border-[#D5DAE4] bg-transparent text-[#8B93A7]"
-                          }`}
-                        >
-                          {step.id}
-                        </span>
+          <div className="border-b border-border px-4 py-5 md:px-6">
+            <nav aria-label="Registration steps" className="w-full">
+              <ol className="flex items-start">
+                {FORM_STEPS.map((step, index) => {
+                  const active = formStep === step.id;
+                  const done = formStep > step.id;
+                  const clickable = done;
+                  return (
+                    <li
+                      key={step.id}
+                      className={cn(
+                        "relative flex min-w-0 flex-1 flex-col items-center",
+                        index < FORM_STEPS.length - 1 &&
+                          "after:absolute after:left-[calc(50%+18px)] after:right-[calc(-50%+18px)] after:top-4 after:h-px after:bg-border after:content-['']",
+                        done &&
+                          index < FORM_STEPS.length - 1 &&
+                          "after:bg-election-navy/40",
                       )}
-                      {step.label}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex min-w-[200px] flex-1 items-center justify-end gap-3 sm:min-w-[240px] sm:flex-none">
-              {formStep > 1 ? (
-                <button
-                  type="button"
-                  aria-label="Back"
-                  className="grid h-12 w-12 shrink-0 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0]"
-                  onClick={() => {
-                    setError(null);
-                    setFormStep((s) => (s === 3 ? 2 : 1));
-                  }}
-                >
-                  <span className="text-lg font-bold leading-none">‹</span>
-                </button>
-              ) : !editingId ? (
-                <button
-                  type="button"
-                  className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2.5 text-sm font-bold text-election-navy"
-                  onClick={backToPartyPicker}
-                >
-                  Back to parties
-                </button>
-              ) : null}
-              {editingId ? (
-                <button
-                  type="button"
-                  className="rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] px-4 py-2.5 text-sm font-bold text-election-navy"
-                  onClick={() => {
-                    resetForm();
-                    setAddPhase("pick-party");
-                    setTab("view");
-                  }}
-                >
-                  Cancel Edit
-                </button>
-              ) : null}
-              {formStep < 3 ? (
-                <button
-                  key="wizard-next"
-                  type="button"
-                  onClick={goNextStep}
-                  className="inline-flex h-12 min-w-[120px] items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95"
-                >
-                  Next
-                </button>
-              ) : (
-                <button
-                  key="wizard-save"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void onSubmit()}
-                  className="inline-flex h-12 min-w-[140px] items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95 disabled:pointer-events-none disabled:opacity-70"
-                >
-                  {busy
-                    ? "Saving…"
-                    : editingId
-                      ? "Update Candidate"
-                      : "Add Candidate"}
-                </button>
-              )}
-            </div>
+                    >
+                      <button
+                        type="button"
+                        disabled={!clickable}
+                        onClick={() => {
+                          if (clickable) setFormStep(step.id);
+                        }}
+                        className={cn(
+                          "relative z-[1] grid h-8 w-8 place-content-center rounded-full border text-xs font-semibold transition",
+                          active &&
+                            "border-election-navy bg-election-navy text-white",
+                          done &&
+                            !active &&
+                            "border-election-navy bg-election-navy text-white",
+                          !active &&
+                            !done &&
+                            "border-border bg-card text-muted-foreground",
+                          clickable &&
+                            "cursor-pointer hover:ring-2 hover:ring-election-navy/15",
+                          !clickable && "cursor-default",
+                        )}
+                        aria-current={active ? "step" : undefined}
+                      >
+                        {done ? (
+                          <Check
+                            className="h-3.5 w-3.5"
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden
+                          />
+                        ) : (
+                          step.id
+                        )}
+                      </button>
+                      <span
+                        className={cn(
+                          "mt-2 max-w-[6.5rem] text-center text-xs font-medium sm:max-w-none sm:text-sm",
+                          active
+                            ? "text-election-navy"
+                            : done
+                              ? "text-foreground"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {step.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
           </div>
 
-          {formStep === 1 ? (
-            <div className="space-y-5">
-              <div>
-                <h3 className="text-base font-extrabold text-election-navy">
-                  {editingId ? "Candidate details" : `${party} candidate`}
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {editingId
-                    ? allowedParties.length >= 2
-                      ? `One ${allowedParties[0]} and one ${allowedParties[1]} nominee per position — not two from the same party.`
-                      : "One nominee per party per position — not two from the same party."
-                    : `Adding for ${party} · ${partyFilledCount(party)}/${electionSeats.length} seats filled. Finish this slate, then return to pick the other party.`}
-                </p>
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <FloatingField
-                  label="Candidate name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Candidate name"
-                  required
-                />
-                <SearchableSelect
-                  label="Position"
-                  value={position}
-                  onChange={setPosition}
-                  disabled={openPositions.length === 0}
-                  placeholder={
-                    openPositions.length === 0
-                      ? `${party} already filled every position`
-                      : "Select position"
-                  }
-                  emptyText={`${party} already nominated for every listed seat`}
-                  options={positionOptions}
-                />
-                <div className="space-y-1.5">
-                  <SearchableSelect
-                    label="Select Faculty"
-                    value={faculty}
-                    onChange={(next) => {
-                      if (lockedFaculty) {
-                        setFaculty(lockedFaculty);
-                        return;
-                      }
-                      setFaculty(next);
-                      if (
-                        department &&
-                        next &&
-                        !getFacultyMajors(next).includes(department)
-                      ) {
-                        setDepartment("");
-                      }
-                    }}
-                    placeholder="Select Faculty"
-                    disabled={associationElection}
-                    options={facultyOptions.map((f) => ({
-                      value: f,
-                      label: f,
-                    }))}
-                  />
-                  {associationConfig ? (
-                    <p className="text-xs text-muted-foreground">
-                      {associationConfig.code} candidates must be from{" "}
-                      {associationConfig.allowedFaculty} only.
+          <div className="space-y-6 px-4 py-5 md:px-6 md:py-6">
+            {formStep === 1 ? (
+              <div className="space-y-6">
+                {stepHeading(
+                  editingId ? "Candidate details" : `${party} candidate`,
+                  "Basic profile information shown on the candidate card and ballot.",
+                )}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className={labelClass()}>Candidate name</label>
+                    <p className={fieldHintClass()}>
+                      Full name as it should appear to voters
                     </p>
-                  ) : null}
-                </div>
-                <SearchableSelect
-                  label="Select Major"
-                  value={department}
-                  onChange={(major) => {
-                    setDepartment(major);
-                    if (lockedFaculty) {
-                      setFaculty(lockedFaculty);
-                      return;
-                    }
-                    if (!faculty && major) setFaculty(getMajorFaculty(major));
-                  }}
-                  placeholder="Select Major"
-                  options={majors.map((m) => ({
-                    value: m,
-                    label: m,
-                  }))}
-                />
-                <SearchableSelect
-                  label="Year Level"
-                  value={yearLevel}
-                  onChange={setYearLevel}
-                  searchable={false}
-                  options={YEAR_LEVELS.map((y) => ({
-                    value: y,
-                    label: y,
-                  }))}
-                />
-                <SearchableSelect
-                  label="Gender"
-                  value={gender}
-                  onChange={(next) =>
-                    setGender(next as "Male" | "Female")
-                  }
-                  searchable={false}
-                  placeholder="Select gender"
-                  options={GENDERS.map((g) => ({
-                    value: g,
-                    label: g,
-                  }))}
-                />
-                {editingId ? (
-                  <SearchableSelect
-                    label="Party"
-                    value={party}
-                    onChange={(next) => {
-                      const nextParty = normParty(next);
-                      setParty(nextParty);
-                      if (position && partyOwnsPosition(position, nextParty)) {
-                        const nextOpen =
-                          electionSeats.find(
-                            (p) =>
-                              !positionsMatch(p, position) &&
-                              !candidates.some(
-                                (c) =>
-                                  positionsMatch(c.position, p) &&
-                                  normParty(c.party) === nextParty &&
-                                  c.id !== editingId,
-                              ),
-                          ) ?? "";
-                        setPosition(nextOpen);
+                    <FloatingField
+                      label="Candidate name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Candidate name"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className={labelClass()}>Position</label>
+                    <p className={fieldHintClass()}>
+                      Seat this candidate is contesting
+                    </p>
+                    <SearchableSelect
+                      label="Position"
+                      value={position}
+                      onChange={setPosition}
+                      disabled={openPositions.length === 0}
+                      placeholder={
+                        openPositions.length === 0
+                          ? `${party} already filled every position`
+                          : "Select position"
                       }
+                      emptyText={`${party} already nominated for every listed seat`}
+                      options={positionOptions}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className={labelClass()}>Faculty</label>
+                    <p className={fieldHintClass()}>
+                      Academic faculty for this candidate
+                    </p>
+                    <SearchableSelect
+                      label="Select Faculty"
+                      value={faculty}
+                      onChange={(next) => {
+                        if (lockedFaculty) {
+                          setFaculty(lockedFaculty);
+                          return;
+                        }
+                        setFaculty(next);
+                        if (
+                          department &&
+                          next &&
+                          !getFacultyMajors(next).includes(department)
+                        ) {
+                          setDepartment("");
+                        }
+                      }}
+                      placeholder="Select Faculty"
+                      disabled={associationElection}
+                      options={facultyOptions.map((f) => ({
+                        value: f,
+                        label: f,
+                      }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className={labelClass()}>Major</label>
+                    <p className={fieldHintClass()}>
+                      Program or department within the faculty
+                    </p>
+                    <SearchableSelect
+                      label="Select Major"
+                      value={department}
+                      onChange={(major) => {
+                        setDepartment(major);
+                        if (lockedFaculty) {
+                          setFaculty(lockedFaculty);
+                          return;
+                        }
+                        if (!faculty && major)
+                          setFaculty(getMajorFaculty(major));
+                      }}
+                      placeholder="Select Major"
+                      options={majors.map((m) => ({
+                        value: m,
+                        label: m,
+                      }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className={labelClass()}>Year level</label>
+                    <p className={fieldHintClass()}>Current academic year</p>
+                    <SearchableSelect
+                      label="Year Level"
+                      value={yearLevel}
+                      onChange={setYearLevel}
+                      searchable={false}
+                      options={YEAR_LEVELS.map((y) => ({
+                        value: y,
+                        label: y,
+                      }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className={labelClass()}>Gender</label>
+                    <p className={fieldHintClass()}>Required for registration</p>
+                    <SearchableSelect
+                      label="Gender"
+                      value={gender}
+                      onChange={(next) =>
+                        setGender(next as "Male" | "Female")
+                      }
+                      searchable={false}
+                      placeholder="Select gender"
+                      options={GENDERS.map((g) => ({
+                        value: g,
+                        label: g,
+                      }))}
+                    />
+                  </div>
+                  {editingId ? (
+                    <div className="space-y-1 md:col-span-2">
+                      <label className={labelClass()}>Party</label>
+                      <p className={fieldHintClass()}>
+                        Camp affiliation for this candidate
+                      </p>
+                      <SearchableSelect
+                        label="Party"
+                        value={party}
+                        onChange={(next) => {
+                          const nextParty = normParty(next);
+                          setParty(nextParty);
+                          if (
+                            position &&
+                            partyOwnsPosition(position, nextParty)
+                          ) {
+                            const nextOpen =
+                              electionSeats.find(
+                                (p) =>
+                                  !positionsMatch(p, position) &&
+                                  !candidates.some(
+                                    (c) =>
+                                      positionsMatch(c.position, p) &&
+                                      normParty(c.party) === nextParty &&
+                                      c.id !== editingId,
+                                  ),
+                              ) ?? "";
+                            setPosition(nextOpen);
+                          }
+                        }}
+                        searchable={false}
+                        options={partyOptions.map((p) => ({
+                          value: p.value,
+                          label: p.value,
+                          icon: (
+                            <span
+                              className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
+                              style={{ backgroundColor: p.color }}
+                            />
+                          ),
+                        }))}
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-1 md:col-span-2">
+                      <label className={labelClass()}>Party</label>
+                      <p className={fieldHintClass()}>
+                        Locked from the slate you selected
+                      </p>
+                      <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 text-sm font-medium text-election-navy">
+                        {resolvePartyAvatar(party) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={resolvePartyAvatar(party)!}
+                            alt=""
+                            className="h-5 w-5 rounded object-cover"
+                          />
+                        ) : (
+                          <span
+                            className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
+                            style={{
+                              backgroundColor: campColorForParty(party),
+                            }}
+                          />
+                        )}
+                        {party}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <FileDropzone
+                    label="Candidate banner"
+                    description="Wide image shown at the top of the profile"
+                    accept="image/png,image/jpeg,image/webp"
+                    hint="PNG, JPG, or WEBP"
+                    fileName={bannerImageUrl ? "Banner selected" : null}
+                    onFile={(file) => {
+                      void readFileAsDataUrl(file).then(setBannerImageUrl);
                     }}
-                    searchable={false}
-                    options={partyOptions.map((p) => ({
-                      value: p.value,
-                      label: p.value,
-                      icon: (
-                        <span
-                          className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
-                          style={{ backgroundColor: p.color }}
-                        />
-                      ),
-                    }))}
-                  />
-                ) : (
-                  <div>
-                    <span className={labelClass()}>Party</span>
-                    <div className="flex h-[46px] items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 text-sm font-semibold text-election-navy">
-                      {resolvePartyAvatar(party) ? (
+                    onClear={() => setBannerImageUrl(null)}
+                    preview={
+                      bannerImageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={resolvePartyAvatar(party)!}
+                          src={bannerImageUrl}
                           alt=""
-                          className="h-6 w-6 rounded-md object-cover"
+                          className="h-24 w-full rounded-md object-cover"
                         />
-                      ) : (
-                        <span
-                          className="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
-                          style={{
-                            backgroundColor: campColorForParty(party),
-                          }}
+                      ) : null
+                    }
+                  />
+                  <FileDropzone
+                    label="Candidate photo"
+                    description="Square portrait for cards and lists"
+                    accept="image/png,image/jpeg,image/webp"
+                    hint="PNG, JPG, or WEBP. Default silhouette if skipped"
+                    fileName={photoUrl ? "Photo selected" : null}
+                    onFile={(file) => {
+                      void readFileAsDataUrl(file).then(setPhotoUrl);
+                    }}
+                    onClear={() => setPhotoUrl(null)}
+                    preview={
+                      <div className="flex items-center gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photoUrl || UNKNOWN_AVATAR}
+                          alt=""
+                          className="h-11 w-11 rounded-md object-cover bg-[#d8d8d8]"
                         />
-                      )}
-                      {party}
-                      <span className="ml-auto text-xs font-medium text-muted-foreground">
-                        {isIndependentParty(party)
-                          ? "1 candidate only"
-                          : "Locked for this slate"}
-                      </span>
-                    </div>
-                  </div>
+                        <span className="text-xs text-muted-foreground">
+                          {photoUrl
+                            ? "Photo ready"
+                            : "No upload — default avatar will be used"}
+                        </span>
+                      </div>
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {formStep === 2 ? (
+              <div className="space-y-6">
+                {stepHeading(
+                  "Manifesto",
+                  "Upload a PDF and add the text voters will read in the app.",
                 )}
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
                 <FileDropzone
-                  label="Upload Candidate Banner"
-                  accept="image/png,image/jpeg,image/webp"
-                  hint="Only PNG, JPG, WEBP files are supported"
-                  fileName={bannerImageUrl ? "Banner selected" : null}
+                  label="Manifesto PDF"
+                  description="Optional downloadable document for the candidate profile"
+                  accept="application/pdf"
+                  hint="PDF only"
+                  fileName={manifestoPdfName}
+                  fileSize={manifestoPdfSize}
                   onFile={(file) => {
-                    void readFileAsDataUrl(file).then(setBannerImageUrl);
+                    void readFileAsDataUrl(file).then((dataUrl) => {
+                      setManifestoPdfDataUrl(dataUrl);
+                      setManifestoPdfName(file.name);
+                      setManifestoPdfSize(file.size);
+                    });
                   }}
-                  preview={
-                    bannerImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={bannerImageUrl}
-                        alt=""
-                        className="h-28 w-full rounded-xl object-cover"
-                      />
-                    ) : null
-                  }
+                  onClear={() => {
+                    setManifestoPdfDataUrl(null);
+                    setManifestoPdfName(null);
+                    setManifestoPdfSize(null);
+                  }}
                 />
-                <FileDropzone
-                  label="Upload Candidate Photo"
-                  accept="image/png,image/jpeg,image/webp"
-                  hint="Only PNG, JPG, WEBP files are supported. Default silhouette used if skipped."
-                  fileName={photoUrl ? "Photo selected" : "Default avatar"}
-                  onFile={(file) => {
-                    void readFileAsDataUrl(file).then(setPhotoUrl);
-                  }}
-                  preview={
-                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-3 py-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={photoUrl || UNKNOWN_AVATAR}
-                        alt=""
-                        className="h-12 w-12 rounded-full object-cover bg-[#d8d8d8]"
-                      />
-                      <span className="text-xs text-muted-foreground">
-                        {photoUrl
-                          ? "Photo ready"
-                          : "No upload — default avatar will be used"}
+                <div>
+                  <label className={labelClass()} htmlFor="manifesto-text">
+                    Manifesto text
+                  </label>
+                  <p className={fieldHintClass()}>
+                    Plain text stored as-is. Line breaks are preserved in the
+                    voter app
+                  </p>
+                  <div className="overflow-hidden rounded-lg border border-border bg-card focus-within:border-election-navy/50 focus-within:ring-2 focus-within:ring-election-navy/15">
+                    <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/30 px-3 py-1.5">
+                      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Plain text
+                      </span>
+                      <span className="tabular-nums text-[11px] text-muted-foreground">
+                        {manifesto.length.toLocaleString()} characters
                       </span>
                     </div>
-                  }
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {formStep === 2 ? (
-            <div className="space-y-5">
-              <div>
-                <h3 className="text-base font-extrabold text-election-navy">
-                  Manifesto
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Platform text and optional PDF for {name || "this candidate"}.
-                </p>
-              </div>
-              <FileDropzone
-                label="Upload Manifesto (PDF)"
-                accept="application/pdf"
-                hint="Only PDF files are supported"
-                fileName={manifestoPdfName}
-                onFile={(file) => {
-                  void readFileAsDataUrl(file).then((dataUrl) => {
-                    setManifestoPdfDataUrl(dataUrl);
-                    setManifestoPdfName(file.name);
-                  });
-                }}
-              />
-              <div>
-                <label className={labelClass()}>Manifesto text</label>
-                <textarea
-                  className={`${fieldClass()} min-h-36`}
-                  value={manifesto}
-                  onChange={(e) => setManifesto(e.target.value)}
-                  placeholder="Paste or type manifesto text here"
-                />
-              </div>
-              <div>
-                <label className={labelClass()}>Short manifesto</label>
-                <textarea
-                  className={`${fieldClass()} min-h-20`}
-                  value={shortManifesto}
-                  onChange={(e) => setShortManifesto(e.target.value)}
-                  placeholder="One-line summary for cards"
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {formStep === 3 ? (
-            <div className="space-y-5">
-              <div>
-                <h3 className="text-base font-extrabold text-election-navy">
-                  Achievements
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Timeline milestones, then save the candidate.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-muted/20 p-4">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    Achievements Timeline Entries
+                    <textarea
+                      id="manifesto-text"
+                      className="min-h-40 w-full resize-y bg-transparent px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                      value={manifesto}
+                      onChange={(e) => setManifesto(e.target.value)}
+                      placeholder="Paste or type the full manifesto"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass()} htmlFor="short-manifesto">
+                    Short manifesto
+                  </label>
+                  <p className={fieldHintClass()}>
+                    Brief summary for candidate cards. Falls back to the first
+                    180 characters of the full text if left blank
                   </p>
+                  <textarea
+                    id="short-manifesto"
+                    className={`${fieldClass()} min-h-[5.5rem]`}
+                    value={shortManifesto}
+                    onChange={(e) => setShortManifesto(e.target.value)}
+                    placeholder="One or two sentences for cards"
+                    maxLength={280}
+                  />
+                  <p className="mt-1.5 text-right text-[11px] tabular-nums text-muted-foreground">
+                    {shortManifesto.length}/280
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {formStep === 3 ? (
+              <div className="space-y-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  {stepHeading(
+                    "Achievements",
+                    "Milestones and highlights shown on the candidate profile timeline.",
+                  )}
                   <button
                     type="button"
-                    className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold"
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-md border border-border bg-card px-3 text-sm font-medium text-election-navy transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/25"
                     onClick={() =>
                       setAchievements((current) => [
                         ...current,
@@ -1351,128 +1369,259 @@ export default function CandidatesPage() {
                       ])
                     }
                   >
-                    Add Milestone
+                    <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} />
+                    Add milestone
                   </button>
                 </div>
+
                 <div className="space-y-3">
                   {achievements.map((item, index) => (
                     <div
                       key={index}
-                      className="rounded-xl border border-border bg-card p-3"
+                      className="rounded-lg border border-border bg-card p-4"
                     >
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-xs font-semibold text-muted-foreground">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-foreground">
                           Milestone {index + 1}
                         </p>
                         <button
                           type="button"
-                          className="rounded-md border border-border px-2 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                          aria-label={`Remove milestone ${index + 1}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/25"
                           onClick={() =>
                             setAchievements((current) => {
-                              const next = current.filter((_, i) => i !== index);
-                              return next.length ? next : [emptyAchievement()];
+                              const next = current.filter(
+                                (_, i) => i !== index,
+                              );
+                              return next.length
+                                ? next
+                                : [emptyAchievement()];
                             })
                           }
                         >
+                          <Trash2
+                            className="h-3.5 w-3.5"
+                            strokeWidth={ICON_STROKE}
+                          />
                           Remove
                         </button>
                       </div>
-                      <div className="grid gap-2 md:grid-cols-2">
-                        <input
-                          className={fieldClass()}
-                          placeholder="Year (e.g. 2024)"
-                          value={item.year}
-                          onChange={(e) =>
-                            setAchievements((current) =>
-                              current.map((row, i) =>
-                                i === index
-                                  ? { ...row, year: e.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                        <input
-                          className={fieldClass()}
-                          placeholder="Tag (e.g. CAMPUS IMPACT)"
-                          value={item.tag}
-                          onChange={(e) =>
-                            setAchievements((current) =>
-                              current.map((row, i) =>
-                                i === index
-                                  ? { ...row, tag: e.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                        <input
-                          className={`${fieldClass()} md:col-span-2`}
-                          placeholder="Milestone title"
-                          value={item.title}
-                          onChange={(e) =>
-                            setAchievements((current) =>
-                              current.map((row, i) =>
-                                i === index
-                                  ? { ...row, title: e.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                        <textarea
-                          className={`${fieldClass()} min-h-20 md:col-span-2`}
-                          placeholder="Milestone description"
-                          value={item.description}
-                          onChange={(e) =>
-                            setAchievements((current) =>
-                              current.map((row, i) =>
-                                i === index
-                                  ? { ...row, description: e.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div>
+                          <label className={labelClass()}>Year</label>
+                          <p className={fieldHintClass()}>
+                            When this milestone happened
+                          </p>
+                          <input
+                            className={fieldClass()}
+                            placeholder="e.g. 2024"
+                            value={item.year}
+                            onChange={(e) =>
+                              setAchievements((current) =>
+                                current.map((row, i) =>
+                                  i === index
+                                    ? { ...row, year: e.target.value }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className={labelClass()}>Tag</label>
+                          <p className={fieldHintClass()}>
+                            Short category label
+                          </p>
+                          <input
+                            className={fieldClass()}
+                            placeholder="e.g. Campus impact"
+                            value={item.tag}
+                            onChange={(e) =>
+                              setAchievements((current) =>
+                                current.map((row, i) =>
+                                  i === index
+                                    ? { ...row, tag: e.target.value }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className={labelClass()}>Title</label>
+                          <p className={fieldHintClass()}>
+                            Headline for this milestone
+                          </p>
+                          <input
+                            className={fieldClass()}
+                            placeholder="Milestone title"
+                            value={item.title}
+                            onChange={(e) =>
+                              setAchievements((current) =>
+                                current.map((row, i) =>
+                                  i === index
+                                    ? { ...row, title: e.target.value }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className={labelClass()}>Description</label>
+                          <p className={fieldHintClass()}>
+                            What was achieved and why it matters
+                          </p>
+                          <textarea
+                            className={`${fieldClass()} min-h-20`}
+                            placeholder="Milestone description"
+                            value={item.description}
+                            onChange={(e) =>
+                              setAchievements((current) =>
+                                current.map((row, i) =>
+                                  i === index
+                                    ? {
+                                        ...row,
+                                        description: e.target.value,
+                                      }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col-reverse gap-3 border-t border-border bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6">
+            <div className="flex flex-wrap items-center gap-2">
+              {formStep > 1 ? (
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/25"
+                  onClick={() => {
+                    setError(null);
+                    setFormStep((s) => (s === 3 ? 2 : 1));
+                  }}
+                >
+                  <ChevronLeft
+                    className="h-4 w-4"
+                    strokeWidth={ICON_STROKE}
+                  />
+                  Back
+                </button>
+              ) : !editingId ? (
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/25"
+                  onClick={backToPartyPicker}
+                >
+                  Back to parties
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/25"
+                  onClick={() => {
+                    resetForm();
+                    setAddPhase("pick-party");
+                    setTab("view");
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+              {editingId && formStep > 1 ? (
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+                  onClick={() => {
+                    resetForm();
+                    setAddPhase("pick-party");
+                    setTab("view");
+                  }}
+                >
+                  Cancel edit
+                </button>
+              ) : null}
             </div>
-          ) : null}
+
+            {formStep < 3 ? (
+              <button
+                key="wizard-next"
+                type="button"
+                onClick={goNextStep}
+                className="inline-flex h-10 min-w-[7.5rem] items-center justify-center rounded-md bg-election-navy px-4 text-sm font-semibold text-white transition hover:bg-election-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2"
+              >
+                Continue
+              </button>
+            ) : (
+              <button
+                key="wizard-save"
+                type="button"
+                disabled={busy}
+                onClick={() => void onSubmit()}
+                className="inline-flex h-10 min-w-[9rem] items-center justify-center rounded-md bg-election-navy px-4 text-sm font-semibold text-white transition hover:bg-election-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70"
+              >
+                {busy
+                  ? "Saving…"
+                  : editingId
+                    ? "Update candidate"
+                    : "Add candidate"}
+              </button>
+            )}
+          </div>
         </form>
       ) : null}
 
       {tab === "view" ? (
-        <section className="rounded-3xl border border-border bg-card p-4 shadow-card md:p-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-extrabold">
-              {selectedElection
-                ? `${selectedElection.title} ${selectedElection.year}`
-                : "Candidates"}
-            </h2>
-            <p className="text-xs font-semibold text-muted-foreground">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm">
+            <div className="min-w-[160px] flex-1 sm:flex-[0.7]">
+              <SearchableSelect
+                label="Party"
+                value={partyFilter}
+                onChange={setPartyFilter}
+                searchable={false}
+                options={[
+                  { value: "all", label: "All parties" },
+                  ...allowedParties.map((p) => ({ value: p, label: p })),
+                ]}
+                placeholder="Filter by party"
+              />
+            </div>
+            <div className="relative min-w-[220px] flex-[1.2]">
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search candidate, position, faculty"
+                className={fieldClass()}
+              />
+            </div>
+            <p className="px-1 text-xs font-semibold text-muted-foreground sm:ml-auto">
               {filtered.length} shown
             </p>
           </div>
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-5">
           {candidates.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-10 text-center">
               <p className="text-sm font-bold text-election-navy">
                 No candidates for this election yet
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Each election has its own roster. Switch to Add Candidate to
-                build this list.
-              </p>
               {isChair ? (
-                <div className="mx-auto mt-4 max-w-xs">
-                  <PillArrowButton
-                    label="Add first candidate"
-                    compact
-                    onClick={() => setTab("add")}
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab("add")}
+                  className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-election-navy px-5 text-sm font-bold text-white transition hover:bg-election-navy/90 active:bg-election-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2"
+                >
+                  <Plus size={16} strokeWidth={ICON_STROKE} />
+                  Add first candidate
+                </button>
               ) : null}
             </div>
           ) : (
@@ -1560,6 +1709,7 @@ export default function CandidatesPage() {
               </table>
             </div>
           )}
+          </div>
         </section>
       ) : null}
     </div>

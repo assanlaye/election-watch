@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ICON_STROKE } from "@/constants/icons";
 import {
   ImageBackground,
   Pressable,
@@ -113,7 +114,7 @@ export default function VoteProgramScreen() {
               accessibilityLabel="Back"
               style={styles.backBtn}
             >
-              <ChevronLeft size={28} color="#ffffff" strokeWidth={2.5} />
+              <ChevronLeft size={28} color="#ffffff" strokeWidth={ICON_STROKE} />
             </Pressable>
 
             <View style={styles.heroTitleRow}>
@@ -188,7 +189,7 @@ export default function VoteProgramScreen() {
                           <ArrowUpRight
                             size={14}
                             color={tile.chipIcon}
-                            strokeWidth={2.5}
+                            strokeWidth={ICON_STROKE}
                           />
                         </View>
                         <AppText
@@ -268,7 +269,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroEyebrow: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 11,
     letterSpacing: 1.2,
     textTransform: "uppercase",
@@ -279,13 +280,13 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   heroHeadline: {
-    fontFamily: "PlusJakartaSans_800ExtraBold",
+    fontFamily: "Manrope_800ExtraBold",
     fontSize: 32,
     lineHeight: 38,
     color: "#ffffff",
   },
   heroSub: {
-    fontFamily: "PlusJakartaSans_500Medium",
+    fontFamily: "Manrope_500Medium",
     fontSize: 15,
     lineHeight: 22,
     color: "rgba(255,255,255,0.88)",
@@ -297,7 +298,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   stationCount: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 11,
     letterSpacing: 1.4,
     textTransform: "uppercase",
@@ -333,11 +334,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tileCode: {
-    fontFamily: "PlusJakartaSans_800ExtraBold",
+    fontFamily: "Manrope_800ExtraBold",
     letterSpacing: -0.5,
   },
   tileLabel: {
-    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
     fontSize: 13,
     lineHeight: 17,
     marginTop: 4,

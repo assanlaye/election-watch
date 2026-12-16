@@ -1,0 +1,40 @@
+{
+  "seededAt": "2026-12-16T08:27:44.047Z",
+  "datasets": [
+    {
+      "dataset": "B",
+      "elections": [
+        {
+          "id": "cmxpvb0vm0006uybwwi1drdkf",
+          "title": "PERF-B-UTGSU-2090",
+          "year": "2090",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 5,
+          "ballots": 1500,
+          "eligible": 1668
+        },
+        {
+          "id": "cmxpvb15i02icuybwd8k6dqg4",
+          "title": "PERF-B-UTGSU-2091",
+          "year": "2091",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 5,
+          "ballots": 1500,
+          "eligible": 1666
+        },
+        {
+          "id": "cmxpvb1lm050guybwvlekouk2",
+          "title": "PERF-B-UTGSU-2092",
+          "year": "2092",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 5,
+          "ballots": 1500,
+          "eligible": 1666
+        }
+      ]
+    }
+  ]
+}

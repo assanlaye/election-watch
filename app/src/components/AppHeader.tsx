@@ -70,7 +70,7 @@ export function AppHeader() {
           <AppText
             numberOfLines={1}
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               fontSize: 15,
               letterSpacing: 0.6,
               color: colors.foreground,
@@ -119,7 +119,7 @@ export function AppHeader() {
                 >
                   <AppText
                     style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontFamily: "Manrope_700Bold",
                       fontSize: 9,
                       lineHeight: 10,
                       color: "#ffffff",

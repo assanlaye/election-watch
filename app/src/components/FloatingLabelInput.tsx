@@ -135,11 +135,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 14,
     right: 14,
-    fontFamily: "PlusJakartaSans_400Regular",
+    fontFamily: "Manrope_400Regular",
     includeFontPadding: false,
   },
   input: {
-    fontFamily: "PlusJakartaSans_500Medium",
+    fontFamily: "Manrope_500Medium",
     fontSize: 16,
     lineHeight: 20,
     paddingTop: 22,

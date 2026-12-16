@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import { ICON_STROKE } from "@/lib/iconography";
 
 import { cn } from "@/lib/utils";
 
@@ -127,7 +128,7 @@ export function PillArrowButton({
         <ArrowRight
           className={compact ? "h-4 w-4" : "h-[18px] w-[18px]"}
           color={arrowColor}
-          strokeWidth={2.4}
+          strokeWidth={ICON_STROKE}
         />
       </span>
     </button>

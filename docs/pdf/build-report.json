@@ -1,0 +1,47 @@
+[
+    {
+        "Package":  "01-requirements",
+        "Status":  "OK",
+        "Pdf":  "EW-SRS-01-Software-Requirements-Specification.pdf"
+    },
+    {
+        "Package":  "02-system-design",
+        "Status":  "OK",
+        "Pdf":  "EW-SDD-02-Software-Design-and-Architecture.pdf"
+    },
+    {
+        "Package":  "03-security-and-integrity",
+        "Status":  "OK",
+        "Pdf":  "EW-SEC-03-Security-and-Election-Integrity.pdf"
+    },
+    {
+        "Package":  "04-testing-and-qa",
+        "Status":  "OK",
+        "Pdf":  "EW-QA-04-Testing-and-QA.pdf"
+    },
+    {
+        "Package":  "05-user-manuals",
+        "Status":  "OK",
+        "Pdf":  "EW-UM-05-User-Manual.pdf"
+    },
+    {
+        "Package":  "06-deployment-and-maintenance",
+        "Status":  "OK",
+        "Pdf":  "EW-OPS-06-Deployment-and-Maintenance.pdf"
+    },
+    {
+        "Package":  "07-project-handover",
+        "Status":  "OK",
+        "Pdf":  "EW-HO-07-Project-Handover.pdf"
+    },
+    {
+        "Package":  "08-maintenance-agreement",
+        "Status":  "OK",
+        "Pdf":  "EW-MSA-08-Maintenance-Agreement.pdf"
+    },
+    {
+        "Package":  "09-legal-and-privacy",
+        "Status":  "OK",
+        "Pdf":  "EW-LEG-09-Privacy-and-Legal.pdf"
+    }
+]

@@ -44,7 +44,7 @@ export default function AboutScreen() {
         <AppText
           className="text-lg tracking-tight"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: colors.foreground,
           }}
         >
@@ -83,7 +83,7 @@ export default function AboutScreen() {
               <AppText
                 className="text-sm"
                 style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontFamily: "Manrope_600SemiBold",
                   color: colors.foreground,
                 }}
               >
@@ -118,7 +118,7 @@ export default function AboutScreen() {
           <AppText
             className="mb-3 text-base"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -146,7 +146,7 @@ export default function AboutScreen() {
           <AppText
             className="mb-3 text-base"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -184,7 +184,7 @@ export default function AboutScreen() {
           <AppText
             className="mb-3 text-base"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -195,7 +195,7 @@ export default function AboutScreen() {
               <AppText
                 className="text-sm"
                 style={{
-                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontFamily: "Manrope_500Medium",
                   color: colors.foreground,
                 }}
               >
@@ -212,7 +212,7 @@ export default function AboutScreen() {
               <AppText
                 className="text-sm"
                 style={{
-                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontFamily: "Manrope_500Medium",
                   color: colors.foreground,
                 }}
               >
@@ -246,7 +246,7 @@ export default function AboutScreen() {
           <AppText
             className="mb-3 text-base"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -267,7 +267,7 @@ export default function AboutScreen() {
             <AppText
               className="text-sm"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: "#ffffff",
               }}
             >

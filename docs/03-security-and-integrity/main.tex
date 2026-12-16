@@ -1,0 +1,160 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-SEC-03}
+\renewcommand{\ewDocShortTitle}{Security and Election Integrity}
+\renewcommand{\ewDocTitle}{Security and Election Integrity Report}
+\renewcommand{\ewDocSubtitle}{Authentication, Authorization, Ballot Integrity, and Safeguards}
+\renewcommand{\ewDocVersion}{1.0}
+\renewcommand{\ewDocStatus}{Draft --- Not a formal security certification}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering (codebase-derived)}
+\renewcommand{\ewDocReviewer}{Pending security / IEC review}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+\ewdisclaimer
+
+\begin{ewwarn}
+This report is an engineering assessment of \textbf{implemented} controls. It is \textbf{not} an independent penetration test, certification, or guarantee of election integrity.
+\end{ewwarn}
+
+\section{Scope Distinction: Electronic Voting vs Physical Results}
+
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Mode} & \textbf{Implemented?} & \textbf{Mechanism} \\
+\midrule
+Electronic voting & Yes & Students cast via Expo $\rightarrow$ \texttt{POST /api/voter/ballots} with Clerk JWT; stored as \texttt{Ballot} rows \\
+Physical station tally submission by officers & No (removed) & \texttt{/api/admin/submissions*} returns HTTP 410; UI redirects to Publish \\
+Publication of electronic tallies & Yes & Admin publish APIs create \texttt{ResultsRelease} / snapshot hash for public projection \\
+\bottomrule
+\end{tabularx}
+
+Election Watch currently operates primarily as an \textbf{electronic ballot capture and controlled publication} system, not as a digital intake pipeline for paper count sheets.
+
+\section{Authentication}
+
+\subsection{Students (Clerk)}
+\begin{itemize}[leftmargin=1.4em]
+  \item Client: \texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY} in Expo layout.
+  \item Server: \texttt{CLERK\_SECRET\_KEY}; \texttt{requireClerkVoter} verifies Bearer tokens (\texttt{lib/clerkVoter.ts}).
+  \item UTG email helpers validate \texttt{@utg.edu.gm} addresses and extract 8-digit mat patterns where present.
+\end{itemize}
+
+\subsection{Administrators (JWT)}
+\begin{itemize}[leftmargin=1.4em]
+  \item \texttt{POST /api/auth/login} verifies bcrypt password hashes.
+  \item Session: HS256 JWT via \texttt{jose}, default TTL 12h (\texttt{lib/auth.ts}).
+  \item \textbf{Risk:} Development fallback secret string exists if \texttt{JWT\_SECRET} unset --- must be overridden in production.
+\end{itemize}
+
+\section{Authorization and Permission Matrix}
+
+Prisma roles: \texttt{chairman}, \texttt{unit\_admin}. Effective access further constrained by \texttt{AdminAssignment} unit codes (\texttt{requireAdminContext}).
+
+\begin{longtable}{@{}p{4.2cm}p{2.8cm}p{2.8cm}p{4cm}@{}}
+\toprule
+\textbf{Capability} & \textbf{chairman} & \textbf{unit\_admin} & \textbf{Notes} \\
+\midrule
+Login / me & Yes & Yes & Active user required \\
+Manage elections in assigned units & Yes* & Yes* & Scoped by assignment \\
+Approve announcements & Yes* & Yes* & Check route role gates \\
+Publish results & Yes* & Yes* & Scoped \\
+Audit log export & Yes* & varies & Route-enforced \\
+Cross-unit university override & No & No & \texttt{isUniversityAdmin} always false \\
+Physical submissions & N/A & N/A & API removed \\
+\bottomrule
+\end{longtable}
+
+\textit{*Within \texttt{allowedUnitCodes}; missing assignment $\rightarrow$ 403.}
+
+\section{Voter Eligibility Verification}
+\begin{ewimpl}
+Home-association scoping for association races; UTGSU open to signed-in students per shared access rules; Clerk required on ballot routes.
+\end{ewimpl}
+\begin{ewpartial}
+\texttt{EligibleVoter} roster model exists; \texttt{requiresEligibleVoters} defaults false; \texttt{TEMP\_ALLOW\_ANY\_UTG\_EMAIL} currently false. Roster CSV production gating is deferred (\texttt{architecture-hardening.md}).
+\end{ewpartial}
+
+\section{Election Data Isolation}
+\begin{itemize}[leftmargin=1.4em]
+  \item Elections typed (e.g.\ UTGSU, ITCA) and optionally linked to \texttt{OrganizationUnit}.
+  \item Party foreign-name checks discourage cross-family camps (\texttt{shared/partyRules.ts}).
+  \item Admin queries filtered by \texttt{electionInScope}.
+\end{itemize}
+
+\section{Polling Station Access Restrictions}
+Stations are election-scoped records. Electronic ballots reference \texttt{stationId}. UTGSU campus station mapping derives from home association helpers. There is \textbf{no} implemented officer-only physical submission ACL because that workflow was removed.
+
+\section{Result Submission, Verification, and Approval}
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Electronic:} Ballots accumulate continuously; admin live endpoints read them; publish freezes a public release with snapshot metadata.
+  \item \textbf{Physical officer submission/approval:} Not available (410). Do not claim paper-result digital approval workflow.
+\end{itemize}
+
+\section{Prevention of Unauthorized Result Manipulation}
+\begin{itemize}[leftmargin=1.4em]
+  \item Admin mutations require JWT + active user + unit scope.
+  \item Unpublish endpoint rejects reversing public releases (product rule).
+  \item Snapshot hash fields support integrity checking of published payloads.
+  \item AuditLog records actor, action, entity, optional before/after JSON.
+\end{itemize}
+
+\section{Duplicate Voting Prevention}
+\begin{ewimpl}
+Database unique constraint \texttt{@@unique([electionId, voterKeyHash])} on \texttt{Ballot}; voter key derived from stable identity (mat/email/Clerk-related key) then SHA-256 hashed.
+\end{ewimpl}
+Residual risks include identity-provider compromise, shared devices, or policy gaps if client-supplied keys were ever accepted without Clerk (current route requires Clerk verification paths).
+
+\section{Audit Trails}
+\texttt{AuditLog} model + \texttt{writeAudit} helper; admin audit page/API. Coverage depends on which routes call \texttt{writeAudit} --- treat as best-effort accountability, not a complete SIEM.
+
+\section{Student Data Protection and Privacy}
+\begin{itemize}[leftmargin=1.4em]
+  \item Ballot rows store \texttt{voterKeyHash}, not clear matriculation numbers beside selections.
+  \item Clerk holds identity; backend resolves verified email when needed.
+  \item Marketing waitlist (\texttt{web/}) is a separate Neon/Resend pipeline --- isolate from election DB operationally.
+\end{itemize}
+
+\section{Ballot Secrecy}
+Practical secrecy: hashed voter key reduces casual joins; however a privileged DB operator with Clerk mapping knowledge could still correlate. Hardening doc notes stronger anonymisation as optional later work. Read-own ballot GET exists for the voter --- operators should treat admin exposure carefully.
+
+\section{Identified Vulnerabilities and Recommendations}
+
+\begin{longtable}{@{}p{2.2cm}p{3cm}p{8.5cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Severity} & \textbf{Finding / recommendation} \\
+\midrule
+SEC-01 & High (if misconfig) & Ensure production \texttt{JWT\_SECRET} is strong and unique; remove reliance on code fallback. \\
+SEC-02 & High (ops) & Use Clerk live keys in production; avoid test OTP behaviours. \\
+SEC-03 & Medium & No automated security regression tests observed. \\
+SEC-04 & Medium & Candidate mutations allowed while open (temp policy) --- re-tighten before high-stakes polls. \\
+SEC-05 & Medium & Web session persistence fragility may cause unexpected re-auth; not directly ballot fraud but UX/security confusion. \\
+SEC-06 & Low--Med & Historical API docs inaccurate --- keep ops runbooks synced to code. \\
+SEC-07 & Info & Submissions 410 is correct; remove leftover officer UX that implies paper intake. \\
+\bottomrule
+\end{longtable}
+
+\textit{Severities are engineering judgments from code review, not scanner output.}
+
+\section{Election Integrity Safeguards (Summary)}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Authenticated electronic cast with hashed one-ballot-per-election constraint.
+  \item Org-scoped administration.
+  \item Controlled public release with snapshot hashing.
+  \item Audit logging of administrative actions.
+  \item Explicit non-support of physical submission forgery via removed endpoints.
+\end{enumerate}
+
+\section{Recommended Pre-Production Checklist}
+\begin{itemize}[leftmargin=1.4em]
+  \item Rotate secrets; confirm CORS allowlist; enable roster mode if IEC requires.
+  \item Independent penetration test and threat model workshop.
+  \item Tabletop: publish mistake, Clerk outage, DB restore.
+\end{itemize}
+
+\end{document}

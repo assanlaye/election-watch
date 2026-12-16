@@ -66,7 +66,7 @@ function CandidateCardComponent({
               <AppText
                 numberOfLines={1}
                 style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontFamily: "Manrope_700Bold",
                   fontSize: 14,
                   color: colors.foreground,
                 }}
@@ -76,7 +76,7 @@ function CandidateCardComponent({
               <AppText
                 numberOfLines={1}
                 style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontFamily: "Manrope_600SemiBold",
                   fontSize: 12,
                   color: colors.foreground,
                 }}
@@ -86,7 +86,7 @@ function CandidateCardComponent({
             </View>
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 fontSize: 12,
                 color: colors.mutedForeground,
                 flexShrink: 0,
@@ -113,7 +113,7 @@ function CandidateCardComponent({
             >
               <AppText
                 style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontFamily: "Manrope_700Bold",
                   fontSize: 10,
                   lineHeight: 12,
                   color: "#ffffff",
@@ -133,7 +133,7 @@ function CandidateCardComponent({
             >
               <AppText
                 style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontFamily: "Manrope_600SemiBold",
                   fontSize: 10,
                   lineHeight: 12,
                   color: badgeColor,
@@ -153,7 +153,7 @@ function CandidateCardComponent({
               >
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     fontSize: 10,
                     lineHeight: 12,
                     color: colors.mutedForeground,
@@ -193,7 +193,7 @@ function CandidateCardComponent({
             <AppText
               numberOfLines={2}
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 fontSize: 14,
                 lineHeight: 18,
                 color: colors.foreground,
@@ -204,7 +204,7 @@ function CandidateCardComponent({
             <AppText
               numberOfLines={1}
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 fontSize: 11,
                 lineHeight: 14,
                 color: colors.foreground,
@@ -216,7 +216,7 @@ function CandidateCardComponent({
           <AppText
             className="shrink-0 text-sm"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.mutedForeground,
             }}
           >
@@ -231,7 +231,7 @@ function CandidateCardComponent({
             <AppText
               className="text-xs leading-none"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: "#ffffff",
               }}
             >
@@ -245,7 +245,7 @@ function CandidateCardComponent({
             <AppText
               className="text-xs leading-none"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: badgeColor,
               }}
             >
@@ -260,7 +260,7 @@ function CandidateCardComponent({
               <AppText
                 className="text-xs leading-none"
                 style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontFamily: "Manrope_700Bold",
                   color: colors.mutedForeground,
                 }}
               >

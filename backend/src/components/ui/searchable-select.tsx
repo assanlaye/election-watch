@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ICON_STROKE } from "@/lib/iconography";
 import { Check, ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ export function SearchableSelect({
   value,
   onChange,
   options,
-  placeholder = "Select…",
+  placeholder,
   disabled = false,
   searchable = true,
   className,
@@ -46,6 +47,7 @@ export function SearchableSelect({
 
   const selected = options.find((o) => o.value === value) ?? null;
   const hasValue = Boolean(selected?.value);
+  const emptyLabel = placeholder || label;
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -81,7 +83,6 @@ export function SearchableSelect({
   }
 
   return (
-    <div className="pt-2">
     <Popover
       open={open}
       onOpenChange={(next) => {
@@ -93,6 +94,7 @@ export function SearchableSelect({
         <button
           type="button"
           disabled={disabled}
+          aria-label={label}
           aria-expanded={open}
           className={cn(
             "relative flex w-full items-center rounded-xl border bg-card px-3 py-2.5 text-left text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-50",
@@ -104,19 +106,6 @@ export function SearchableSelect({
             className,
           )}
         >
-          <span
-            className={cn(
-              "pointer-events-none absolute -top-2 left-3 bg-card px-1 text-[11px] font-semibold",
-              open
-                ? "text-[#3B8FE8]"
-                : hasValue
-                  ? "text-[#3D9B78]"
-                  : "text-muted-foreground",
-            )}
-          >
-            {label}
-          </span>
-
           <span className="flex min-w-0 flex-1 items-center gap-2 pr-2">
             {open && searchable ? (
               <input
@@ -125,7 +114,7 @@ export function SearchableSelect({
                 onChange={(e) => setQuery(e.target.value)}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => e.stopPropagation()}
-                placeholder={selected?.label || placeholder}
+                placeholder={selected?.label || emptyLabel}
                 className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             ) : (
@@ -141,7 +130,7 @@ export function SearchableSelect({
                     hasValue ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {selected?.label || placeholder}
+                  {selected?.label || emptyLabel}
                 </span>
               </>
             )}
@@ -149,7 +138,7 @@ export function SearchableSelect({
 
           <span className="ml-auto flex shrink-0 items-center gap-1.5">
             {!open && hasValue ? (
-              <Check className="h-4 w-4 text-[#3D9B78]" strokeWidth={2.5} />
+              <Check className="h-4 w-4 text-[#3D9B78]" strokeWidth={ICON_STROKE} />
             ) : null}
             <ChevronDown
               className={cn(
@@ -206,7 +195,7 @@ export function SearchableSelect({
                       {isSelected ? (
                         <Check
                           className="ml-auto h-4 w-4 shrink-0 text-[#3B8FE8]"
-                          strokeWidth={2.5}
+                          strokeWidth={ICON_STROKE}
                         />
                       ) : null}
                     </button>
@@ -218,6 +207,5 @@ export function SearchableSelect({
         </div>
       </PopoverContent>
     </Popover>
-    </div>
   );
 }

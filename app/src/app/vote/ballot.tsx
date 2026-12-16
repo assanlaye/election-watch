@@ -15,6 +15,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { ICON_STROKE } from "@/constants/icons";
 import { useAuth, useUser } from "@clerk/expo";
 import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -422,7 +423,7 @@ export default function VoteBallotScreen() {
         <ShieldAlert size={40} color={BrandColors.electionNavy} />
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             fontSize: 18,
             color: colors.foreground,
             textAlign: "center",
@@ -432,7 +433,7 @@ export default function VoteBallotScreen() {
         </AppText>
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_400Regular",
+            fontFamily: "Manrope_400Regular",
             fontSize: 14,
             lineHeight: 20,
             color: colors.mutedForeground,
@@ -448,7 +449,7 @@ export default function VoteBallotScreen() {
         >
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: BrandColors.electionNavy,
             }}
           >
@@ -481,7 +482,7 @@ export default function VoteBallotScreen() {
         <ShieldAlert size={40} color={BrandColors.electionNavy} />
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             fontSize: 18,
             color: colors.foreground,
             textAlign: "center",
@@ -491,7 +492,7 @@ export default function VoteBallotScreen() {
         </AppText>
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_400Regular",
+            fontFamily: "Manrope_400Regular",
             fontSize: 14,
             lineHeight: 20,
             color: colors.mutedForeground,
@@ -507,7 +508,7 @@ export default function VoteBallotScreen() {
         >
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: BrandColors.electionNavy,
             }}
           >
@@ -532,7 +533,7 @@ export default function VoteBallotScreen() {
       >
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             color: colors.mutedForeground,
             textAlign: "center",
           }}
@@ -547,7 +548,7 @@ export default function VoteBallotScreen() {
         >
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: BrandColors.electionNavy,
             }}
           >
@@ -577,7 +578,7 @@ export default function VoteBallotScreen() {
       >
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             color: colors.mutedForeground,
             textAlign: "center",
           }}
@@ -590,7 +591,7 @@ export default function VoteBallotScreen() {
         >
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: BrandColors.electionNavy,
             }}
           >
@@ -633,7 +634,7 @@ export default function VoteBallotScreen() {
           />
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_800ExtraBold",
+              fontFamily: "Manrope_800ExtraBold",
               fontSize: 36,
               color: "#ffffff",
               letterSpacing: -0.5,
@@ -643,7 +644,7 @@ export default function VoteBallotScreen() {
           </AppText>
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_500Medium",
+              fontFamily: "Manrope_500Medium",
               fontSize: 15,
               color: "rgba(255,255,255,0.85)",
               textAlign: "center",
@@ -669,7 +670,7 @@ export default function VoteBallotScreen() {
         >
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               fontSize: 16,
               color: "#ffffff",
             }}
@@ -682,7 +683,7 @@ export default function VoteBallotScreen() {
           <AppText
             style={{
               marginTop: 18,
-              fontFamily: "PlusJakartaSans_500Medium",
+              fontFamily: "Manrope_500Medium",
               color: colors.mutedForeground,
             }}
           >
@@ -745,12 +746,12 @@ export default function VoteBallotScreen() {
               marginLeft: -6,
             }}
           >
-            <ChevronLeft size={26} color="#ffffff" strokeWidth={2.25} />
+            <ChevronLeft size={26} color="#ffffff" strokeWidth={ICON_STROKE} />
           </Pressable>
           <View style={{ flex: 1 }}>
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 fontSize: 20,
                 letterSpacing: -0.3,
                 color: "#ffffff",
@@ -763,7 +764,7 @@ export default function VoteBallotScreen() {
                 numberOfLines={1}
                 style={{
                   marginTop: 6,
-                  fontFamily: "PlusJakartaSans_500Medium",
+                  fontFamily: "Manrope_500Medium",
                   fontSize: 14,
                   lineHeight: 18,
                   color: "rgba(255,255,255,0.72)",
@@ -832,13 +833,13 @@ export default function VoteBallotScreen() {
               <ShieldAlert
                 size={22}
                 color={BrandColors.electionNavy}
-                strokeWidth={2.25}
+                strokeWidth={ICON_STROKE}
                 style={{ marginTop: 1 }}
               />
               <View style={{ flex: 1, gap: 4, paddingRight: 4 }}>
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     fontSize: 14,
                     color: BrandColors.electionNavy,
                   }}
@@ -847,7 +848,7 @@ export default function VoteBallotScreen() {
                 </AppText>
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_400Regular",
+                    fontFamily: "Manrope_400Regular",
                     fontSize: 13,
                     lineHeight: 19,
                     color: "#3D4F6F",
@@ -892,7 +893,7 @@ export default function VoteBallotScreen() {
                 <View style={{ flex: 1, gap: 4 }}>
                   <AppText
                     style={{
-                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontFamily: "Manrope_500Medium",
                       fontSize: 13,
                       color: "#5B6475",
                     }}
@@ -902,7 +903,7 @@ export default function VoteBallotScreen() {
                   <AppText
                     numberOfLines={2}
                     style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontFamily: "Manrope_700Bold",
                       fontSize: 17,
                       lineHeight: 22,
                       color: "#0F1729",
@@ -927,7 +928,7 @@ export default function VoteBallotScreen() {
                   <AppText
                     style={{
                       marginBottom: 10,
-                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontFamily: "Manrope_500Medium",
                       fontSize: 13,
                       lineHeight: 18,
                       color: "#b91c1c",
@@ -941,7 +942,7 @@ export default function VoteBallotScreen() {
                   <AppText
                     style={{
                       marginBottom: 10,
-                      fontFamily: "PlusJakartaSans_500Medium",
+                      fontFamily: "Manrope_500Medium",
                       fontSize: 13,
                       lineHeight: 18,
                       color: "#b45309",
@@ -1019,7 +1020,7 @@ export default function VoteBallotScreen() {
         <ActivityIndicator color={BrandColors.electionNavy} />
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             fontSize: 14,
             color: colors.mutedForeground,
             textAlign: "center",
@@ -1130,7 +1131,7 @@ function BallotHeader({
           <AppText
             numberOfLines={1}
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               fontSize: 17,
               color: colors.foreground,
               textAlign: "center",
@@ -1171,7 +1172,7 @@ function BallotHeader({
                 elevation: 4,
               }}
             >
-              <ArrowLeft size={18} color="#ffffff" strokeWidth={2.4} />
+              <ArrowLeft size={18} color="#ffffff" strokeWidth={ICON_STROKE} />
             </LinearGradient>
           </Pressable>
         ) : null}
@@ -1188,7 +1189,7 @@ function BallotHeader({
           >
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_500Medium",
+                fontFamily: "Manrope_500Medium",
                 fontSize: 14,
                 color: colors.foreground,
               }}
@@ -1197,7 +1198,7 @@ function BallotHeader({
             </AppText>
             <AppText
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 fontSize: 14,
                 color: colors.foreground,
               }}
@@ -1205,7 +1206,7 @@ function BallotHeader({
               {percentComplete}%{" "}
               <AppText
                 style={{
-                  fontFamily: "PlusJakartaSans_400Regular",
+                  fontFamily: "Manrope_400Regular",
                   fontSize: 14,
                   color: colors.mutedForeground,
                 }}

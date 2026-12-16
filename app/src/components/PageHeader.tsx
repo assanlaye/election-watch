@@ -34,7 +34,7 @@ export function PageHeader({ title, showBack = false, right }: Props) {
           className="min-w-0 flex-1 text-2xl tracking-tight"
           numberOfLines={1}
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: colors.foreground,
           }}
         >

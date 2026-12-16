@@ -1,0 +1,77 @@
+   ▲ Next.js 15.5.28
+   - Local:        http://localhost:4000
+   - Network:      http://172.21.141.42:4000
+   - Environments: .env
+
+ ✓ Starting...
+ ✓ Ready in 9.9s
+ ○ Compiling /login ...
+ ✓ Compiled /api/public/web-push-vapid-public-key in 33.5s (665 modules)
+ GET /api/public/web-push-vapid-public-key 200 in 10177ms
+ GET /login 200 in 36085ms
+ ○ Compiling /admin/publish ...
+ ✓ Compiled /admin/publish in 69.7s (9749 modules)
+ GET /admin/publish 200 in 70733ms
+ GET /admin/publish 200 in 397ms
+ ○ Compiling /api/admin/elections ...
+ ✓ Compiled /api/admin/elections in 11.9s (9892 modules)
+ GET /api/admin/results/live 401 in 80ms
+ GET /api/admin/elections 200 in 16363ms
+ GET /api/admin/results/live 200 in 19350ms
+ GET /api/admin/results/live 200 in 1682ms
+ GET /api/admin/results/live 401 in 105ms
+ GET /api/admin/results/live 200 in 2176ms
+ GET /admin/publish 200 in 1229ms
+ GET /api/admin/results/live 200 in 1842ms
+ GET /api/admin/results/live 200 in 3076ms
+ GET /admin/publish 200 in 400ms
+ GET /api/admin/results/live 200 in 1787ms
+ GET /api/admin/results/live 200 in 1772ms
+ ○ Compiling /admin/elections ...
+ ✓ Compiled /admin/elections in 12.8s (9997 modules)
+ GET /admin/elections 200 in 13538ms
+ ○ Compiling /api/admin/elections ...
+ ✓ Compiled /api/admin/elections in 1850ms (5201 modules)
+ GET /api/admin/results/live 200 in 5244ms
+ GET /api/admin/elections 200 in 3305ms
+ GET /api/admin/elections 200 in 360ms
+ ○ Compiling /admin/candidates ...
+ ✓ Compiled /admin/candidates in 6.6s (10124 modules)
+ GET /admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 7198ms
+ GET /api/admin/elections 200 in 1186ms
+ GET /api/admin/elections 200 in 574ms
+ ○ Compiling /api/admin/candidates ...
+ ✓ Compiled /api/admin/candidates in 11.4s (10129 modules)
+ GET /api/admin/candidates?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 13465ms
+ GET /api/admin/camps?electionId=cmxpuaxps0001uyxo85hp4jss 200 in 13941ms
+ ○ Compiling /api/public/app-signup ...
+ ✓ Compiled /api/public/app-signup in 11.5s (10027 modules)
+ OPTIONS /api/public/app-signup 204 in 12226ms
+ OPTIONS /api/public/app-signup 204 in 12235ms
+ OPTIONS /api/public/app-signup 204 in 12233ms
+ GET /api/public/elections 200 in 14038ms
+ POST /api/public/app-signup 200 in 1825ms
+ ○ Compiling /api/public/app-data ...
+ POST /api/public/app-signup 200 in 2234ms
+ POST /api/public/app-signup 200 in 2258ms
+ ✓ Compiled /api/public/app-data in 4.6s (10037 modules)
+ POST /api/public/app-signup 200 in 5717ms
+ GET /api/public/app-data?year=2026&type=UTGSU 200 in 8009ms
+ ○ Compiling /api/voter/ballots ...
+ ✓ Compiled /api/voter/ballots in 2.6s (10042 modules)
+ OPTIONS /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 204 in 3115ms
+ GET /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 404 in 1228ms
+ GET /api/public/app-data?year=2026&type=UTGSU 200 in 1522ms
+ OPTIONS /api/public/app-data?year=2026&type=UTGSU 204 in 172ms
+ OPTIONS /api/public/app-data?year=2026&type=UTGSU 204 in 139ms
+ GET /api/public/app-data?year=2026&type=UTGSU 304 in 1510ms
+ GET /api/public/app-data?year=2026&type=UTGSU 304 in 109ms
+ GET /api/public/elections 200 in 602ms
+ POST /api/public/app-signup 200 in 811ms
+ POST /api/public/app-signup 200 in 871ms
+ POST /api/public/app-signup 200 in 437ms
+ GET /api/public/app-data?year=2026&type=UTGSU 200 in 1357ms
+ GET /api/voter/ballots?electionId=cmxnqya92000huyrgrcyiq641&voterKey=user_3MVCcLrhXzQsW39ZoXVBEetWBh8&matNumber=22226129 404 in 725ms
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3385), routine: Some("ProcessInterrupts") }) }

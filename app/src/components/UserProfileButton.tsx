@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ICON_STROKE } from "@/constants/icons";
 import {
   ActivityIndicator,
   Alert,
@@ -279,7 +280,7 @@ export function UserProfileButton() {
         ) : (
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               fontSize: 14,
               color: accent,
             }}
@@ -362,7 +363,7 @@ export function UserProfileButton() {
                   ) : (
                     <AppText
                       style={{
-                        fontFamily: "PlusJakartaSans_800ExtraBold",
+                        fontFamily: "Manrope_800ExtraBold",
                         fontSize: 32,
                         color: accent,
                       }}
@@ -387,7 +388,7 @@ export function UserProfileButton() {
                     justifyContent: "center",
                   }}
                 >
-                  <Pencil size={13} color="#ffffff" strokeWidth={2.5} />
+                  <Pencil size={13} color="#ffffff" strokeWidth={ICON_STROKE} />
                 </View>
               </Pressable>
 
@@ -395,7 +396,7 @@ export function UserProfileButton() {
                 <AppText
                   numberOfLines={1}
                   style={{
-                    fontFamily: "PlusJakartaSans_800ExtraBold",
+                    fontFamily: "Manrope_800ExtraBold",
                     fontSize: 22,
                     letterSpacing: -0.3,
                     color: colors.foreground,
@@ -405,7 +406,7 @@ export function UserProfileButton() {
                 </AppText>
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
                     fontSize: 13,
                     color: colors.mutedForeground,
                   }}
@@ -466,7 +467,7 @@ export function UserProfileButton() {
                         <View style={{ flex: 1, gap: 2 }}>
                           <AppText
                             style={{
-                              fontFamily: "PlusJakartaSans_500Medium",
+                              fontFamily: "Manrope_500Medium",
                               fontSize: 11,
                               letterSpacing: 0.4,
                               color: colors.mutedForeground,
@@ -478,7 +479,7 @@ export function UserProfileButton() {
                           <AppText
                             numberOfLines={1}
                             style={{
-                              fontFamily: "PlusJakartaSans_600SemiBold",
+                              fontFamily: "Manrope_600SemiBold",
                               fontSize: 14,
                               color: colors.foreground,
                             }}
@@ -502,7 +503,7 @@ export function UserProfileButton() {
                 <AppText
                   style={{
                     textAlign: "center",
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     fontSize: 14,
                     color: hasCast ? accent : colors.mutedForeground,
                     paddingVertical: 4,

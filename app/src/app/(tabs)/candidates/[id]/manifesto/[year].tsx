@@ -106,7 +106,7 @@ export default function CandidateManifestoScreen() {
             <AppText
               className="mt-1 text-base"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: colors.foreground,
               }}
             >
@@ -122,7 +122,7 @@ export default function CandidateManifestoScreen() {
             <AppText
               className="mt-1 text-base"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: colors.foreground,
               }}
             >
@@ -138,7 +138,7 @@ export default function CandidateManifestoScreen() {
             <AppText
               className="mt-1 text-base"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: colors.foreground,
               }}
             >
@@ -156,7 +156,7 @@ export default function CandidateManifestoScreen() {
             <AppText
               className="text-base"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: colors.foreground,
               }}
             >
@@ -178,7 +178,7 @@ export default function CandidateManifestoScreen() {
             <AppText
               className="text-sm"
               style={{
-                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontFamily: "Manrope_600SemiBold",
                 color: "#ffffff",
               }}
             >

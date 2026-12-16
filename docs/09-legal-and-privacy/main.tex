@@ -1,0 +1,109 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-LEG-09}
+\renewcommand{\ewDocShortTitle}{Privacy and Legal}
+\renewcommand{\ewDocTitle}{Privacy and Legal Documentation}
+\renewcommand{\ewDocSubtitle}{DRAFT Privacy Policy, Terms, Retention, and Licensing Notes}
+\renewcommand{\ewDocVersion}{1.0-DRAFT}
+\renewcommand{\ewDocStatus}{Draft --- Legal review required}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering (template)}
+\renewcommand{\ewDocReviewer}{Institutional legal counsel required}
+\renewcommand{\ewDocClassification}{Draft --- Not public policy until approved}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+
+\begin{ewwarn}
+\textbf{DRAFT.} These texts are engineering-informed templates reflecting categories of data the software can process. They are \textbf{not} final institutional policies. Marketing site pages under \texttt{web/src/app/privacy} and \texttt{terms} may differ and also require counsel review before publication.
+\end{ewwarn}
+
+\section{Privacy Policy (Draft)}
+
+\subsection{Who we are}
+Election Watch is operated by [Institution / Operator] for campus election information and electronic voting services.
+
+\subsection{Data we may process}
+\begin{itemize}[leftmargin=1.4em]
+  \item Account identifiers via Clerk (email, user id, metadata such as home association).
+  \item Ballot selections stored with a hashed voter key (not clear matriculation beside votes).
+  \item Administrative usernames, hashed passwords, audit logs of admin actions.
+  \item Optional push subscription endpoints and device tokens.
+  \item Technical logs (IP addresses may be recorded in audit helpers when invoked).
+\end{itemize}
+
+\subsection{Purposes}
+Operating elections, preventing duplicate ballots, publishing results, securing the admin console, sending service notices when push is enabled.
+
+\subsection{Legal bases (template)}
+[Consent / public interest / legitimate interest --- counsel to select for jurisdiction.]
+
+\subsection{Sharing}
+Processors may include Clerk, hosting providers (e.g.\ Vercel, Render), database providers (e.g.\ Neon), and email/push vendors. No selling of student data.
+
+\subsection{International transfers}
+[Describe hosting regions; counsel to complete.]
+
+\subsection{Rights}
+Students may request access/correction/deletion subject to election integrity retention rules and applicable law.
+
+\subsection{Contact}
+[privacy@institution.example]
+
+\section{Terms and Conditions (Draft)}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Eligibility limited to authorised students and administrators.
+  \item Users must not attempt to circumvent authentication, cast using another person's identity, or disrupt the service.
+  \item Published electronic results reflect ballots stored by the system; disputes follow institutional election regulations.
+  \item The operator may suspend access for abuse or security incidents.
+  \item Software is provided for institutional election operations; warranties limited as permitted by law.
+\end{enumerate}
+
+\section{Data Collection and Processing (Technical Map)}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Store} & \textbf{Examples} \\
+\midrule
+Clerk & Student identity, session \\
+Postgres (election) & Elections, candidates, ballots (hashed key), audits \\
+Postgres (marketing, separate) & Waitlist emails if \texttt{web/} used \\
+Browser & Admin JWT localStorage; PWA caches \\
+\bottomrule
+\end{tabularx}
+
+\section{Data Retention Policy (Draft)}
+\begin{itemize}[leftmargin=1.4em]
+  \item Ballot and result snapshots: retain until [institutional election archive period] then anonymise/delete per policy.
+  \item Audit logs: retain [minimum period] for accountability.
+  \item Push tokens: remove when inactive or on user request.
+  \item Admin accounts: disable promptly when officers leave role.
+\end{itemize}
+
+\section{Software Ownership and Licensing}
+\begin{itemize}[leftmargin=1.4em]
+  \item Source ownership: [Client / Developer --- contract dependent].
+  \item Third-party components retain their open-source licences (inspect \texttt{package.json} / lockfiles).
+  \item Brand assets (logos) remain property of their respective owners (UTG / unions / parties) as applicable.
+\end{itemize}
+
+\section{User Responsibilities}
+\begin{itemize}[leftmargin=1.4em]
+  \item Protect device access and do not share OTP codes.
+  \item Administrators must protect credentials and follow publish procedures.
+  \item Report suspected compromise immediately to [contact].
+\end{itemize}
+
+\section{Approval}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Legal counsel review date & \\[14pt]
+Institutional approval date & \\[14pt]
+Public posting location & \\[14pt]
+\bottomrule
+\end{tabularx}
+
+\end{document}

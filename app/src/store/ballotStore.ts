@@ -452,7 +452,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       await clearBallotDraft();
       void notifyVoteRecorded();
       set({ cast: true, selections, phase: "done", submitting: false });
-      void usePublicStore.getState().refreshLive();
+      // Bypass server TTL so the cast ballot appears in totals immediately.
+      void usePublicStore.getState().refreshLive({ fresh: true });
     } catch (err) {
       set({
         submitting: false,

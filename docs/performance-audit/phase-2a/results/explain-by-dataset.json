@@ -1,0 +1,27 @@
+{
+  "kind": "EXPLAIN_BY_DATASET",
+  "generatedAt": "2026-12-16T08:38:29.555Z",
+  "rows": [
+    {
+      "title": "PERF-A-UTGSU",
+      "electionId": "cmxpvbdmm0006uybcabz7k1kv",
+      "ballots": 400,
+      "executionMs": 2.503,
+      "planningMs": 1.225
+    },
+    {
+      "title": "PERF-B-UTGSU-2090",
+      "electionId": "cmxpvbdru00q2uybcr6vyq71y",
+      "ballots": 1500,
+      "executionMs": 199.853,
+      "planningMs": 0.435
+    },
+    {
+      "title": "PERF-C-UTGSU",
+      "electionId": "cmxpvbf2z088guybcc1tl5m30",
+      "ballots": 8000,
+      "executionMs": 255.926,
+      "planningMs": 0.439
+    }
+  ]
+}

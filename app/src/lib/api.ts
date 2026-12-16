@@ -32,6 +32,10 @@ function apiUrl(path: string, base = apiBaseUrl()) {
 export type PublicAppDataResponse = {
   data: UserAppData;
   source: "api";
+  /** Weak/strong ETag from the API when present. */
+  etag?: string | null;
+  /** True when the server returned 304 Not Modified. */
+  notModified?: boolean;
 };
 
 export type PublicElectionSummary = {
@@ -111,6 +115,8 @@ export async function fetchPublicAppData(params?: {
   electionId?: string;
   /** Skip the short server cache so a vote just cast is included. */
   fresh?: boolean;
+  /** Conditional request — when the tallies are unchanged the API may return 304. */
+  ifNoneMatch?: string | null;
   signal?: AbortSignal;
 }): Promise<PublicAppDataResponse> {
   const url = new URL(apiUrl("/api/public/app-data"));
@@ -119,17 +125,36 @@ export async function fetchPublicAppData(params?: {
   if (params?.electionId) url.searchParams.set("electionId", params.electionId);
   if (params?.fresh) url.searchParams.set("fresh", "1");
 
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (params?.ifNoneMatch && !params?.fresh) {
+    headers["If-None-Match"] = params.ifNoneMatch;
+  }
+
   const res = await fetch(url.toString(), {
     method: "GET",
-    headers: { Accept: "application/json" },
+    headers,
     signal: params?.signal,
   });
+
+  if (res.status === 304) {
+    return {
+      data: {} as UserAppData,
+      source: "api",
+      etag: params?.ifNoneMatch ?? null,
+      notModified: true,
+    };
+  }
 
   if (!res.ok) {
     throw new Error(`Public app-data failed (${res.status})`);
   }
 
-  return (await res.json()) as PublicAppDataResponse;
+  const json = (await res.json()) as PublicAppDataResponse;
+  return {
+    ...json,
+    etag: res.headers.get("etag"),
+    notModified: false,
+  };
 }
 
 export type EligibleElection = {

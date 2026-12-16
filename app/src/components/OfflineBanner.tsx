@@ -30,7 +30,7 @@ export function OfflineBanner({ showingCachedResults = false }: Props) {
     >
       <AppText
         style={{
-          fontFamily: "PlusJakartaSans_600SemiBold",
+          fontFamily: "Manrope_600SemiBold",
           fontSize: 13,
           color: colors.foreground,
         }}
@@ -40,7 +40,7 @@ export function OfflineBanner({ showingCachedResults = false }: Props) {
       <AppText
         style={{
           marginTop: 2,
-          fontFamily: "PlusJakartaSans_400Regular",
+          fontFamily: "Manrope_400Regular",
           fontSize: 12,
           lineHeight: 17,
           color: colors.mutedForeground,

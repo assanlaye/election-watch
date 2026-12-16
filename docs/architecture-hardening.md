@@ -46,7 +46,9 @@ Server + client must enforce:
 ### 4. Production Clerk keys
 
 - Use `pk_live_` / `sk_live_` for production OTP to real student inboxes.
-- No `+clerk_test` rewrite and no fixed `424242` OTP in the student app.
+- Keep Test mode disabled in the production Clerk instance. Clerk controls whether it accepts test codes.
+- `app/.env` and `app/eas.json` (`preview` / `production` env) must both use `pk_live_`. A `pk_test_` key forces `+clerk_test` aliases and OTP `424242` in the sign-in flow.
+- After switching keys, restart Expo (`npx expo start -c`) and rebuild any APK — `EXPO_PUBLIC_*` is baked in at bundle/build time.
 
 ### 5. Ballot secrecy (practical)
 

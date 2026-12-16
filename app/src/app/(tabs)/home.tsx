@@ -14,6 +14,7 @@ import {
   type GestureResponderEvent,
   type DimensionValue,
 } from "react-native";
+import { ICON_STROKE } from "@/constants/icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth, useUser } from "@clerk/expo";
@@ -533,7 +534,7 @@ export default function HomeScreen() {
                   <Landmark
                     size={18}
                     color={filterIconColor}
-                    strokeWidth={2.25}
+                    strokeWidth={ICON_STROKE}
                   />
                 }
               />
@@ -548,7 +549,7 @@ export default function HomeScreen() {
                   <CalendarDays
                     size={18}
                     color={filterIconColor}
-                    strokeWidth={2.25}
+                    strokeWidth={ICON_STROKE}
                   />
                 }
               />
@@ -575,7 +576,7 @@ export default function HomeScreen() {
                   <AppText
                     className="text-base"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       color: active ? miniNavColor : colors.mutedForeground,
                     }}
                   >
@@ -633,7 +634,7 @@ export default function HomeScreen() {
                     <AppText
                       style={{
                         marginTop: 4,
-                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontFamily: "Manrope_500Medium",
                         fontSize: 13,
                         color: colors.mutedForeground,
                       }}
@@ -708,7 +709,7 @@ export default function HomeScreen() {
                           <AppText
                             className="text-2xl"
                             style={{
-                              fontFamily: "PlusJakartaSans_800ExtraBold",
+                              fontFamily: "Manrope_800ExtraBold",
                               color: colors.foreground,
                             }}
                           >
@@ -718,7 +719,7 @@ export default function HomeScreen() {
                         <AppText
                           className="w-full text-left text-sm"
                           style={{
-                            fontFamily: "PlusJakartaSans_500Medium",
+                            fontFamily: "Manrope_500Medium",
                             color: colors.mutedForeground,
                           }}
                         >
@@ -736,7 +737,7 @@ export default function HomeScreen() {
                 <AppText
                   className="text-xl"
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     color: colors.foreground,
                   }}
                 >
@@ -749,7 +750,7 @@ export default function HomeScreen() {
                   <AppText
                     className="text-base"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       color: miniNavColor,
                     }}
                   >
@@ -787,7 +788,7 @@ export default function HomeScreen() {
                         numberOfLines={1}
                         className="text-base"
                         style={{
-                          fontFamily: "PlusJakartaSans_700Bold",
+                          fontFamily: "Manrope_700Bold",
                           color: colors.foreground,
                         }}
                       >
@@ -819,7 +820,7 @@ export default function HomeScreen() {
                   <AppText
                     className="text-base"
                     style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontFamily: "Manrope_700Bold",
                       color: "#ffffff",
                     }}
                   >
@@ -844,7 +845,7 @@ export default function HomeScreen() {
               <AppText
                 className="mb-3 text-xl"
                 style={{
-                  fontFamily: "PlusJakartaSans_800ExtraBold",
+                  fontFamily: "Manrope_800ExtraBold",
                   color: colors.foreground,
                 }}
               >
@@ -862,7 +863,7 @@ export default function HomeScreen() {
                 <AppText
                   className="text-base"
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     color: colors.foreground,
                   }}
                 >
@@ -951,7 +952,7 @@ export default function HomeScreen() {
                           numberOfLines={1}
                           className="flex-1 text-base"
                           style={{
-                            fontFamily: "PlusJakartaSans_700Bold",
+                            fontFamily: "Manrope_700Bold",
                             color: colors.foreground,
                           }}
                         >
@@ -994,7 +995,7 @@ export default function HomeScreen() {
                           <AppText
                             className="text-xs leading-none"
                             style={{
-                              fontFamily: "PlusJakartaSans_700Bold",
+                              fontFamily: "Manrope_700Bold",
                               color: barColor,
                             }}
                           >
@@ -1018,7 +1019,7 @@ export default function HomeScreen() {
               <AppText
                 className="mb-4 text-2xl"
                 style={{
-                  fontFamily: "PlusJakartaSans_800ExtraBold",
+                  fontFamily: "Manrope_800ExtraBold",
                   color: colors.foreground,
                 }}
               >
@@ -1042,7 +1043,7 @@ export default function HomeScreen() {
                       <AppText
                         className="text-base"
                         style={{
-                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          fontFamily: "Manrope_600SemiBold",
                           color: active ? miniNavColor : colors.mutedForeground,
                         }}
                       >
@@ -1085,7 +1086,7 @@ export default function HomeScreen() {
                       ? filterIconColor
                       : colors.mutedForeground
                   }
-                  strokeWidth={2.25}
+                  strokeWidth={ICON_STROKE}
                 />
                 <TextInput
                   value={facultySearch}
@@ -1098,7 +1099,7 @@ export default function HomeScreen() {
                   returnKeyType="search"
                   style={{
                     flex: 1,
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
                     fontSize: 16,
                     color: colors.foreground,
                     paddingVertical: 10,
@@ -1119,7 +1120,7 @@ export default function HomeScreen() {
                       backgroundColor: isDark ? colors.elevated : "#FFFFFF",
                     }}
                   >
-                    <X size={16} color={colors.mutedForeground} strokeWidth={2.5} />
+                    <X size={16} color={colors.mutedForeground} strokeWidth={ICON_STROKE} />
                   </Pressable>
                 ) : null}
               </View>
@@ -1138,7 +1139,7 @@ export default function HomeScreen() {
                       numberOfLines={1}
                       className="min-w-0 flex-1 text-base"
                       style={{
-                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontFamily: "Manrope_500Medium",
                         color: colors.foreground,
                       }}
                     >
@@ -1147,7 +1148,7 @@ export default function HomeScreen() {
                     <AppText
                       className="shrink-0 text-base italic"
                       style={{
-                        fontFamily: "PlusJakartaSans_600SemiBold",
+                        fontFamily: "Manrope_600SemiBold",
                         color: colors.mutedForeground,
                       }}
                     >

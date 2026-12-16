@@ -106,7 +106,7 @@ export function WebPushEnableButton() {
           <AppText
             className="text-base"
             style={{
-              fontFamily: "PlusJakartaSans_500Medium",
+              fontFamily: "Manrope_500Medium",
               color: denied ? colors.mutedForeground : colors.foreground,
             }}
           >

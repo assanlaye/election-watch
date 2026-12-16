@@ -1,0 +1,21 @@
+\contentsline {section}{\numberline {1}What is Election Watch?}{2}{section.1}%
+\contentsline {section}{\numberline {2}For election officers}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Signing in}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Finding your way around}{3}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Dashboard}{3}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Setting up an election}{3}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Adding parties}{4}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Adding candidates}{4}{subsection.2.6}%
+\contentsline {subsection}{\numberline {2.7}Sending announcements}{4}{subsection.2.7}%
+\contentsline {subsection}{\numberline {2.8}Watching results during voting}{5}{subsection.2.8}%
+\contentsline {subsection}{\numberline {2.9}Publishing results to students}{5}{subsection.2.9}%
+\contentsline {subsection}{\numberline {2.10}Checklist for election day}{5}{subsection.2.10}%
+\contentsline {subsection}{\numberline {2.11}Note about paper ballots}{6}{subsection.2.11}%
+\contentsline {section}{\numberline {3}For students}{6}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Opening the app}{6}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Signing in}{6}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Choosing your home association}{6}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Browsing the app}{7}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}How to vote}{11}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}After you vote}{13}{subsection.3.6}%
+\contentsline {subsection}{\numberline {3.7}If something goes wrong}{13}{subsection.3.7}%

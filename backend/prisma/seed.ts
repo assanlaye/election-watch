@@ -448,7 +448,7 @@ async function main() {
     },
   });
 
-  // UTGSU admin is scoped to UTGSU only — cannot manage association elections.
+  // UTGSU IEC only — association IECs (ITCA, etc.) are separate bodies.
   await prisma.adminAssignment.create({
     data: {
       adminId: chairman.id,
@@ -520,7 +520,7 @@ async function main() {
 
   console.log("Seed complete — aligned with app snapshots.");
   console.log(`  Chairman: ${chairmanUser} / ${chairmanPass}`);
-  console.log(`  ITCA admin: itca / itca123 (org only — create election in admin)`);
+  console.log(`  ITCA admin: itca / itca123 (ITCA IEC only — separate from UTGSU)`);
   console.log(
     `  ECOMANSA admin: ecomansa / ecomansa123 (org only — create election in admin)`,
   );
@@ -534,7 +534,7 @@ async function main() {
     `  UTGSU 2025: ${y2025.election.title} (${y2025.ballotCount} ballots, closed/published)`,
   );
   console.log(
-    "  Associations: no auto-created elections (add candidates via Create election).",
+    "  Next: historic ITCA 2026 via populate-itca-2026-historic (runs after disconnect).",
   );
 }
 
@@ -545,4 +545,17 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
+    try {
+      const { execSync } = await import("node:child_process");
+      execSync("npx tsx prisma/populate-itca-2026-historic.ts", {
+        stdio: "inherit",
+        cwd: process.cwd(),
+        env: process.env,
+      });
+    } catch (err) {
+      console.warn(
+        "Historic ITCA 2026 populate skipped/failed — run: npm run db:seed:itca-2026",
+      );
+      console.warn(err instanceof Error ? err.message : err);
+    }
   });

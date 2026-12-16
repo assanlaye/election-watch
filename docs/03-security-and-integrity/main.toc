@@ -1,0 +1,18 @@
+\contentsline {section}{Document Control}{2}{Doc-Start}%
+\contentsline {section}{\numberline {1}Scope Distinction: Electronic Voting vs Physical Results}{4}{section.1}%
+\contentsline {section}{\numberline {2}Authentication}{4}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Students (Clerk)}{4}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Administrators (JWT)}{4}{subsection.2.2}%
+\contentsline {section}{\numberline {3}Authorization and Permission Matrix}{5}{section.3}%
+\contentsline {section}{\numberline {4}Voter Eligibility Verification}{5}{section.4}%
+\contentsline {section}{\numberline {5}Election Data Isolation}{5}{section.5}%
+\contentsline {section}{\numberline {6}Polling Station Access Restrictions}{5}{section.6}%
+\contentsline {section}{\numberline {7}Result Submission, Verification, and Approval}{6}{section.7}%
+\contentsline {section}{\numberline {8}Prevention of Unauthorized Result Manipulation}{6}{section.8}%
+\contentsline {section}{\numberline {9}Duplicate Voting Prevention}{6}{section.9}%
+\contentsline {section}{\numberline {10}Audit Trails}{6}{section.10}%
+\contentsline {section}{\numberline {11}Student Data Protection and Privacy}{6}{section.11}%
+\contentsline {section}{\numberline {12}Ballot Secrecy}{6}{section.12}%
+\contentsline {section}{\numberline {13}Identified Vulnerabilities and Recommendations}{7}{section.13}%
+\contentsline {section}{\numberline {14}Election Integrity Safeguards (Summary)}{7}{section.14}%
+\contentsline {section}{\numberline {15}Recommended Pre-Production Checklist}{7}{section.15}%

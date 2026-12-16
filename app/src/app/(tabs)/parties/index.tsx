@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ICON_STROKE } from "@/constants/icons";
 import { Image, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Search, X } from "lucide-react-native";
@@ -180,7 +181,7 @@ export default function PartiesScreen() {
           <AppText
             className="text-2xl tracking-tight"
             style={{
-              fontFamily: "PlusJakartaSans_700Bold",
+              fontFamily: "Manrope_700Bold",
               color: colors.foreground,
             }}
           >
@@ -216,7 +217,7 @@ export default function PartiesScreen() {
               color={
                 searchFocused ? colors.primary : colors.mutedForeground
               }
-              strokeWidth={2.25}
+              strokeWidth={ICON_STROKE}
             />
             <TextInput
               value={query}
@@ -229,7 +230,7 @@ export default function PartiesScreen() {
               returnKeyType="search"
               style={{
                 flex: 1,
-                fontFamily: "PlusJakartaSans_500Medium",
+                fontFamily: "Manrope_500Medium",
                 fontSize: 16,
                 color: colors.foreground,
                 paddingVertical: 10,
@@ -250,7 +251,7 @@ export default function PartiesScreen() {
                   backgroundColor: isDark ? colors.elevated : "#FFFFFF",
                 }}
               >
-                <X size={16} color={colors.mutedForeground} strokeWidth={2.5} />
+                <X size={16} color={colors.mutedForeground} strokeWidth={ICON_STROKE} />
               </Pressable>
             ) : null}
           </View>
@@ -258,7 +259,7 @@ export default function PartiesScreen() {
           <AppText
             className="mt-4 text-base"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -301,7 +302,7 @@ export default function PartiesScreen() {
                           <AppText
                             className="px-2 text-center text-xs"
                             style={{
-                              fontFamily: "PlusJakartaSans_700Bold",
+                              fontFamily: "Manrope_700Bold",
                               color: party.placeholderBg
                                 ? "#ffffff"
                                 : colors.foreground,
@@ -315,7 +316,7 @@ export default function PartiesScreen() {
                     <AppText
                       className="text-center text-sm leading-tight"
                       style={{
-                        fontFamily: "PlusJakartaSans_600SemiBold",
+                        fontFamily: "Manrope_600SemiBold",
                         color: colors.foreground,
                       }}
                     >

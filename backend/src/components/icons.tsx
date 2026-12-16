@@ -1,3 +1,4 @@
+import { ICON_STROKE } from "@/lib/iconography";
 type IconProps = { size?: number; color?: string; className?: string };
 
 function Svg({
@@ -13,7 +14,7 @@ function Svg({
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
-      strokeWidth="2"
+      strokeWidth={ICON_STROKE}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

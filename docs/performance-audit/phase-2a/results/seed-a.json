@@ -1,0 +1,20 @@
+{
+  "seededAt": "2026-12-16T08:27:37.991Z",
+  "datasets": [
+    {
+      "dataset": "A",
+      "elections": [
+        {
+          "id": "cmxpvaw7n0006uyqoltmubews",
+          "title": "PERF-A-UTGSU",
+          "year": "2099",
+          "type": "UTGSU",
+          "candidates": 10,
+          "stations": 3,
+          "ballots": 400,
+          "eligible": 500
+        }
+      ]
+    }
+  ]
+}

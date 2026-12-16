@@ -12,11 +12,7 @@ import {
   partyProfileSrc,
   pickRandomIndependentColor,
 } from "@/marble-admin/admin/candidateFormUtils";
-import {
-  isIndependentParty,
-  isUtgsuElection,
-  partiesForElection,
-} from "@/lib/electionRules";
+import { isIndependentParty } from "@/lib/electionRules";
 
 type Election = {
   id: string;
@@ -190,7 +186,7 @@ export default function PartiesPage() {
           },
         });
         setMessage(
-          "Independent party added. Assign one candidate to it on Candidates.",
+          "Independent party added.",
         );
         resetForm();
         await loadCamps(electionId);
@@ -282,13 +278,6 @@ export default function PartiesPage() {
             placeholder="Select election"
           />
         </div>
-          <p className="px-2 text-sm text-muted-foreground">
-            {selectedElection
-              ? isUtgsuElection(selectedElection)
-                ? "UTGSU defaults to Alliance & Coalition. Add an Independent with a color — each Independent gets one candidate."
-                : `${partiesForElection(selectedElection).join(" & ")} are the defaults for this association. Alliance/Coalition are UTGSU-only.`
-              : "Select an election to manage parties."}
-          </p>
       </div>
 
       {error ? (
@@ -350,13 +339,6 @@ export default function PartiesPage() {
                 Independent (1 candidate)
               </button>
             </div>
-          ) : null}
-
-          {asIndependent && !editingId ? (
-            <p className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-              Pick a color for this Independent party. On Candidates you can
-              assign exactly one person to it.
-            </p>
           ) : null}
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -489,9 +471,7 @@ export default function PartiesPage() {
         </div>
         {camps.length === 0 ? (
           <p className="px-4 py-8 text-sm text-muted-foreground">
-            No parties yet. Defaults follow the election type (UTGSU:
-            Alliance & Coalition; ITCA: Team Dynamic & Innovation and
-            Excellence; other associations: Team Red & Team Blue).
+            No parties yet.
           </p>
         ) : (
           <ul className="divide-y divide-border">
@@ -541,7 +521,7 @@ export default function PartiesPage() {
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {isIndependentParty(camp.name)
-                        ? "Independent · one candidate only"
+                        ? "Independent"
                         : camp.motto || "No motto"}
                       {camp.flagBearerName
                         ? ` · Flag bearer: ${camp.flagBearerName}`

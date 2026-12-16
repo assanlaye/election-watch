@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { ICON_STROKE } from "@/constants/icons";
 import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { ChevronDown } from "lucide-react-native";
@@ -127,7 +128,7 @@ export function SelectField({
             flex: 1,
             flexShrink: 1,
             minWidth: 0,
-            fontFamily: "PlusJakartaSans_600SemiBold",
+            fontFamily: "Manrope_600SemiBold",
             fontSize: compact ? 14 : large ? 15 : 15,
             color: colors.foreground,
             includeFontPadding: false,
@@ -141,7 +142,7 @@ export function SelectField({
           <ChevronDown
             size={compact ? 16 : 18}
             color={isDark ? colors.foreground : colors.mutedForeground}
-            strokeWidth={2.25}
+            strokeWidth={ICON_STROKE}
           />
         </View>
       </Pressable>
@@ -212,8 +213,8 @@ export function SelectField({
                     <AppText
                       style={{
                         fontFamily: active
-                          ? "PlusJakartaSans_700Bold"
-                          : "PlusJakartaSans_500Medium",
+                          ? "Manrope_700Bold"
+                          : "Manrope_500Medium",
                         fontSize: 15,
                         color: active
                           ? colors.primary

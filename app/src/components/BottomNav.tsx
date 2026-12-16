@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ICON_STROKE, ICON_STROKE_ACTIVE } from "@/constants/icons";
 import {
   type LayoutChangeEvent,
   Platform,
@@ -152,7 +153,7 @@ function NavTab({
             <Icon
               size={tab.iconSize}
               color={active ? ACTIVE_FG : INACTIVE_FG}
-              strokeWidth={active ? 2.4 : 2}
+              strokeWidth={active ? ICON_STROKE_ACTIVE : ICON_STROKE}
             />
           </View>
           {active ? (
@@ -316,7 +317,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   activeLabel: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 13,
     color: ACTIVE_FG,
   },

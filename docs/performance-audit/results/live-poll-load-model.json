@@ -1,0 +1,184 @@
+{
+  "kind": "THEORETICAL_MODEL",
+  "generatedAt": "2026-12-16T07:17:01.994Z",
+  "scenarios": {
+    "studentAppWhileVotingOpen": [
+      {
+        "label": "app LiveTotalsPoller",
+        "viewers": 50,
+        "pollIntervalMs": 6000,
+        "sharedCacheTtlMs": 8000,
+        "requestsPerViewerPerMinute": 10,
+        "estimatedHttpRequestsPerSecond": 8.33,
+        "estimatedHttpRequestsPerMinute": 500,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.125,
+        "worstCaseDbAggregationsPerSecond": 8.33,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "app LiveTotalsPoller",
+        "viewers": 100,
+        "pollIntervalMs": 6000,
+        "sharedCacheTtlMs": 8000,
+        "requestsPerViewerPerMinute": 10,
+        "estimatedHttpRequestsPerSecond": 16.67,
+        "estimatedHttpRequestsPerMinute": 1000,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.125,
+        "worstCaseDbAggregationsPerSecond": 16.67,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "app LiveTotalsPoller",
+        "viewers": 500,
+        "pollIntervalMs": 6000,
+        "sharedCacheTtlMs": 8000,
+        "requestsPerViewerPerMinute": 10,
+        "estimatedHttpRequestsPerSecond": 83.33,
+        "estimatedHttpRequestsPerMinute": 5000,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.125,
+        "worstCaseDbAggregationsPerSecond": 83.33,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "app LiveTotalsPoller",
+        "viewers": 1000,
+        "pollIntervalMs": 6000,
+        "sharedCacheTtlMs": 8000,
+        "requestsPerViewerPerMinute": 10,
+        "estimatedHttpRequestsPerSecond": 166.67,
+        "estimatedHttpRequestsPerMinute": 10000,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.125,
+        "worstCaseDbAggregationsPerSecond": 166.67,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "app LiveTotalsPoller",
+        "viewers": 2000,
+        "pollIntervalMs": 6000,
+        "sharedCacheTtlMs": 8000,
+        "requestsPerViewerPerMinute": 10,
+        "estimatedHttpRequestsPerSecond": 333.33,
+        "estimatedHttpRequestsPerMinute": 20000,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.125,
+        "worstCaseDbAggregationsPerSecond": 333.33,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "app LiveTotalsPoller",
+        "viewers": 5000,
+        "pollIntervalMs": 6000,
+        "sharedCacheTtlMs": 8000,
+        "requestsPerViewerPerMinute": 10,
+        "estimatedHttpRequestsPerSecond": 833.33,
+        "estimatedHttpRequestsPerMinute": 50000,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.125,
+        "worstCaseDbAggregationsPerSecond": 833.33,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      }
+    ],
+    "adminDashboard": [
+      {
+        "label": "admin dashboard poll",
+        "viewers": 1,
+        "pollIntervalMs": 30000,
+        "sharedCacheTtlMs": 5000,
+        "requestsPerViewerPerMinute": 2,
+        "estimatedHttpRequestsPerSecond": 0.03,
+        "estimatedHttpRequestsPerMinute": 2,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.2,
+        "worstCaseDbAggregationsPerSecond": 0.03,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "admin dashboard poll",
+        "viewers": 5,
+        "pollIntervalMs": 30000,
+        "sharedCacheTtlMs": 5000,
+        "requestsPerViewerPerMinute": 2,
+        "estimatedHttpRequestsPerSecond": 0.17,
+        "estimatedHttpRequestsPerMinute": 10,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.2,
+        "worstCaseDbAggregationsPerSecond": 0.17,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "admin dashboard poll",
+        "viewers": 10,
+        "pollIntervalMs": 30000,
+        "sharedCacheTtlMs": 5000,
+        "requestsPerViewerPerMinute": 2,
+        "estimatedHttpRequestsPerSecond": 0.33,
+        "estimatedHttpRequestsPerMinute": 20,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.2,
+        "worstCaseDbAggregationsPerSecond": 0.33,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      },
+      {
+        "label": "admin dashboard poll",
+        "viewers": 25,
+        "pollIntervalMs": 30000,
+        "sharedCacheTtlMs": 5000,
+        "requestsPerViewerPerMinute": 2,
+        "estimatedHttpRequestsPerSecond": 0.83,
+        "estimatedHttpRequestsPerMinute": 50,
+        "theoreticalDbAggregationsPerSecond_singleInstance": 0.2,
+        "worstCaseDbAggregationsPerSecond": 0.83,
+        "notes": [
+          "refreshLive uses fresh=1 which bypasses app-data TTL and tally cache — see RT findings.",
+          "Multi-instance deploys do not share process-local ttlCache.",
+          "connection_limit defaults to 3 on DATABASE_URL — see SC/IN findings."
+        ]
+      }
+    ],
+    "assumptions": {
+      "APP_POLL_MS": 6000,
+      "ADMIN_POLL_MS": 30000,
+      "APP_DATA_TTL_MS": 8000,
+      "TALLY_TTL_MS": 4000,
+      "sourceFiles": [
+        "app/src/app/(tabs)/_layout.tsx",
+        "app/src/store/publicStore.ts",
+        "backend/src/app/api/public/app-data/route.ts",
+        "backend/src/lib/electionLogic.ts",
+        "backend/src/lib/ttlCache.ts",
+        "backend/src/app/admin/page.tsx"
+      ]
+    }
+  }
+}

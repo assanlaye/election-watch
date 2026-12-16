@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
       status: true,
       resultsPublishedAt: true,
       resultsSnapshotHash: true,
+      showLiveResultsToPublic: true,
       registeredVoters: true,
       requiresEligibleVoters: true,
       closesAt: true,
@@ -68,6 +69,11 @@ const createSchema = z.object({
   registeredVoters: z.number().int().nonnegative().optional(),
   /** ISO or local datetime string — when online voting must end. */
   closesAt: z.string().min(1),
+  /**
+   * When true, students see live tallies as votes are cast.
+   * When false (default), results stay withheld until published.
+   */
+  showLiveResultsToPublic: z.boolean().optional().default(false),
 });
 
 export async function POST(req: NextRequest) {
@@ -152,6 +158,7 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
+        showLiveResultsToPublic: parsed.data.showLiveResultsToPublic ?? false,
         // Same as ITCA: Clerk/app sign-in counts as registered — no IEC CSV roster.
         requiresEligibleVoters: false,
         closesAt,

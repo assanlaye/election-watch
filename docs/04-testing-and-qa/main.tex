@@ -1,0 +1,108 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-QA-04}
+\renewcommand{\ewDocShortTitle}{Testing and Quality Assurance}
+\renewcommand{\ewDocTitle}{Software Testing and Quality Assurance Report}
+\renewcommand{\ewDocSubtitle}{Methodology, Coverage Reality, and Manual Test Catalogue}
+\renewcommand{\ewDocVersion}{1.0}
+\renewcommand{\ewDocStatus}{Draft --- Results marked Executed / Not Executed}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering}
+\renewcommand{\ewDocReviewer}{Pending}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+\ewdisclaimer
+
+\section{Testing Methodology}
+Quality assurance for Election Watch currently relies on \textbf{manual verification} and operational scripts. Repository search found \textbf{no} Jest, Vitest, Playwright, Cypress, or \texttt{\_\_tests\_\_} suites. The only near-test artifact identified is an operational purge script: \texttt{backend/scripts/remove-test-user.mjs}.
+
+Therefore this report:
+\begin{itemize}[leftmargin=1.4em]
+  \item Documents the intended test strategy.
+  \item Provides detailed manual test cases mapped to requirements.
+  \item Marks execution status honestly.
+  \item Does \textbf{not} invent pass rates, load numbers, or scanner findings.
+\end{itemize}
+
+\section{Test Environment (reference)}
+\begin{itemize}[leftmargin=1.4em]
+  \item Backend: \texttt{npm run dev} on port 4000 with PostgreSQL \texttt{DATABASE\_URL}.
+  \item App: \texttt{npx expo start --web}.
+  \item Synthetic Clerk users and admin seed accounts only --- never production student data.
+\end{itemize}
+
+\section{Executed Automated Tests}
+\begin{ewwarn}
+\textbf{None executed.} No automated unit/integration/e2e suite is present to run. Attempting to ``run tests'' would be inventing a harness.
+\end{ewwarn}
+
+\section{Functional Testing (Manual Catalogue)}
+
+\begin{longtable}{@{}p{1.8cm}p{5.5cm}p{3.2cm}p{3.2cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Case} & \textbf{Expected} & \textbf{Actual / Status} \\
+\midrule
+FT-01 & Admin login with valid credentials & JWT + redirect admin & Not Executed \\
+FT-02 & Admin login invalid password & 401 & Not Executed \\
+FT-03 & Create draft election in assigned unit & Persisted election & Not Executed \\
+FT-04 & Open election with candidates & status=open & Not Executed \\
+FT-05 & Student Clerk sign-in & Session established & Not Executed \\
+FT-06 & Cast ballot once & Ballot stored & Not Executed \\
+FT-07 & Cast ballot twice & Rejected (unique) & Not Executed \\
+FT-08 & Association vote wrong home unit & Forbidden & Not Executed \\
+FT-09 & Results before publish & No official live public tallies & Not Executed \\
+FT-10 & Publish station/all & Public tallies appear & Not Executed \\
+FT-11 & Unpublish attempt & Rejected & Not Executed \\
+FT-12 & Submissions API & HTTP 410 & Not Executed \\
+FT-13 & Admin without assignment & 403 & Not Executed \\
+FT-14 & App API down & Dummy fallback flagged & Not Executed \\
+\bottomrule
+\end{longtable}
+
+\section{Unit and Integration Testing}
+\textbf{Status:} Not implemented. Recommendation: Vitest for \texttt{shared/*} and \texttt{clerkVoter} helpers; API route integration tests against a disposable Neon branch.
+
+\section{End-to-End Testing}
+\textbf{Status:} Not implemented. Recommendation: Playwright against admin login + publish; Maestro/Detox or Playwright web for Expo vote happy path.
+
+\section{Security Testing}
+\textbf{Status:} Code-review based findings recorded in EW-SEC-03. No OWASP ZAP/Burp evidence attached. Marked \textbf{Not Executed} as formal testing.
+
+\section{Performance Testing}
+\textbf{Status:} Not Executed. No load-test scripts or measured RPS/latency SLOs in repo.
+
+\section{Database Integrity Testing}
+\textbf{Status:} Schema-enforced constraints exist (unique ballot, FKs). Formal integrity test pack \textbf{Not Executed}. Recommend migrate+seed smoke on ephemeral DB.
+
+\section{Usability and Accessibility}
+\textbf{Status:} Not Executed (no WCAG audit artifacts). Dark mode and responsive layouts exist in app code; accessibility labels present in some controls but not systematically audited.
+
+\section{User Acceptance Testing}
+\textbf{Status:} Not formally recorded in-repo. Institutional UAT should use this catalogue as a starting checklist with sign-off in EW-HO-07.
+
+\section{Defects and Limitations (known from code)}
+\begin{itemize}[leftmargin=1.4em]
+  \item No CI to prevent regressions.
+  \item Docs/API.md drift historically.
+  \item Temporary open-election candidate mutation policy.
+  \item Physical submissions removed --- training materials must not instruct officers to submit paper counts through the old API.
+\end{itemize}
+
+\section{Testing Recommendations}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Add \texttt{shared/} pure function unit tests first (fast ROI).
+  \item Contract tests for \texttt{/api/public/app-data} and \texttt{/api/voter/ballots}.
+  \item Seeded e2e smoke in CI on PRs.
+  \item Pre-election dry run with synthetic voters and signed UAT minutes.
+\end{enumerate}
+
+\appendix
+\section{Evidence of Absence of Automated Suite}
+Search patterns used during documentation audit: \texttt{**/*.spec.*}, \texttt{**/\_\_tests\_\_/**}, package.json test scripts --- none found for app/backend/web beyond unrelated scripts.
+
+\end{document}

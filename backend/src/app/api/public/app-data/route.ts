@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 
 import { clientIp } from "@/lib/audit";
@@ -7,12 +8,39 @@ import {
   findElectionForPublic,
   latestReleaseSnapshot,
   projectUserAppData,
+  shouldRevealVotesToPublic,
   type Tallies,
   type UserAppData,
 } from "@/lib/electionLogic";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { cacheGetOrSet } from "@/lib/ttlCache";
+
+/** Weak ETag from election + revealed tallies — enables 304 on unchanged polls. */
+function appDataEtag(data: UserAppData): string {
+  const votes = (data.candidates ?? [])
+    .map((c) => `${c.id}:${c.votes ?? 0}`)
+    .sort()
+    .join("|");
+  const raw = [
+    data.electionId || "",
+    data.electionYear || "",
+    data.status || "",
+    String(data.recordedTotalVotes ?? 0),
+    String(data.votingOpen ? 1 : 0),
+    votes,
+  ].join(";");
+  return `W/"${createHash("sha1").update(raw).digest("base64url")}"`;
+}
+
+function etagsMatch(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  const want = etag.replace(/^W\//, "").replaceAll('"', "");
+  return ifNoneMatch
+    .split(",")
+    .map((p) => p.trim().replace(/^W\//, "").replaceAll('"', ""))
+    .some((p) => p === want || p === "*");
+}
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -101,10 +129,7 @@ async function buildAppData(params: {
   if (!election) return null;
 
   const published = Boolean(election.resultsPublishedAt);
-  const revealVotes =
-    published ||
-    election.status === "open" ||
-    election.status === "closed";
+  const revealVotes = shouldRevealVotesToPublic(election);
 
   let tallies = emptyTallies();
   let recordedInvalidVotes = 0;
@@ -182,11 +207,12 @@ export async function GET(req: NextRequest) {
   const year = searchParams.get("year");
   const type = searchParams.get("type") || searchParams.get("unit");
   const fresh = searchParams.get("fresh") === "1";
+  const ifNoneMatch = req.headers.get("if-none-match");
 
   // v2: payload includes candidate.votesByStation + votesByCandidateByStation.
   const cacheKey = `app-data:v2:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
   // Published history can cache longer; live races stay short.
-  // fresh=1 is the post-vote / live poll path — do not serve the previous tally.
+  // fresh=1 is reserved for post-vote (or explicit) bypass — not interval polling.
   const bundled = fresh
     ? await buildAppData({ electionId, year, type, fresh: true })
     : await cacheGetOrSet(cacheKey, 8_000, () =>
@@ -200,7 +226,22 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const etag = appDataEtag(bundled.data);
+  if (!fresh && etagsMatch(ifNoneMatch, etag)) {
+    const notModified = new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        "Cache-Control": bundled.published
+          ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+          : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+      },
+    });
+    return withCors(req, notModified);
+  }
+
   const res = Response.json({ data: bundled.data, source: "api" });
+  res.headers.set("ETag", etag);
   res.headers.set(
     "Cache-Control",
     bundled.published

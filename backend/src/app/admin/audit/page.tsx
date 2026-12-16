@@ -165,10 +165,6 @@ export default function AuditPage() {
             <h1 className="text-xl font-extrabold tracking-tight text-election-navy">
               Audit log
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Append-only record of IEC actions — config, approvals, publish,
-              and sign-ins.
-            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button

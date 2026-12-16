@@ -1,0 +1,12 @@
+\contentsline {section}{Document Control}{2}{Doc-Start}%
+\contentsline {section}{\numberline {1}Parties}{4}{section.1}%
+\contentsline {section}{\numberline {2}Scope of Maintenance}{4}{section.2}%
+\contentsline {section}{\numberline {3}Technical Support Responsibilities}{4}{section.3}%
+\contentsline {section}{\numberline {4}Bug Reporting Procedures}{4}{section.4}%
+\contentsline {section}{\numberline {5}Software Updates}{5}{section.5}%
+\contentsline {section}{\numberline {6}Incident Management}{5}{section.6}%
+\contentsline {section}{\numberline {7}Service Availability}{5}{section.7}%
+\contentsline {section}{\numberline {8}Maintenance Responsibilities Matrix}{5}{section.8}%
+\contentsline {section}{\numberline {9}Agreement Limitations}{5}{section.9}%
+\contentsline {section}{\numberline {10}Term and Termination}{5}{section.10}%
+\contentsline {section}{\numberline {11}Approval and Signature}{6}{section.11}%

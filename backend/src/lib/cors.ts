@@ -64,8 +64,9 @@ export function corsHeaders(req: NextRequest) {
   headers.set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS");
   headers.set(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization",
+    "Content-Type, Authorization, If-None-Match",
   );
+  headers.set("Access-Control-Expose-Headers", "ETag, Retry-After");
   headers.set("Access-Control-Max-Age", "86400");
   return headers;
 }

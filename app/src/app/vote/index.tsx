@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ICON_STROKE } from "@/constants/icons";
 import {
   ImageBackground,
   Modal,
@@ -307,7 +308,7 @@ export default function VoteStationScreen() {
               accessibilityLabel="Back"
               style={styles.backBtn}
             >
-              <ChevronLeft size={28} color="#ffffff" strokeWidth={2.5} />
+              <ChevronLeft size={28} color="#ffffff" strokeWidth={ICON_STROKE} />
             </Pressable>
 
             <View style={styles.heroTitleRow}>
@@ -350,7 +351,7 @@ export default function VoteStationScreen() {
           <Search
             size={18}
             color={searchFocused ? BrandColors.electionNavy : "#8B93A7"}
-            strokeWidth={2.25}
+            strokeWidth={ICON_STROKE}
           />
           <TextInput
             value={query}
@@ -371,7 +372,7 @@ export default function VoteStationScreen() {
               accessibilityLabel="Clear search"
               style={styles.clearBtn}
             >
-              <X size={16} color="#8B93A7" strokeWidth={2.5} />
+              <X size={16} color="#8B93A7" strokeWidth={ICON_STROKE} />
             </Pressable>
           ) : null}
         </View>
@@ -446,7 +447,7 @@ export default function VoteStationScreen() {
                           <ArrowUpRight
                             size={15}
                             color={tile.chipIcon}
-                            strokeWidth={2.5}
+                            strokeWidth={ICON_STROKE}
                           />
                         </View>
 
@@ -465,7 +466,7 @@ export default function VoteStationScreen() {
                             adjustsFontSizeToFit
                             minimumFontScale={0.7}
                             style={{
-                              fontFamily: "PlusJakartaSans_800ExtraBold",
+                              fontFamily: "Manrope_800ExtraBold",
                               letterSpacing: 0.3,
                               textAlign: "center",
                               width: "100%",
@@ -608,7 +609,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroEyebrow: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 15,
     letterSpacing: 0.9,
     color: "rgba(255,255,255,0.95)",
@@ -618,7 +619,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   heroHeadline: {
-    fontFamily: "PlusJakartaSans_800ExtraBold",
+    fontFamily: "Manrope_800ExtraBold",
     fontSize: 26,
     lineHeight: 32,
     letterSpacing: -0.5,
@@ -634,7 +635,7 @@ const styles = StyleSheet.create({
     rowGap: 6,
   },
   heroSubPlain: {
-    fontFamily: "PlusJakartaSans_400Regular",
+    fontFamily: "Manrope_400Regular",
     fontSize: 14,
     lineHeight: 22,
     color: "rgba(255,255,255,0.9)",
@@ -644,7 +645,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   highlightText: {
-    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
     fontSize: 14,
     lineHeight: 20,
     color: "#0f1729",
@@ -675,7 +676,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: "PlusJakartaSans_500Medium",
+    fontFamily: "Manrope_500Medium",
     fontSize: 16,
     color: "#0f1729",
     paddingVertical: 10,
@@ -690,7 +691,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   stationCount: {
-    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
     fontSize: 12,
     letterSpacing: 0.9,
     color: "#8B93A7",
@@ -718,12 +719,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyTitle: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 16,
     color: "#0f1729",
   },
   emptySub: {
-    fontFamily: "PlusJakartaSans_400Regular",
+    fontFamily: "Manrope_400Regular",
     fontSize: 14,
     color: "#8B93A7",
   },
@@ -764,7 +765,7 @@ const styles = StyleSheet.create({
     elevation: 16,
   },
   modalTitle: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 19,
     lineHeight: 24,
     color: "#0f1729",
@@ -773,14 +774,14 @@ const styles = StyleSheet.create({
   modalBody: {
     marginTop: 12,
     marginBottom: 24,
-    fontFamily: "PlusJakartaSans_400Regular",
+    fontFamily: "Manrope_400Regular",
     fontSize: 15,
     lineHeight: 22,
     color: "#6b7285",
     textAlign: "center",
   },
   modalStrong: {
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 15,
     lineHeight: 22,
     color: "#0f1729",
@@ -809,7 +810,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#EEF0F4",
   },
   modalBtnLabel: {
-    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
     fontSize: 16,
     lineHeight: 20,
     color: "#0f1729",

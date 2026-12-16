@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ICON_STROKE } from "@/lib/iconography";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
@@ -9,12 +10,15 @@ import {
   CircleDashed,
   CircleMinus,
   CircleStop,
+  Loader2,
   PlayCircle,
   UsersRound,
 } from "lucide-react";
 
+import { DateTimeField } from "@/components/ui/datetime-field";
 import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
@@ -33,6 +37,7 @@ type Election = {
   closesAt: string | null;
   resultsPublishedAt: string | null;
   resultsSnapshotHash: string | null;
+  showLiveResultsToPublic?: boolean;
   registeredVoters: number;
 };
 
@@ -48,7 +53,7 @@ function VotingStatus({ status }: { status: string }) {
   if (status === "open") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#22C55E]">
-        <CircleCheck className="h-4 w-4" strokeWidth={2.25} />
+        <CircleCheck className="h-4 w-4" strokeWidth={ICON_STROKE} />
         Voting Open
       </span>
     );
@@ -56,14 +61,14 @@ function VotingStatus({ status }: { status: string }) {
   if (status === "closed") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-        <CircleMinus className="h-4 w-4" strokeWidth={2.25} />
+        <CircleMinus className="h-4 w-4" strokeWidth={ICON_STROKE} />
         Closed
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-election-navy">
-      <CircleDashed className="h-4 w-4" strokeWidth={2.25} />
+      <CircleDashed className="h-4 w-4" strokeWidth={ICON_STROKE} />
       Draft
     </span>
   );
@@ -87,6 +92,7 @@ export default function ElectionsPage() {
   const [year, setYear] = useState("2026");
   const [type, setType] = useState("UTGSU");
   const [closesAtLocal, setClosesAtLocal] = useState(defaultClosesLocal);
+  const [showLiveResults, setShowLiveResults] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -119,6 +125,7 @@ export default function ElectionsPage() {
           type,
           registeredVoters: 0,
           closesAt,
+          showLiveResultsToPublic: showLiveResults,
         },
       });
       router.push(
@@ -208,10 +215,6 @@ export default function ElectionsPage() {
             <h2 className="text-lg font-extrabold tracking-tight text-election-navy">
               Create election
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Set union, year, and voting end time (permanent — cannot be
-              extended later). Students who sign in count as registered voters.
-            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,1fr)_auto] sm:items-center">
@@ -239,20 +242,46 @@ export default function ElectionsPage() {
               required
               maxLength={4}
             />
-            <FloatingField
+            <DateTimeField
               label="Voting ends"
-              type="datetime-local"
               value={closesAtLocal}
-              onChange={(e) => setClosesAtLocal(e.target.value)}
+              onChange={setClosesAtLocal}
               required
+              disabled={busy}
             />
             <button
               type="submit"
               disabled={busy || year.length < 4 || !closesAtLocal}
-              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:opacity-95 disabled:pointer-events-none disabled:opacity-70 sm:w-[132px]"
+              aria-busy={busy}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:bg-election-navy/90 active:bg-election-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70 sm:w-[148px]"
             >
-              {busy ? "…" : "Create"}
+              {busy ? (
+                <>
+                  <Loader2
+                    size={16}
+                    strokeWidth={ICON_STROKE}
+                    className="animate-spin"
+                    aria-hidden
+                  />
+                  Creating
+                </>
+              ) : (
+                "Create"
+              )}
             </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 px-4 py-3.5">
+            <p className="min-w-0 text-sm font-semibold text-foreground">
+              Show live vote counts to students
+            </p>
+            <Switch
+              checked={showLiveResults}
+              onCheckedChange={setShowLiveResults}
+              disabled={busy}
+              aria-label="Show live vote counts to students"
+              className="data-[state=checked]:bg-election-navy"
+            />
           </div>
 
           {error ? (
@@ -270,7 +299,7 @@ export default function ElectionsPage() {
 
         {visibleElections.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-muted-foreground md:px-6">
-            No elections yet. Create one above.
+            No elections yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -294,7 +323,14 @@ export default function ElectionsPage() {
                       <p className="font-semibold text-foreground">
                         {el.title} {el.year}
                       </p>
-                      <p className="text-xs text-muted-foreground">{el.type}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {el.type}
+                        {el.resultsPublishedAt
+                          ? " · results published"
+                          : el.showLiveResultsToPublic
+                            ? " · live results on"
+                            : " · results withheld"}
+                      </p>
                     </td>
                     <td className="px-3 py-3.5">
                       <VotingStatus status={el.status} />
@@ -326,7 +362,7 @@ export default function ElectionsPage() {
                                 aria-label="Candidates"
                                 className="grid h-9 w-9 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0]"
                               >
-                                <UsersRound size={17} strokeWidth={2.1} />
+                                <UsersRound size={17} strokeWidth={ICON_STROKE} />
                               </Link>
                             </TooltipTrigger>
                             <TooltipContent side="top" sideOffset={8}>
@@ -354,7 +390,7 @@ export default function ElectionsPage() {
                                   }}
                                   className="grid h-9 w-9 place-content-center rounded-full bg-election-navy text-white shadow-[0_2px_8px_rgba(22,43,90,0.2)] transition hover:opacity-95 disabled:opacity-50"
                                 >
-                                  <PlayCircle size={17} strokeWidth={2.1} />
+                                  <PlayCircle size={17} strokeWidth={ICON_STROKE} />
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent side="top" sideOffset={8}>
@@ -373,7 +409,7 @@ export default function ElectionsPage() {
                                   onClick={() => void setStatus(el.id, "closed")}
                                   className="grid h-9 w-9 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0] disabled:opacity-50"
                                 >
-                                  <CircleStop size={17} strokeWidth={2.1} />
+                                  <CircleStop size={17} strokeWidth={ICON_STROKE} />
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent side="top" sideOffset={8}>
@@ -388,7 +424,7 @@ export default function ElectionsPage() {
                                 aria-label="Results"
                                 className="grid h-9 w-9 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0]"
                               >
-                                <BarChart3 size={17} strokeWidth={2.1} />
+                                <BarChart3 size={17} strokeWidth={ICON_STROKE} />
                               </Link>
                             </TooltipTrigger>
                             <TooltipContent side="top" sideOffset={8}>

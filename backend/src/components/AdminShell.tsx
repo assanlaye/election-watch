@@ -4,20 +4,24 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  BarChart3,
-  ClipboardList,
+  CaretLeft,
+  ChartBar,
+  CheckSquare,
+  ClipboardText,
   Flag,
-  LayoutGrid,
-  LogOut,
+  List,
   Megaphone,
-  Menu,
+  PaperPlaneTilt,
   Plus,
-  Send,
-  UsersRound,
-  Vote,
-  type LucideIcon,
-} from "lucide-react";
+  SignOut,
+  SquaresFour,
+  Users,
+} from "@phosphor-icons/react";
 
+import {
+  SidebarIcon,
+  type SidebarIconComponent,
+} from "@/components/icons/SidebarIcon";
 import {
   api,
   clearSession,
@@ -27,42 +31,58 @@ import {
 import { cn } from "@/lib/utils";
 
 const NAVY = "#162B5A";
+const ICON_IDLE = "#9AA3B2";
+/** Persists preferred desktop mode: "1" = icon rail, "0" = pinned open. */
+const SIDEBAR_RAIL_KEY = "ew_iec_sidebar_collapsed";
 
 const NAV_GROUPS: {
   label: string;
-  items: { href: string; label: string; icon: LucideIcon }[];
+  items: { href: string; label: string; icon: SidebarIconComponent }[];
 }[] = [
   {
     label: "Overview",
     items: [
-      { href: "/admin", label: "Dashboard", icon: LayoutGrid },
-      { href: "/admin/results", label: "Results", icon: BarChart3 },
-      { href: "/admin/publish", label: "Publish results", icon: Send },
+      { href: "/admin", label: "Dashboard", icon: SquaresFour },
+      { href: "/admin/results", label: "Results", icon: ChartBar },
+      { href: "/admin/publish", label: "Publish results", icon: PaperPlaneTilt },
     ],
   },
   {
     label: "Manage",
     items: [
-      { href: "/admin/elections", label: "Elections", icon: Vote },
+      { href: "/admin/elections", label: "Elections", icon: CheckSquare },
       { href: "/admin/parties", label: "Parties", icon: Flag },
-      { href: "/admin/candidates", label: "Candidates", icon: UsersRound },
+      { href: "/admin/candidates", label: "Candidates", icon: Users },
       { href: "/admin/announcements", label: "Announcements", icon: Megaphone },
     ],
   },
   {
     label: "System",
-    items: [{ href: "/admin/audit", label: "Audit logs", icon: ClipboardList }],
+    items: [{ href: "/admin/audit", label: "Audit logs", icon: ClipboardText }],
   },
 ];
+
+function persistRailMode(rail: boolean) {
+  try {
+    localStorage.setItem(SIDEBAR_RAIL_KEY, rail ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<AdminUser | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  /** Desktop preferred: icon rail (hover expands temporarily). */
+  const [railMode, setRailMode] = useState(false);
+  /** Temporary expand while pointer is over the rail. */
+  const [hovered, setHovered] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [electionLabel, setElectionLabel] = useState("Live election");
   const menuRef = useRef<HTMLDivElement>(null);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const u = getStoredUser();
@@ -74,9 +94,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   useEffect(() => {
+    try {
+      setRailMode(localStorage.getItem(SIDEBAR_RAIL_KEY) === "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    // Light label only — never poll the heavy live-tallies endpoint from the shell.
     api<{
       elections: { title: string; year: string; status: string }[];
     }>("/api/admin/elections")
@@ -100,6 +127,44 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    };
+  }, []);
+
+  /** Visually expanded: pinned open, or rail with hover peek. */
+  const expanded = !railMode || hovered;
+
+  function onRailEnter() {
+    if (leaveTimer.current) {
+      clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    if (railMode) setHovered(true);
+  }
+
+  function onRailLeave() {
+    if (!railMode) return;
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    // Short delay so moving onto the peek panel / arrow doesn't flicker shut.
+    leaveTimer.current = setTimeout(() => setHovered(false), 120);
+  }
+
+  function onArrowClick() {
+    if (railMode) {
+      // Hover peek → pin permanently open.
+      setRailMode(false);
+      setHovered(false);
+      persistRailMode(false);
+      return;
+    }
+    // Pinned open → collapse to rail.
+    setRailMode(true);
+    setHovered(false);
+    persistRailMode(true);
+  }
+
   if (!user) {
     return (
       <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">
@@ -117,8 +182,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return pathname.startsWith(href);
   }
 
+  const showLabels = expanded;
+  const peeking = railMode && hovered;
+
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       {sidebarOpen ? (
         <button
           type="button"
@@ -128,103 +196,179 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         />
       ) : null}
 
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[240px] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-transform md:sticky md:top-0 md:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+      {/* Fixed viewport sidebar — never scrolls with page content */}
+      <div
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 transition-[width,transform] duration-300 ease-out md:translate-x-0",
+          // Reserved rail width when minimized so hover peek overlays content.
+          railMode ? "w-[240px] md:w-[72px]" : "w-[240px]",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+        onMouseEnter={onRailEnter}
+        onMouseLeave={onRailLeave}
       >
-        <div className="flex items-center gap-3 px-4 pb-2 pt-4">
-          <div className="grid h-11 w-11 place-content-center overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-base font-extrabold tracking-tight text-foreground">
-              {unitCode} IEC
-            </p>
-            <p className="truncate text-[11px] font-medium text-muted-foreground/80">
-              {electionLabel}
-            </p>
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-4 overflow-hidden pb-4 pt-1">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              <p className="mb-1.5 px-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA3B2]">
-                {group.label}
-              </p>
-              <ul className="space-y-1">
-                {group.items.map((link) => {
-                  const Icon = link.icon;
-                  const active = isActive(link.href);
-                  return (
-                    <li key={link.href} className="relative">
-                      {active ? (
-                        /*
-                          Full capsule centered on the sidebar edge; left half
-                          is clipped by aside overflow-x-hidden so only the
-                          soft inward bulge remains (reference “tucked pill”).
-                        */
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute left-0 top-1/2 z-10 h-8 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[1px_0_0_rgba(22,43,90,0.06)]"
-                          style={{ backgroundColor: NAVY }}
-                        />
-                      ) : null}
-                      <Link
-                        href={link.href}
-                        onClick={() => setSidebarOpen(false)}
-                        className={cn(
-                          "relative flex items-center gap-2.5 py-2.5 pl-5 pr-3.5 transition-colors",
-                          active
-                            ? "font-semibold text-[#0F172A]"
-                            : "font-medium text-[#9AA3B2] hover:bg-muted/50 hover:text-[#475569]",
-                        )}
-                      >
-                        <Icon
-                          size={18}
-                          strokeWidth={active ? 2.25 : 1.85}
-                          className="shrink-0"
-                          color={active ? NAVY : "#9AA3B2"}
-                          absoluteStrokeWidth
-                        />
-                        <span className="truncate text-sm leading-none">
-                          {link.label}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        <div className="mt-auto border-t border-sidebar-border p-3">
-          <button
-            type="button"
-            className="flex w-full items-center gap-2.5 px-2 py-2.5 text-sm font-medium text-[#9AA3B2] transition-colors hover:bg-muted/50 hover:text-destructive"
-            onClick={() => {
-              clearSession();
-              setSidebarOpen(false);
-              router.replace("/login");
-            }}
+        <aside
+          className={cn(
+            "flex h-full flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-300 ease-out",
+            peeking
+              ? "w-[240px] shadow-[8px_0_24px_rgba(15,23,42,0.08)]"
+              : "w-full",
+          )}
+        >
+          <div
+            className={cn(
+              "flex shrink-0 items-center pb-2 pt-4",
+              showLabels ? "gap-2 px-3" : "justify-center px-2",
+            )}
           >
-            <LogOut size={18} strokeWidth={1.85} className="shrink-0" />
-            Sign out
-          </button>
-        </div>
-      </aside>
+            <div className="grid h-11 w-11 shrink-0 place-content-center overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
+            </div>
+            <div
+              className={cn(
+                "min-w-0 flex-1 overflow-hidden transition-[opacity,max-width] duration-300",
+                showLabels
+                  ? "max-w-[160px] opacity-100"
+                  : "pointer-events-none max-w-0 opacity-0",
+              )}
+            >
+              <p className="truncate text-base font-extrabold tracking-tight text-foreground">
+                {unitCode} IEC
+              </p>
+              <p className="truncate text-[11px] font-medium text-muted-foreground/80">
+                {electionLabel}
+              </p>
+            </div>
+            {/* Arrow only when expanded (peek or pinned) — never on bare rail */}
+            {showLabels ? (
+              <button
+                type="button"
+                onClick={onArrowClick}
+                aria-label={
+                  railMode ? "Keep sidebar open" : "Collapse sidebar"
+                }
+                aria-expanded={!railMode}
+                className="hidden h-7 w-7 shrink-0 place-content-center rounded-full border border-border bg-white text-[#64748B] shadow-sm transition hover:bg-muted hover:text-foreground md:grid"
+              >
+                <SidebarIcon icon={CaretLeft} size={14} color="currentColor" />
+              </button>
+            ) : null}
+          </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+          <nav className="sidebar-scroll min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto pb-4 pt-1">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label}>
+                {showLabels ? (
+                  <p className="mb-1.5 px-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA3B2]">
+                    {group.label}
+                  </p>
+                ) : (
+                  <div className="mx-auto mb-1.5 h-px w-8 bg-border/80" />
+                )}
+                <ul className="space-y-1">
+                  {group.items.map((link) => {
+                    const active = isActive(link.href);
+                    return (
+                      <li key={link.href} className="relative">
+                        {active && showLabels ? (
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute left-0 top-1/2 z-10 h-8 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[1px_0_0_rgba(22,43,90,0.06)]"
+                            style={{ backgroundColor: NAVY }}
+                          />
+                        ) : null}
+                        <Link
+                          href={link.href}
+                          title={!showLabels ? link.label : undefined}
+                          onClick={() => setSidebarOpen(false)}
+                          className={cn(
+                            "relative flex items-center transition-colors",
+                            showLabels
+                              ? "gap-2.5 py-2.5 pl-5 pr-3.5"
+                              : "mx-2 justify-center rounded-xl px-0 py-2.5",
+                            active
+                              ? showLabels
+                                ? "font-semibold text-[#0F172A]"
+                                : "bg-[#162B5A]/10 font-semibold text-[#0F172A]"
+                              : "font-medium text-[#9AA3B2] hover:bg-muted/50 hover:text-[#475569]",
+                          )}
+                        >
+                          <SidebarIcon
+                            icon={link.icon}
+                            color={active ? NAVY : ICON_IDLE}
+                          />
+                          <span
+                            className={cn(
+                              "truncate text-sm leading-none transition-[opacity,max-width] duration-300",
+                              showLabels
+                                ? "max-w-[160px] opacity-100"
+                                : "max-w-0 overflow-hidden opacity-0",
+                            )}
+                          >
+                            {link.label}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </nav>
+
+          <div
+            className={cn(
+              "mt-auto shrink-0 border-t border-sidebar-border",
+              showLabels ? "p-3" : "p-2",
+            )}
+          >
+            <button
+              type="button"
+              title={!showLabels ? "Sign out" : undefined}
+              className={cn(
+                "flex w-full items-center text-sm font-medium text-[#9AA3B2] transition-colors hover:bg-muted/50 hover:text-destructive",
+                showLabels
+                  ? "gap-2.5 px-2 py-2.5"
+                  : "justify-center rounded-xl px-0 py-2.5",
+              )}
+              onClick={() => {
+                clearSession();
+                setSidebarOpen(false);
+                router.replace("/login");
+              }}
+            >
+              <SidebarIcon icon={SignOut} color={ICON_IDLE} />
+              <span
+                className={cn(
+                  "transition-[opacity,max-width] duration-300",
+                  showLabels
+                    ? "max-w-[120px] opacity-100"
+                    : "max-w-0 overflow-hidden opacity-0",
+                )}
+              >
+                Sign out
+              </span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <div
+        className={cn(
+          "flex min-h-screen min-w-0 flex-col transition-[padding] duration-300 ease-out",
+          // Content stays on rail width while peeking so the page doesn’t jump.
+          railMode ? "md:pl-[72px]" : "md:pl-[240px]",
+        )}
+      >
         <div className="flex items-center justify-between gap-2 px-4 py-3 md:hidden">
           <button
             type="button"
             className="grid h-10 w-10 place-content-center rounded-2xl border border-border bg-card shadow-card"
             onClick={() => setSidebarOpen(true)}
+            aria-label="Open menu"
           >
-            <Menu size={16} />
+            <SidebarIcon icon={List} color={NAVY} />
           </button>
           <span className="text-xs font-bold text-muted-foreground">
             Admin Dashboard
@@ -233,7 +377,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             href="/admin/elections"
             className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-election-navy px-3 text-xs font-bold text-white shadow-card"
           >
-            <Plus size={14} strokeWidth={2.5} />
+            <SidebarIcon icon={Plus} size={16} color="currentColor" />
             Create
           </Link>
         </div>
@@ -243,7 +387,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             href="/admin/elections"
             className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-election-navy px-3.5 text-sm font-bold text-white shadow-card transition hover:opacity-95"
           >
-            <Plus size={16} strokeWidth={2.5} />
+            <SidebarIcon icon={Plus} size={16} color="currentColor" />
             Create election
           </Link>
           <div className="relative" ref={menuRef}>
@@ -267,7 +411,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     router.replace("/login");
                   }}
                 >
-                  <LogOut size={14} /> Log out
+                  <SidebarIcon icon={SignOut} size={16} color="currentColor" />
+                  Log out
                 </button>
               </div>
             ) : null}

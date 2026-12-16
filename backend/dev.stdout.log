@@ -1,0 +1,18 @@
+   ▲ Next.js 15.5.28
+   - Local:        http://localhost:4000
+   - Network:      http://172.21.141.42:4000
+   - Environments: .env
+
+ ✓ Starting...
+ ✓ Ready in 21.7s
+ ○ Compiling /api/public/app-data ...
+ ✓ Compiled /api/public/app-data in 8.9s (362 modules)
+prisma:error 
+Invalid `prisma.election.findMany()` invocation:
+
+
+Error opening a TLS connection: No credentials are available in the security package (os error -2146893042)
+ GET /api/public/app-data 500 in 14761ms
+ ✓ Compiled in 6.4s (195 modules)
+ ○ Compiling /login ...
+[?25h

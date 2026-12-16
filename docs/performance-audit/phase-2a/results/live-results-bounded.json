@@ -1,0 +1,73 @@
+{
+  "kind": "EMPIRICAL_LIVE_RESULTS_BOUNDED",
+  "generatedAt": "2026-12-16T08:34:04.056Z",
+  "note": "Bounded local concurrency only. Large N are projections in docs.",
+  "normal": {
+    "c1": {
+      "concurrency": 1,
+      "rounds": 10,
+      "requests": 10,
+      "ok": 10,
+      "meanMs": 107.4,
+      "meanBytes": 19915
+    },
+    "c5": {
+      "concurrency": 5,
+      "rounds": 10,
+      "requests": 50,
+      "ok": 50,
+      "meanMs": 136.73,
+      "meanBytes": 19915
+    },
+    "c10": {
+      "concurrency": 10,
+      "rounds": 10,
+      "requests": 100,
+      "ok": 0,
+      "meanMs": 0,
+      "meanBytes": 0
+    },
+    "c25": {
+      "concurrency": 25,
+      "rounds": 10,
+      "requests": 250,
+      "ok": 0,
+      "meanMs": 0,
+      "meanBytes": 0
+    }
+  },
+  "fresh": {
+    "c1": {
+      "concurrency": 1,
+      "rounds": 10,
+      "requests": 10,
+      "ok": 10,
+      "meanMs": 778.4,
+      "meanBytes": 19915
+    },
+    "c5": {
+      "concurrency": 5,
+      "rounds": 10,
+      "requests": 50,
+      "ok": 50,
+      "meanMs": 913.4,
+      "meanBytes": 19915
+    },
+    "c10": {
+      "concurrency": 10,
+      "rounds": 10,
+      "requests": 100,
+      "ok": 0,
+      "meanMs": 0,
+      "meanBytes": 0
+    },
+    "c25": {
+      "concurrency": 25,
+      "rounds": 10,
+      "requests": 250,
+      "ok": 0,
+      "meanMs": 0,
+      "meanBytes": 0
+    }
+  }
+}

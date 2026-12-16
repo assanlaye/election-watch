@@ -17,6 +17,13 @@ expo-env.d.ts
 .env.*
 !.env.example
 
+# Phase 2A local Postgres / secrets
+.perf-pg-data/
+.perf-pgdata16/
+.perf-pgsql/
+docs/performance-audit/phase-2a/results/local-db.env
+docs/performance-audit/phase-2a/results/local-db.json
+
 # Native build / signing
 .kotlin/
 /ios

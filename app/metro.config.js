@@ -2,30 +2,35 @@ const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 const { withNativeWind } = require("nativewind/metro");
 
-const config = getDefaultConfig(__dirname);
+const projectRoot = __dirname;
+const config = getDefaultConfig(projectRoot);
 
 // Shared election rules live outside the Expo app root.
-config.watchFolders = [path.resolve(__dirname, "..", "shared")];
+config.watchFolders = [path.resolve(projectRoot, "..", "shared")];
 
-// Native build trees are huge on Windows and break Metro watch mode.
+const defaultBlockList = Array.isArray(config.resolver.blockList)
+  ? config.resolver.blockList
+  : config.resolver.blockList
+    ? [config.resolver.blockList]
+    : [];
+
+// Do not block node_modules/*/dist — that breaks react-native-web.
+const exportDist = path
+  .resolve(projectRoot, "dist")
+  .replace(/[/\\]/g, "[/\\\\]");
+
 config.resolver.blockList = [
-  ...(config.resolver.blockList ?? []),
-  new RegExp(
-    `${path
-      .resolve(__dirname, "android")
-      .replace(/[/\\]/g, "[/\\\\]")}[/\\\\].*`,
-  ),
-  new RegExp(
-    `${path.resolve(__dirname, "ios").replace(/[/\\]/g, "[/\\\\]")}[/\\\\].*`,
-  ),
+  ...defaultBlockList,
+  /[\\/]android[\\/].*/,
+  /[\\/]ios[\\/].*/,
+  new RegExp(`${exportDist}[/\\\\].*`),
 ];
 
+// Keep health-check off on Windows — native watcher is already slow.
 config.watcher = {
   ...config.watcher,
   healthCheck: {
-    enabled: true,
-    interval: 30000,
-    timeout: 10000,
+    enabled: false,
   },
 };
 

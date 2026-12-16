@@ -14,6 +14,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import { ICON_STROKE } from "@/constants/icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { BarChart3, ChartPie, Columns3, Trophy } from "lucide-react-native";
 import Animated, {
@@ -25,7 +26,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Path, Text as SvgText } from "react-native-svg";
 
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
@@ -199,7 +200,7 @@ function ChartViewToggle({
           >
             <Icon
               size={16}
-              strokeWidth={2.25}
+              strokeWidth={ICON_STROKE}
               color={
                 active
                   ? isDark
@@ -317,6 +318,7 @@ function SeatsView({
   label,
   standing,
   campPair,
+  campFaces,
   selectedParty,
   onSelectParty,
   colors,
@@ -330,6 +332,10 @@ function SeatsView({
     leftColor: string;
     rightColor: string;
   };
+  campFaces: {
+    left: Candidate | null;
+    right: Candidate | null;
+  };
   selectedParty: string;
   onSelectParty: (party: string) => void;
   colors: ReturnType<typeof useThemeColors>["colors"];
@@ -340,11 +346,13 @@ function SeatsView({
       name: campPair.left,
       seats: standing.byParty[campPair.left] || 0,
       color: campPair.leftColor,
+      face: campFaces.left,
     },
     {
       name: campPair.right,
       seats: standing.byParty[campPair.right] || 0,
       color: campPair.rightColor,
+      face: campFaces.right,
     },
   ];
   const winners = winnersForParty(standing, selectedParty);
@@ -363,7 +371,7 @@ function SeatsView({
         <AppText
           className="text-sm"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: colors.foreground,
           }}
         >
@@ -393,34 +401,23 @@ function SeatsView({
                 paddingHorizontal: 14,
               }}
             >
-              <View
+              <CandidatePhoto
+                name={party.face?.name || party.name}
+                photo={party.face?.photo}
+                fallback="circle"
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  borderWidth: active ? 0 : 2,
-                  borderColor: colors.border,
-                  backgroundColor: active ? party.color : "transparent",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  borderWidth: active ? 2.5 : 2,
+                  borderColor: active ? party.color : colors.border,
                 }}
-              >
-                {active ? (
-                  <View
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: 4,
-                      backgroundColor: "#ffffff",
-                    }}
-                  />
-                ) : null}
-              </View>
+              />
               <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
                 <AppText
                   numberOfLines={1}
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     fontSize: 15,
                     color: colors.foreground,
                   }}
@@ -429,7 +426,7 @@ function SeatsView({
                 </AppText>
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
                     fontSize: 12,
                     color: colors.mutedForeground,
                   }}
@@ -439,7 +436,7 @@ function SeatsView({
               </View>
               <AppText
                 style={{
-                  fontFamily: "PlusJakartaSans_800ExtraBold",
+                  fontFamily: "Manrope_800ExtraBold",
                   fontSize: 22,
                   color: party.color,
                 }}
@@ -455,7 +452,7 @@ function SeatsView({
         {winners.length === 0 ? (
           <AppText
             style={{
-              fontFamily: "PlusJakartaSans_500Medium",
+              fontFamily: "Manrope_500Medium",
               color: colors.mutedForeground,
             }}
           >
@@ -491,7 +488,7 @@ function SeatsView({
                     <AppText
                       numberOfLines={2}
                       style={{
-                        fontFamily: "PlusJakartaSans_800ExtraBold",
+                        fontFamily: "Manrope_800ExtraBold",
                         fontSize: 15,
                         lineHeight: 18,
                         letterSpacing: 0.3,
@@ -504,7 +501,7 @@ function SeatsView({
                     <AppText
                       numberOfLines={2}
                       style={{
-                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontFamily: "Manrope_500Medium",
                         fontSize: 12,
                         lineHeight: 16,
                         color: colors.mutedForeground,
@@ -514,7 +511,7 @@ function SeatsView({
                     </AppText>
                     <AppText
                       style={{
-                        fontFamily: "PlusJakartaSans_700Bold",
+                        fontFamily: "Manrope_700Bold",
                         fontSize: 13,
                         color: activeColor,
                       }}
@@ -574,7 +571,7 @@ function RaceBarsView({
             <AppText
               className="mb-3 text-lg"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: colors.foreground,
               }}
             >
@@ -584,7 +581,7 @@ function RaceBarsView({
               {positionCandidates.length === 0 ? (
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
                     color: colors.mutedForeground,
                   }}
                 >
@@ -604,34 +601,56 @@ function RaceBarsView({
                           numberOfLines={1}
                           className="text-base"
                           style={{
-                            fontFamily: "PlusJakartaSans_700Bold",
+                            fontFamily: "Manrope_700Bold",
                             color: colors.foreground,
+                            paddingLeft: 44,
                           }}
                         >
                           {candidate.name}
                         </AppText>
                         <View
                           style={{
-                            height: 32,
-                            borderRadius: 6,
-                            backgroundColor: `${barColor}18`,
-                            borderWidth: StyleSheet.hairlineWidth,
-                            borderColor: `${barColor}55`,
-                            paddingHorizontal: 10,
-                            justifyContent: "center",
-                            alignItems: "flex-end",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 10,
                           }}
                         >
-                          <AppText
-                            className="text-sm leading-none"
+                          <CandidatePhoto
+                            name={candidate.name}
+                            photo={candidate.photo}
+                            fallback="circle"
                             style={{
-                              fontFamily: "PlusJakartaSans_700Bold",
-                              color: barColor,
-                              letterSpacing: 0.3,
+                              width: 34,
+                              height: 34,
+                              borderRadius: 17,
+                              borderWidth: 2,
+                              borderColor: barColor,
+                            }}
+                          />
+                          <View
+                            style={{
+                              flex: 1,
+                              height: 32,
+                              borderRadius: 6,
+                              backgroundColor: `${barColor}18`,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: `${barColor}55`,
+                              paddingHorizontal: 10,
+                              justifyContent: "center",
+                              alignItems: "flex-end",
                             }}
                           >
-                            Unopp
-                          </AppText>
+                            <AppText
+                              className="text-sm leading-none"
+                              style={{
+                                fontFamily: "Manrope_700Bold",
+                                color: barColor,
+                                letterSpacing: 0.3,
+                              }}
+                            >
+                              Unopp
+                            </AppText>
+                          </View>
                         </View>
                       </View>
                     );
@@ -658,49 +677,70 @@ function RaceBarsView({
                         numberOfLines={1}
                         className="text-base"
                         style={{
-                          fontFamily: "PlusJakartaSans_700Bold",
+                          fontFamily: "Manrope_700Bold",
                           color: colors.foreground,
+                          paddingLeft: 44,
                         }}
                       >
                         {candidate.name}
                       </AppText>
                       <View
                         style={{
-                          position: "relative",
-                          backgroundColor: `${colors.muted}66`,
-                          overflow: "hidden",
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 10,
                         }}
                       >
-                        <AnimatedFillBar
-                          pct={finalFillWidth}
-                          delayMs={barDelay}
-                          color={barColor}
-                          height={32}
-                          animKey={animKey}
-                        />
-                        {/* Always party color — tip fades to white, so white text is unreadable. */}
-                        <View
-                          pointerEvents="none"
+                        <CandidatePhoto
+                          name={candidate.name}
+                          photo={candidate.photo}
+                          fallback="circle"
                           style={{
-                            position: "absolute",
-                            left: 0,
-                            right: 0,
-                            top: 0,
-                            bottom: 0,
-                            paddingHorizontal: 10,
-                            justifyContent: "center",
-                            alignItems: "flex-end",
+                            width: 34,
+                            height: 34,
+                            borderRadius: 17,
+                            borderWidth: 2,
+                            borderColor: barColor,
+                          }}
+                        />
+                        <View
+                          style={{
+                            position: "relative",
+                            flex: 1,
+                            backgroundColor: `${colors.muted}66`,
+                            overflow: "hidden",
                           }}
                         >
-                          <AppText
-                            className="text-sm leading-none"
+                          <AnimatedFillBar
+                            pct={finalFillWidth}
+                            delayMs={barDelay}
+                            color={barColor}
+                            height={32}
+                            animKey={animKey}
+                          />
+                          <View
+                            pointerEvents="none"
                             style={{
-                              fontFamily: "PlusJakartaSans_700Bold",
-                              color: barColor,
+                              position: "absolute",
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              paddingHorizontal: 10,
+                              justifyContent: "center",
+                              alignItems: "flex-end",
                             }}
                           >
-                            {label}
-                          </AppText>
+                            <AppText
+                              className="text-sm leading-none"
+                              style={{
+                                fontFamily: "Manrope_700Bold",
+                                color: barColor,
+                              }}
+                            >
+                              {label}
+                            </AppText>
+                          </View>
                         </View>
                       </View>
                     </View>
@@ -711,7 +751,7 @@ function RaceBarsView({
             <AppText
               className="mt-3 text-base"
               style={{
-                fontFamily: "PlusJakartaSans_500Medium",
+                fontFamily: "Manrope_500Medium",
                 color: colors.mutedForeground,
               }}
             >
@@ -726,9 +766,92 @@ function RaceBarsView({
   );
 }
 
+function CompareCampRow({
+  pct,
+  delayMs,
+  color,
+  animKey,
+  votesLabel,
+  candidate,
+  colors,
+}: {
+  pct: number;
+  delayMs: number;
+  color: string;
+  animKey: string;
+  votesLabel: string;
+  candidate: Candidate | null;
+  colors: ReturnType<typeof useThemeColors>["colors"];
+}) {
+  const tip = Math.max(0, Math.min(100, pct));
+  return (
+    <View className="flex-row items-center gap-2">
+      <View className="relative flex-1" style={{ height: 28 }}>
+        <View
+          className="absolute inset-0 overflow-hidden rounded-md"
+          style={{ backgroundColor: `${colors.muted}66` }}
+        >
+          <View style={{ marginTop: 4 }}>
+            <AnimatedFillBar
+              pct={pct}
+              delayMs={delayMs}
+              color={color}
+              height={20}
+              animKey={animKey}
+            />
+          </View>
+        </View>
+        {/* Portrait floats just past the growing tip of the bar */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: `${tip}%`,
+            top: 0,
+            marginLeft: 6,
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            borderWidth: 2,
+            borderColor: color,
+            overflow: "hidden",
+            backgroundColor: colors.card,
+          }}
+        >
+          {candidate ? (
+            <CandidatePhoto
+              name={candidate.name}
+              photo={candidate.photo}
+              fallback="circle"
+              style={{ width: "100%", height: "100%", borderRadius: 12 }}
+            />
+          ) : (
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: color,
+              }}
+            />
+          )}
+        </View>
+      </View>
+      <AppText
+        className="w-10 text-right text-xs"
+        style={{
+          fontFamily: "Manrope_700Bold",
+          color: colors.foreground,
+        }}
+      >
+        {votesLabel}
+      </AppText>
+    </View>
+  );
+}
+
 function CompareView({
   compareData,
   campPair,
+  campFaces,
   displayProgress,
   colors,
   animKey,
@@ -738,12 +861,18 @@ function CompareView({
     fullPosition: string;
     leftVotes: number;
     rightVotes: number;
+    leftCandidate: Candidate | null;
+    rightCandidate: Candidate | null;
   }[];
   campPair: {
     left: string;
     right: string;
     leftColor: string;
     rightColor: string;
+  };
+  campFaces: {
+    left: Candidate | null;
+    right: Candidate | null;
   };
   displayProgress: number;
   colors: ReturnType<typeof useThemeColors>["colors"];
@@ -773,37 +902,53 @@ function CompareView({
           numberOfLines={1}
           className="text-lg"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: colors.foreground,
           }}
         >
           {campPair.left} vs {campPair.right}
         </AppText>
         <View className="flex-row flex-wrap items-center gap-3">
-          <View className="flex-row items-center gap-1.5">
-            <View
-              className="h-2.5 w-2.5 rounded-sm"
-              style={{ backgroundColor: campPair.leftColor }}
+          <View className="flex-row items-center gap-2">
+            <CandidatePhoto
+              name={campFaces.left?.name || campPair.left}
+              photo={campFaces.left?.photo}
+              fallback="circle"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                borderWidth: 2,
+                borderColor: campPair.leftColor,
+              }}
             />
             <AppText
               className="text-xs"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: colors.foreground,
               }}
             >
               {campPair.left}
             </AppText>
           </View>
-          <View className="flex-row items-center gap-1.5">
-            <View
-              className="h-2.5 w-2.5 rounded-sm"
-              style={{ backgroundColor: campPair.rightColor }}
+          <View className="flex-row items-center gap-2">
+            <CandidatePhoto
+              name={campFaces.right?.name || campPair.right}
+              photo={campFaces.right?.photo}
+              fallback="circle"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                borderWidth: 2,
+                borderColor: campPair.rightColor,
+              }}
             />
             <AppText
               className="text-xs"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: colors.foreground,
               }}
             >
@@ -816,7 +961,7 @@ function CompareView({
       {compareData.length === 0 ? (
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             color: colors.mutedForeground,
           }}
         >
@@ -836,59 +981,31 @@ function CompareView({
                   numberOfLines={1}
                   className="text-sm"
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontFamily: "Manrope_700Bold",
                     color: colors.foreground,
                   }}
                 >
                   {row.position}
                 </AppText>
-                <View style={{ gap: 6 }}>
-                  <View className="flex-row items-center gap-2">
-                    <View
-                      className="flex-1 overflow-hidden"
-                      style={{ backgroundColor: `${colors.muted}66` }}
-                    >
-                      <AnimatedFillBar
-                        pct={leftPct}
-                        delayMs={40 + i * 30}
-                        color={campPair.leftColor}
-                        height={20}
-                        animKey={animKey}
-                      />
-                    </View>
-                    <AppText
-                      className="w-10 text-right text-xs"
-                      style={{
-                        fontFamily: "PlusJakartaSans_700Bold",
-                        color: colors.foreground,
-                      }}
-                    >
-                      {leftShown.toLocaleString()}
-                    </AppText>
-                  </View>
-                  <View className="flex-row items-center gap-2">
-                    <View
-                      className="flex-1 overflow-hidden"
-                      style={{ backgroundColor: `${colors.muted}66` }}
-                    >
-                      <AnimatedFillBar
-                        pct={rightPct}
-                        delayMs={100 + i * 30}
-                        color={campPair.rightColor}
-                        height={20}
-                        animKey={animKey}
-                      />
-                    </View>
-                    <AppText
-                      className="w-10 text-right text-xs"
-                      style={{
-                        fontFamily: "PlusJakartaSans_700Bold",
-                        color: colors.foreground,
-                      }}
-                    >
-                      {rightShown.toLocaleString()}
-                    </AppText>
-                  </View>
+                <View style={{ gap: 8 }}>
+                  <CompareCampRow
+                    pct={leftPct}
+                    delayMs={40 + i * 30}
+                    color={campPair.leftColor}
+                    animKey={animKey}
+                    votesLabel={leftShown.toLocaleString()}
+                    candidate={row.leftCandidate}
+                    colors={colors}
+                  />
+                  <CompareCampRow
+                    pct={rightPct}
+                    delayMs={100 + i * 30}
+                    color={campPair.rightColor}
+                    animKey={animKey}
+                    votesLabel={rightShown.toLocaleString()}
+                    candidate={row.rightCandidate}
+                    colors={colors}
+                  />
                 </View>
               </View>
             );
@@ -912,16 +1029,18 @@ function DonutView({
     votes: number;
     fill: string;
     party: string;
+    photo?: string | null;
   }[];
   title: string;
   colors: ReturnType<typeof useThemeColors>["colors"];
   animKey: string;
 }) {
-  const size = 220;
+  const size = 248;
   const cx = size / 2;
   const cy = size / 2;
-  const outerR = 96;
-  const innerR = 58;
+  const outerR = 108;
+  const innerR = 66;
+  const labelR = (innerR + outerR) / 2;
   const total = donutData.reduce((sum, d) => sum + d.votes, 0);
   // Own grow timeline so we never mount already at 100% (parent progress can).
   const [grow, setGrow] = useState(0);
@@ -958,11 +1077,19 @@ function DonutView({
           const start = cumulative;
           cumulative += fullSweep;
           const end = start + fullSweep * grow;
+          const mid = start + fullSweep / 2;
+          const labelPos = polar(cx, cy, labelR, mid);
+          const pct = (entry.votes / total) * 100;
           return {
             ...entry,
             path: donutSlicePath(cx, cy, innerR, outerR, start, end),
+            labelX: labelPos.x,
+            labelY: labelPos.y,
+            pct,
+            fullSweep,
           };
         });
+  const showSliceLabels = grow > 0.88;
 
   return (
     <FadeInOnly
@@ -982,7 +1109,7 @@ function DonutView({
         <AppText
           className="text-lg"
           style={{
-            fontFamily: "PlusJakartaSans_700Bold",
+            fontFamily: "Manrope_700Bold",
             color: colors.foreground,
           }}
         >
@@ -991,7 +1118,7 @@ function DonutView({
         <AppText
           className="mt-0.5 text-xs"
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             color: colors.mutedForeground,
           }}
         >
@@ -1002,7 +1129,7 @@ function DonutView({
       {donutData.length === 0 || total <= 0 ? (
         <AppText
           style={{
-            fontFamily: "PlusJakartaSans_500Medium",
+            fontFamily: "Manrope_500Medium",
             color: colors.mutedForeground,
           }}
         >
@@ -1030,6 +1157,27 @@ function DonutView({
                     />
                   ) : null,
                 )}
+                {showSliceLabels
+                  ? slices.map((slice) =>
+                      slice.fullSweep >= 22 ? (
+                        <SvgText
+                          key={`pct-${slice.id}`}
+                          x={slice.labelX}
+                          y={slice.labelY}
+                          fill="#ffffff"
+                          stroke="rgba(15, 23, 42, 0.35)"
+                          strokeWidth={2.5}
+                          paintOrder="stroke"
+                          fontSize={13}
+                          fontWeight="700"
+                          textAnchor="middle"
+                          alignmentBaseline="middle"
+                        >
+                          {slice.pct.toFixed(1)}%
+                        </SvgText>
+                      ) : null,
+                    )
+                  : null}
               </Svg>
               <View
                 pointerEvents="none"
@@ -1044,22 +1192,26 @@ function DonutView({
                 }}
               >
                 <AppText
-                  className="text-xl"
                   style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    color: colors.foreground,
-                  }}
-                >
-                  {Math.round(total * grow).toLocaleString()}
-                </AppText>
-                <AppText
-                  className="text-xs"
-                  style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
+                    fontSize: 13,
+                    letterSpacing: 0.2,
                     color: colors.mutedForeground,
                   }}
                 >
-                  votes
+                  Total votes
+                </AppText>
+                <AppText
+                  style={{
+                    fontFamily: "Manrope_700Bold",
+                    fontSize: 28,
+                    lineHeight: 34,
+                    letterSpacing: -0.3,
+                    color: "#64748B",
+                    marginTop: 2,
+                  }}
+                >
+                  {Math.round(total * grow).toLocaleString()}
                 </AppText>
               </View>
             </View>
@@ -1088,16 +1240,24 @@ function DonutView({
                   }}
                 >
                   <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
-                    <View
-                      className="h-3 w-3 shrink-0 rounded-sm"
-                      style={{ backgroundColor: entry.fill }}
+                    <CandidatePhoto
+                      name={entry.fullName}
+                      photo={entry.photo}
+                      fallback="circle"
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        borderWidth: 2,
+                        borderColor: entry.fill,
+                      }}
                     />
                     <View className="min-w-0 flex-1">
                       <AppText
                         numberOfLines={1}
                         className="text-sm"
                         style={{
-                          fontFamily: "PlusJakartaSans_700Bold",
+                          fontFamily: "Manrope_700Bold",
                           color: colors.foreground,
                         }}
                       >
@@ -1107,7 +1267,7 @@ function DonutView({
                         numberOfLines={1}
                         className="text-[11px]"
                         style={{
-                          fontFamily: "PlusJakartaSans_500Medium",
+                          fontFamily: "Manrope_500Medium",
                           color: colors.mutedForeground,
                         }}
                       >
@@ -1118,7 +1278,7 @@ function DonutView({
                   <AppText
                     className="shrink-0 text-sm"
                     style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
+                      fontFamily: "Manrope_700Bold",
                       color: colors.foreground,
                     }}
                   >
@@ -1400,6 +1560,14 @@ export default function ResultsScreen() {
         const peers = filteredCandidates.filter((c) =>
           positionsMatch(c.position, position),
         );
+        const leftCand =
+          [...peers]
+            .filter((c) => c.party === campPair.left)
+            .sort((a, b) => b.votes - a.votes)[0] ?? null;
+        const rightCand =
+          [...peers]
+            .filter((c) => c.party === campPair.right)
+            .sort((a, b) => b.votes - a.votes)[0] ?? null;
         const leftVotes = peers
           .filter((c) => c.party === campPair.left)
           .reduce((s, c) => s + c.votes, 0);
@@ -1411,6 +1579,8 @@ export default function ResultsScreen() {
           fullPosition: position,
           leftVotes,
           rightVotes,
+          leftCandidate: leftCand,
+          rightCandidate: rightCand,
         };
       });
   }, [
@@ -1442,11 +1612,28 @@ export default function ResultsScreen() {
             votes: c.votes,
             fill: getCandidateBarColor(c, peers),
             party: c.party || "Independent",
+            photo: c.photo || null,
           })),
         };
       })
       .filter((section) => section.data.length > 0);
   }, [filteredCandidates, orderedPositions, selectedPosition]);
+
+  const campFaces = useMemo(() => {
+    const presidents = filteredCandidates.filter((c) =>
+      positionsMatch(c.position, "President"),
+    );
+    const pool = presidents.length ? presidents : filteredCandidates;
+    const left =
+      [...pool]
+        .filter((c) => c.party === campPair.left)
+        .sort((a, b) => b.votes - a.votes)[0] ?? null;
+    const right =
+      [...pool]
+        .filter((c) => c.party === campPair.right)
+        .sort((a, b) => b.votes - a.votes)[0] ?? null;
+    return { left, right };
+  }, [campPair.left, campPair.right, filteredCandidates]);
 
   const resultsTitle =
     electionStatus === "final"
@@ -1530,6 +1717,7 @@ export default function ResultsScreen() {
               <CompareView
                 compareData={compareData}
                 campPair={campPair}
+                campFaces={campFaces}
                 displayProgress={displayProgress}
                 colors={colors}
                 animKey={animKey}
@@ -1554,6 +1742,7 @@ export default function ResultsScreen() {
                   label={seatsLabel}
                   standing={seatsStanding}
                   campPair={campPair}
+                  campFaces={campFaces}
                   selectedParty={activeSeatsParty}
                   onSelectParty={setSelectedSeatsParty}
                   colors={colors}
@@ -1562,7 +1751,7 @@ export default function ResultsScreen() {
               ) : (
                 <AppText
                   style={{
-                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontFamily: "Manrope_500Medium",
                     color: colors.mutedForeground,
                   }}
                 >

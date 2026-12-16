@@ -1,0 +1,22 @@
+npm notice run election-watch-backend@0.1.0 dev
+npm notice run next dev -p 4000
+Error [PrismaClientInitializationError]: 
+Invalid `prisma.election.findMany()` invocation:
+
+
+Error opening a TLS connection: No credentials are available in the security package (os error -2146893042)
+    at async findElectionForPublic (src\lib\electionLogic.ts:337:20)
+    at async buildAppData (src\app\api\public\app-data\route.ts:95:20)
+    at async cacheGetOrSet (src\lib\ttlCache.ts:41:17)
+    at async GET (src\app\api\public\app-data\route.ts:192:7)
+  335 |       return acceptsBundle(found);
+  336 |     }
+> 337 |     const recent = await prisma.election.findMany({
+      |                    ^
+  338 |       where,
+  339 |       orderBy: [{ updatedAt: "desc" }, { year: "desc" }],
+  340 |       take: 40, {
+  clientVersion: '6.16.2',
+  errorCode: undefined,
+  retryable: undefined
+}

@@ -1,0 +1,2 @@
+npm notice run app@1.0.0 npx
+npm notice run expo start --web --port 8081

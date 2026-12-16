@@ -1,0 +1,146 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-OPS-06}
+\renewcommand{\ewDocShortTitle}{Deployment and Maintenance}
+\renewcommand{\ewDocTitle}{Deployment and Maintenance Guide}
+\renewcommand{\ewDocSubtitle}{Local Setup, Configuration, Production, and Recovery}
+\renewcommand{\ewDocVersion}{1.0}
+\renewcommand{\ewDocStatus}{Draft}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering}
+\renewcommand{\ewDocReviewer}{Pending}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+\ewdisclaimer
+
+\section{System Requirements}
+\begin{itemize}[leftmargin=1.4em]
+  \item Node.js LTS compatible with Expo SDK 57 / Next 15 (use versions pinned by lockfiles).
+  \item PostgreSQL 14+ (Neon, Render, or self-hosted).
+  \item npm (or compatible) package manager.
+  \item Optional: EAS CLI for mobile builds; Vercel CLI; Render account.
+\end{itemize}
+
+\section{Installation (monorepo)}
+\begin{verbatim}
+git clone <repository-url>
+cd election-watch
+cd backend && npm install
+cd ../app && npm install
+cd ../web && npm install   # marketing site optional
+\end{verbatim}
+
+\section{Local Development Setup}
+\subsection{Database}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Create a PostgreSQL database.
+  \item Set \texttt{DATABASE\_URL} in \texttt{backend/.env} (see \texttt{backend/.env.example}).
+  \item Apply schema: \texttt{npx prisma db push} (repository historically uses push; no committed migrations folder required for current workflow).
+  \item Optional seed: \texttt{npm run db:seed} (see backend README).
+\end{enumerate}
+
+\subsection{Backend}
+\begin{verbatim}
+cd backend
+npm run dev
+# http://localhost:4000
+\end{verbatim}
+
+\subsection{Student app}
+\begin{verbatim}
+cd app
+# set EXPO_PUBLIC_API_BASE_URL=http://localhost:4000
+# set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=...
+npx expo start --web
+\end{verbatim}
+
+\section{Environment Variables}
+\subsection{Backend (names only)}
+\texttt{DATABASE\_URL}, \texttt{JWT\_SECRET}, \texttt{IEC\_CHAIRMAN\_USERNAME}, \texttt{IEC\_CHAIRMAN\_PASSWORD}, \texttt{CLERK\_SECRET\_KEY}, \texttt{CORS\_ORIGINS}, \texttt{PORT}, \texttt{VAPID\_PUBLIC\_KEY}, \texttt{VAPID\_PRIVATE\_KEY}, \texttt{VAPID\_SUBJECT}.
+
+\subsection{App}
+\texttt{EXPO\_PUBLIC\_API\_BASE\_URL}, \texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY}, \texttt{EXPO\_PUBLIC\_VAPID\_PUBLIC\_KEY}.
+
+\subsection{Marketing web}
+\texttt{DATABASE\_URL}, Resend and R2 variables per \texttt{web/.env.example}.
+
+\begin{ewwarn}
+Never commit filled \texttt{.env} files. Never paste production secrets into documentation.
+\end{ewwarn}
+
+\section{Database Configuration and Migrations}
+Current practice: Prisma schema at \texttt{backend/prisma/schema.prisma} synchronized with \texttt{prisma db push}. For production change control, adopt Prisma Migrate with reviewed SQL and backup-before-apply discipline.
+
+\section{Production Deployment}
+\subsection{API / Admin (Render or equivalent)}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Deploy \texttt{backend/} Node/Next service.
+  \item Set environment variables including strong \texttt{JWT\_SECRET} and Clerk secret.
+  \item Point \texttt{DATABASE\_URL} at production Postgres.
+  \item Confirm \texttt{CORS\_ORIGINS} includes student web origins.
+\end{enumerate}
+
+\subsection{Student PWA (Vercel)}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Deploy \texttt{app/} static export.
+  \item Ensure \texttt{vercel.json} rewrite target matches the live API host.
+\end{enumerate}
+
+\subsection{Native}
+Use EAS profiles in \texttt{app/eas.json} (\texttt{preview}, \texttt{production}).
+
+\section{Application Build Procedures}
+\begin{itemize}[leftmargin=1.4em]
+  \item Backend: Next production build via hosting platform build command.
+  \item App web: Expo export / Vercel pipeline.
+  \item Android: \texttt{eas build -p android --profile preview|production}.
+\end{itemize}
+
+\section{Monitoring and Logging}
+\begin{itemize}[leftmargin=1.4em]
+  \item Platform logs (Render/Vercel) for HTTP errors.
+  \item Application audit trail via \texttt{AuditLog} / admin Audit page.
+  \item Prisma connection errors appear in server logs (pool timeouts observed under cold Neon compute historically).
+\end{itemize}
+
+\section{Backup and Recovery}
+\begin{enumerate}[leftmargin=1.4em]
+  \item Enable provider automated backups (Neon/Render).
+  \item Before schema changes: snapshot or branch database.
+  \item Restore to a new instance; update \texttt{DATABASE\_URL}; verify admin login and app-data.
+  \item Document RPO/RTO with institutional IT --- not defined in code.
+\end{enumerate}
+
+\section{Disaster Recovery}
+\begin{itemize}[leftmargin=1.4em]
+  \item Failover DB to restored backup.
+  \item If API host lost, redeploy backend from git tag; update Vercel rewrite if hostname changes.
+  \item Clerk outage blocks new student auth --- communicate delay; do not disable auth without IEC approval.
+\end{itemize}
+
+\section{Troubleshooting}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Symptom} & \textbf{Checks} \\
+\midrule
+App shows dummy data & API URL, CORS, Render sleep, network \\
+Admin 401 & JWT expiry, clock skew, wrong secret \\
+Ballot 503 Clerk & \texttt{CLERK\_SECRET\_KEY} missing \\
+Metro cache deserialize & Stale cache; Expo falls back to full crawl \\
+DB timeouts & Wake Neon compute; pool settings in \texttt{prisma.ts} \\
+\bottomrule
+\end{tabularx}
+
+\section{Updates and Rollback}
+\begin{itemize}[leftmargin=1.4em]
+  \item Prefer tagged releases.
+  \item Rollback: redeploy previous image/commit; restore DB only if migration is incompatible.
+  \item Coordinate app store / PWA cache awareness after client releases.
+\end{itemize}
+
+\end{document}

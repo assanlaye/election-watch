@@ -14,13 +14,23 @@ export function normalizeEmail(email: string): string {
  * Clerk development instances stop sending mail after 100 emails per month.
  * A `+clerk_test` address is not delivered, and the verification code is always
  * {@link CLERK_TEST_OTP}. https://clerk.com/docs/guides/development/testing/test-emails-and-phones
+ *
+ * Production (`pk_live_`) always uses the real student inbox + emailed OTP.
+ * Test-inbox aliases are only used when the publishable key is `pk_test_`.
  */
 export const CLERK_TEST_OTP = "424242";
 
 export function isClerkTestInstance(): boolean {
-  return (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "").startsWith(
-    "pk_test_",
-  );
+  const key = (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "").trim();
+  // Fail closed for production: only explicit pk_test_ enables test inboxes.
+  return key.startsWith("pk_test_");
+}
+
+/** True when the app is wired to Clerk production (real email OTP). */
+export function isClerkLiveInstance(): boolean {
+  return (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "")
+    .trim()
+    .startsWith("pk_live_");
 }
 
 /** `as222629@utg.edu.gm` → `as222629+clerk_test@utg.edu.gm` */

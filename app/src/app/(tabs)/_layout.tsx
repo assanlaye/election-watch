@@ -1,5 +1,10 @@
-import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useEffect, useRef } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  type AppStateStatus,
+  View,
+} from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { AppHeader } from "@/components/AppHeader";
@@ -9,15 +14,31 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { getOnboardingDone } from "@/lib/storage";
 import { usePublicStore } from "@/store/publicStore";
 
-/** Keep Home and Results totals current while voting is open, without a loading flash. */
+/**
+ * Keep Home and Results totals current while voting is open, without a loading flash.
+ * Uses the shared server TTL (no fresh=1). Pauses while the app is backgrounded.
+ */
 function LiveTotalsPoller() {
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+
   useEffect(() => {
+    const onChange = (next: AppStateStatus) => {
+      appStateRef.current = next;
+    };
+    const sub = AppState.addEventListener("change", onChange);
+
     const id = setInterval(() => {
+      if (appStateRef.current !== "active") return;
       const { data, refreshLive } = usePublicStore.getState();
       if (!data.votingOpen) return;
+      // Cached poll — post-vote path calls refreshLive({ fresh: true }) separately.
       void refreshLive();
     }, 6_000);
-    return () => clearInterval(id);
+
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, []);
   return null;
 }

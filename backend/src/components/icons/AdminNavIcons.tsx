@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { ICON_STROKE } from "@/lib/iconography";
 
 export type AdminNavIconProps = SVGProps<SVGSVGElement> & {
   size?: number | string;
@@ -73,7 +74,7 @@ export function NavElectionIcon(p: AdminNavIconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke={c}
-      strokeWidth={1.9}
+      strokeWidth={ICON_STROKE}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={p.className}

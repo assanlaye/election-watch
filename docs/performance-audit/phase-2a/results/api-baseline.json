@@ -1,0 +1,149 @@
+{
+  "kind": "EMPIRICAL_API_BASELINE",
+  "generatedAt": "2026-12-16T08:32:50.817Z",
+  "baseUrl": "http://127.0.0.1:4010",
+  "electionId": "cmxpvbdmm0006uybcabz7k1kv",
+  "results": [
+    {
+      "label": "GET /api/public/elections",
+      "samples": 50,
+      "warmupExcluded": 5,
+      "ok": 50,
+      "errorRate": 0,
+      "latencyMs": {
+        "n": 50,
+        "min": 9.265300000000025,
+        "max": 26.87790000000018,
+        "mean": 16.14,
+        "median": 14.57,
+        "p95": 25.6,
+        "p99": 26.88
+      },
+      "payloadBytes": {
+        "n": 50,
+        "min": 1149,
+        "max": 1149,
+        "mean": 1149,
+        "median": 1149,
+        "p95": 1149,
+        "p99": 1149
+      },
+      "statuses": {
+        "200": 50
+      }
+    },
+    {
+      "label": "GET /api/public/app-data",
+      "samples": 100,
+      "warmupExcluded": 5,
+      "ok": 100,
+      "errorRate": 0,
+      "latencyMs": {
+        "n": 100,
+        "min": 5.182000000000244,
+        "max": 53.79430000000002,
+        "mean": 15.44,
+        "median": 14.29,
+        "p95": 25.7,
+        "p99": 53.79
+      },
+      "payloadBytes": {
+        "n": 100,
+        "min": 6679,
+        "max": 6679,
+        "mean": 6679,
+        "median": 6679,
+        "p95": 6679,
+        "p99": 6679
+      },
+      "statuses": {
+        "200": 100
+      }
+    },
+    {
+      "label": "GET /api/public/app-data?fresh=1",
+      "samples": 100,
+      "warmupExcluded": 5,
+      "ok": 10,
+      "errorRate": 0.9,
+      "latencyMs": {
+        "n": 10,
+        "min": 29.82009999999991,
+        "max": 49.12249999999949,
+        "mean": 39.34,
+        "median": 40.73,
+        "p95": 49.12,
+        "p99": 49.12
+      },
+      "payloadBytes": {
+        "n": 10,
+        "min": 6679,
+        "max": 6679,
+        "mean": 6679,
+        "median": 6679,
+        "p95": 6679,
+        "p99": 6679
+      },
+      "statuses": {
+        "200": 10,
+        "429": 90
+      }
+    },
+    {
+      "label": "GET /api/admin/dashboard",
+      "samples": 50,
+      "warmupExcluded": 5,
+      "ok": 50,
+      "errorRate": 0,
+      "latencyMs": {
+        "n": 50,
+        "min": 8.0020999999997,
+        "max": 36.402100000000246,
+        "mean": 19.52,
+        "median": 18.64,
+        "p95": 32.53,
+        "p99": 36.4
+      },
+      "payloadBytes": {
+        "n": 50,
+        "min": 2874,
+        "max": 2874,
+        "mean": 2874,
+        "median": 2874,
+        "p95": 2874,
+        "p99": 2874
+      },
+      "statuses": {
+        "200": 50
+      }
+    },
+    {
+      "label": "GET /api/admin/results/live",
+      "samples": 50,
+      "warmupExcluded": 5,
+      "ok": 50,
+      "errorRate": 0,
+      "latencyMs": {
+        "n": 50,
+        "min": 18.502400000000307,
+        "max": 48.676399999999376,
+        "mean": 29.42,
+        "median": 29.96,
+        "p95": 40.5,
+        "p99": 48.68
+      },
+      "payloadBytes": {
+        "n": 50,
+        "min": 10969,
+        "max": 10969,
+        "mean": 10969,
+        "median": 10969,
+        "p95": 10969,
+        "p99": 10969
+      },
+      "statuses": {
+        "200": 50
+      }
+    }
+  ]
+}

@@ -7,13 +7,13 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
-  PlusJakartaSans_300Light,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
-} from "@expo-google-fonts/plus-jakarta-sans";
+  Manrope_300Light,
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from "@expo-google-fonts/manrope";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   initialWindowMetrics,
@@ -22,7 +22,6 @@ import {
 
 import { NotificationEnablePrompt } from "@/components/NotificationEnablePrompt";
 import { PushBootstrap } from "@/components/PushBootstrap";
-import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { WebPushRefreshListener } from "@/components/WebPushRefreshListener";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useThemeStore } from "@/store/themeStore";
@@ -49,7 +48,6 @@ function RootNavigator() {
           Layout clearance comes from safe-area insets, not this chrome. */}
       <StatusBar style={isDark ? "light" : "dark"} hidden={false} />
       <PushBootstrap />
-      <PwaInstallPrompt />
       <WebPushRefreshListener />
       <NotificationEnablePrompt />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
@@ -70,12 +68,12 @@ export default function RootLayout() {
   const [webReady, setWebReady] = useState(Platform.OS !== "web");
 
   const [fontsLoaded] = useFonts({
-    PlusJakartaSans_300Light,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
+    Manrope_300Light,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
   });
 
   useEffect(() => {

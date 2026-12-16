@@ -289,7 +289,7 @@ export default function PartyDetailScreen() {
           <AppText
             className="text-sm"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -321,7 +321,7 @@ export default function PartyDetailScreen() {
           <AppText
             className="text-xl tracking-wide"
             style={{
-              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontFamily: "Manrope_600SemiBold",
               color: colors.foreground,
             }}
           >
@@ -391,7 +391,7 @@ export default function PartyDetailScreen() {
               <AppText
                 className="px-3 text-center text-2xl"
                 style={{
-                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontFamily: "Manrope_700Bold",
                   color: party.placeholderBg ? "#ffffff" : colors.foreground,
                 }}
               >
@@ -422,7 +422,7 @@ export default function PartyDetailScreen() {
                 <AppText
                   className="text-base"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     color: active ? tabColor : colors.mutedForeground,
                   }}
                 >
@@ -456,7 +456,7 @@ export default function PartyDetailScreen() {
                 <AppText
                   className="text-sm uppercase"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     letterSpacing: 1.2,
                     color: colors.mutedForeground,
                   }}
@@ -466,7 +466,7 @@ export default function PartyDetailScreen() {
                 <AppText
                   className="mt-2.5 text-base"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     color: colors.foreground,
                   }}
                 >
@@ -488,7 +488,7 @@ export default function PartyDetailScreen() {
                 <AppText
                   className="text-sm uppercase"
                   style={{
-                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontFamily: "Manrope_600SemiBold",
                     letterSpacing: 1.2,
                     color: colors.mutedForeground,
                   }}
@@ -516,7 +516,7 @@ export default function PartyDetailScreen() {
                   <AppText
                     className="text-base"
                     style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontFamily: "Manrope_600SemiBold",
                       color: colors.foreground,
                     }}
                   >
@@ -538,7 +538,7 @@ export default function PartyDetailScreen() {
               <AppText
                 className="text-sm uppercase"
                 style={{
-                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontFamily: "Manrope_600SemiBold",
                   letterSpacing: 1.2,
                   color: colors.mutedForeground,
                 }}
@@ -563,7 +563,7 @@ export default function PartyDetailScreen() {
             <AppText
               className="px-1 text-xl"
               style={{
-                fontFamily: "PlusJakartaSans_700Bold",
+                fontFamily: "Manrope_700Bold",
                 color: colors.foreground,
               }}
             >
@@ -658,7 +658,7 @@ export default function PartyDetailScreen() {
                       <AppText
                         className="text-sm"
                         style={{
-                          fontFamily: "PlusJakartaSans_500Medium",
+                          fontFamily: "Manrope_500Medium",
                           color: colors.mutedForeground,
                         }}
                       >
@@ -668,7 +668,7 @@ export default function PartyDetailScreen() {
                         className="mt-1 text-base"
                         numberOfLines={2}
                         style={{
-                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          fontFamily: "Manrope_600SemiBold",
                           color: colors.foreground,
                         }}
                       >

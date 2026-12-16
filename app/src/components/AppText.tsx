@@ -8,7 +8,7 @@ export function AppText({ className, style, ...props }: Props) {
   return (
     <Text
       className={className}
-      style={[{ fontFamily: "PlusJakartaSans_400Regular" }, style]}
+      style={[{ fontFamily: "Manrope_400Regular" }, style]}
       {...props}
     />
   );

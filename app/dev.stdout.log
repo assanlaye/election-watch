@@ -1,0 +1,61 @@
+env: load .env
+env: export CLERK_SECRET_KEY EXPO_PUBLIC_API_BASE_URL EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+Starting project at C:\Users\Ms-Electronics\Desktop\election-watch\app
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+Waiting on http://localhost:8081
+
+Logs for your project will appear below.
+| (node:28456) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:28456) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+Web Bundling failed 25672ms node_modules\expo-router\entry.js (3697 modules)
+
+Metro error: Unable to resolve module @/constants/icons from C:\Users\Ms-Electronics\Desktop\election-watch\app\src\app\(tabs)\about.tsx: @/constants/icons could not be found within the project or in these directories:
+  node_modules
+  ..\node_modules
+[0m [90m 2 |[39m [36mimport[39m { useRouter } [36mfrom[39m [32m"expo-router"[39m[33m;[39m
+ [90m 3 |[39m [36mimport[39m { [33mChevronLeft[39m } [36mfrom[39m [32m"lucide-react-native"[39m[33m;[39m
+[31m[1m>[22m[39m[90m 4 |[39m [36mimport[39m { [33mICON_STROKE[39m } [36mfrom[39m [32m"@/constants/icons"[39m[33m;[39m
+ [90m   |[39m                              [31m[1m^[22m[39m
+ [90m 5 |[39m
+ [90m 6 |[39m [36mimport[39m { [33mAppText[39m } [36mfrom[39m [32m"@/components/AppText"[39m[33m;[39m
+ [90m 7 |[39m [36mimport[39m { useFloatingNavClearance } [36mfrom[39m [32m"@/components/BottomNav"[39m[33m;[39m[0m
+
+Import stack:
+
+ src\app\(tabs)\about.tsx
+ | import "@/constants/icons"
+
+ src\app (require.context)
+
+
+
+λ Bundling failed 25808ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (3723 modules)
+λ Bundling failed 17987ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (3729 modules)
+Web Bundling failed 18019ms node_modules\expo-router\entry.js (3664 modules)
+
+Metro error: Unable to resolve module @/constants/icons from C:\Users\Ms-Electronics\Desktop\election-watch\app\src\app\(tabs)\about.tsx: @/constants/icons could not be found within the project or in these directories:
+  node_modules
+  ..\node_modules
+[0m [90m 2 |[39m [36mimport[39m { useRouter } [36mfrom[39m [32m"expo-router"[39m[33m;[39m
+ [90m 3 |[39m [36mimport[39m { [33mChevronLeft[39m } [36mfrom[39m [32m"lucide-react-native"[39m[33m;[39m
+[31m[1m>[22m[39m[90m 4 |[39m [36mimport[39m { [33mICON_STROKE[39m } [36mfrom[39m [32m"@/constants/icons"[39m[33m;[39m
+ [90m   |[39m                              [31m[1m^[22m[39m
+ [90m 5 |[39m
+ [90m 6 |[39m [36mimport[39m { [33mAppText[39m } [36mfrom[39m [32m"@/components/AppText"[39m[33m;[39m
+ [90m 7 |[39m [36mimport[39m { useFloatingNavClearance } [36mfrom[39m [32m"@/components/BottomNav"[39m[33m;[39m[0m
+
+Import stack:
+
+ src\app\(tabs)\about.tsx
+ | import "@/constants/icons"
+
+ src\app (require.context)
+
+
+

@@ -1,0 +1,293 @@
+{
+  "kind": "EXPLAIN_ANALYZE_LOCAL",
+  "generatedAt": "2026-12-16T08:28:14.088Z",
+  "electionId": "cmxpvbhg60rlquybc9tk3j2ju",
+  "title": "PERF-C-UTGSU-HIST",
+  "plans": [
+    {
+      "label": "count_ballots_by_election",
+      "plan": [
+        {
+          "QUERY PLAN": [
+            {
+              "Plan": {
+                "Node Type": "Aggregate",
+                "Strategy": "Plain",
+                "Partial Mode": "Simple",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 6.06,
+                "Total Cost": 6.07,
+                "Plan Rows": 1,
+                "Plan Width": 8,
+                "Actual Startup Time": 3.174,
+                "Actual Total Time": 3.176,
+                "Actual Rows": 1,
+                "Actual Loops": 1,
+                "Shared Hit Blocks": 160,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Index Only Scan",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Scan Direction": "Forward",
+                    "Index Name": "Ballot_electionId_stationId_castAt_idx",
+                    "Relation Name": "Ballot",
+                    "Alias": "Ballot",
+                    "Startup Cost": 0.29,
+                    "Total Cost": 6.05,
+                    "Plan Rows": 1,
+                    "Plan Width": 0,
+                    "Actual Startup Time": 0.278,
+                    "Actual Total Time": 2.824,
+                    "Actual Rows": 2000,
+                    "Actual Loops": 1,
+                    "Index Cond": "(\"electionId\" = 'cmxpvbhg60rlquybc9tk3j2ju'::text)",
+                    "Rows Removed by Index Recheck": 0,
+                    "Heap Fetches": 2000,
+                    "Shared Hit Blocks": 160,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0
+                  }
+                ]
+              },
+              "Planning": {
+                "Shared Hit Blocks": 61,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning Time": 1.148,
+              "Triggers": [],
+              "Execution Time": 3.428
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "tally_jsonb_each_text",
+      "plan": [
+        {
+          "QUERY PLAN": [
+            {
+              "Plan": {
+                "Node Type": "Aggregate",
+                "Strategy": "Hashed",
+                "Partial Mode": "Simple",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 8.8,
+                "Total Cost": 10.04,
+                "Plan Rows": 99,
+                "Plan Width": 36,
+                "Actual Startup Time": 43.332,
+                "Actual Total Time": 43.337,
+                "Actual Rows": 6,
+                "Actual Loops": 1,
+                "Group Key": [
+                  "sel.value"
+                ],
+                "Planned Partitions": 0,
+                "HashAgg Batches": 1,
+                "Peak Memory Usage": 24,
+                "Disk Usage": 0,
+                "Shared Hit Blocks": 159,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Nested Loop",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Join Type": "Inner",
+                    "Startup Cost": 0.29,
+                    "Total Cost": 8.3,
+                    "Plan Rows": 99,
+                    "Plan Width": 32,
+                    "Actual Startup Time": 0.832,
+                    "Actual Total Time": 37.689,
+                    "Actual Rows": 6000,
+                    "Actual Loops": 1,
+                    "Inner Unique": false,
+                    "Shared Hit Blocks": 159,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Index Scan",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Scan Direction": "Forward",
+                        "Index Name": "Ballot_electionId_stationId_castAt_idx",
+                        "Relation Name": "Ballot",
+                        "Alias": "b",
+                        "Startup Cost": 0.29,
+                        "Total Cost": 6.05,
+                        "Plan Rows": 1,
+                        "Plan Width": 405,
+                        "Actual Startup Time": 0.017,
+                        "Actual Total Time": 2.252,
+                        "Actual Rows": 2000,
+                        "Actual Loops": 1,
+                        "Index Cond": "(\"electionId\" = 'cmxpvbhg60rlquybc9tk3j2ju'::text)",
+                        "Rows Removed by Index Recheck": 0,
+                        "Shared Hit Blocks": 159,
+                        "Shared Read Blocks": 0,
+                        "Shared Dirtied Blocks": 0,
+                        "Shared Written Blocks": 0,
+                        "Local Hit Blocks": 0,
+                        "Local Read Blocks": 0,
+                        "Local Dirtied Blocks": 0,
+                        "Local Written Blocks": 0,
+                        "Temp Read Blocks": 0,
+                        "Temp Written Blocks": 0
+                      },
+                      {
+                        "Node Type": "Function Scan",
+                        "Parent Relationship": "Inner",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Function Name": "jsonb_each_text",
+                        "Alias": "sel",
+                        "Startup Cost": 0.01,
+                        "Total Cost": 1.26,
+                        "Plan Rows": 99,
+                        "Plan Width": 32,
+                        "Actual Startup Time": 0.013,
+                        "Actual Total Time": 0.015,
+                        "Actual Rows": 3,
+                        "Actual Loops": 2000,
+                        "Filter": "((value IS NOT NULL) AND (value <> ''::text))",
+                        "Rows Removed by Filter": 0,
+                        "Shared Hit Blocks": 0,
+                        "Shared Read Blocks": 0,
+                        "Shared Dirtied Blocks": 0,
+                        "Shared Written Blocks": 0,
+                        "Local Hit Blocks": 0,
+                        "Local Read Blocks": 0,
+                        "Local Dirtied Blocks": 0,
+                        "Local Written Blocks": 0,
+                        "Temp Read Blocks": 0,
+                        "Temp Written Blocks": 0
+                      }
+                    ]
+                  }
+                ]
+              },
+              "Planning": {
+                "Shared Hit Blocks": 66,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning Time": 0.79,
+              "Triggers": [],
+              "Execution Time": 43.743
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "candidates_by_election",
+      "plan": [
+        {
+          "QUERY PLAN": [
+            {
+              "Plan": {
+                "Node Type": "Index Scan",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Scan Direction": "Forward",
+                "Index Name": "Candidate_electionId_idx",
+                "Relation Name": "Candidate",
+                "Alias": "Candidate",
+                "Startup Cost": 0.14,
+                "Total Cost": 4.16,
+                "Plan Rows": 1,
+                "Plan Width": 65,
+                "Actual Startup Time": 0.072,
+                "Actual Total Time": 0.079,
+                "Actual Rows": 6,
+                "Actual Loops": 1,
+                "Index Cond": "(\"electionId\" = 'cmxpvbhg60rlquybc9tk3j2ju'::text)",
+                "Rows Removed by Index Recheck": 0,
+                "Shared Hit Blocks": 2,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning": {
+                "Shared Hit Blocks": 59,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              },
+              "Planning Time": 1.458,
+              "Triggers": [],
+              "Execution Time": 0.109
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

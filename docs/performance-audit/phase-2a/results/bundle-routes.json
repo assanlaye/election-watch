@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-16T07:43:00.000Z",
+  "nextVersion": "15.5.28",
+  "buildCommand": "node node_modules/next/dist/bin/next build",
+  "compileSecondsApprox": 55,
+  "firstLoadJsSharedKb": 103,
+  "heaviestUiRoutes": [
+    { "route": "/admin/results", "sizeKb": 127, "firstLoadJsKb": 266 },
+    { "route": "/admin/elections", "sizeKb": 13.1, "firstLoadJsKb": 152 },
+    { "route": "/admin/candidates", "sizeKb": 10.7, "firstLoadJsKb": 153 },
+    { "route": "/admin", "sizeKb": 6.72, "firstLoadJsKb": 145 },
+    { "route": "/admin/announcements", "sizeKb": 6.53, "firstLoadJsKb": 142 },
+    { "route": "/admin/publish", "sizeKb": 5.84, "firstLoadJsKb": 117 },
+    { "route": "/admin/audit", "sizeKb": 5.62, "firstLoadJsKb": 141 },
+    { "route": "/login", "sizeKb": 4.27, "firstLoadJsKb": 115 },
+    { "route": "/admin/parties", "sizeKb": 3.32, "firstLoadJsKb": 145 },
+    { "route": "/admin/stations", "sizeKb": 3.11, "firstLoadJsKb": 114 }
+  ],
+  "notes": [
+    "Sizes are Next.js build report First Load JS (uncompressed parse sizes in report), not gzip transfer.",
+    "/admin/results dominates due to Recharts client bundle.",
+    "API routes report 235 B page + 103 kB shared (handler stubs)."
+  ]
+}

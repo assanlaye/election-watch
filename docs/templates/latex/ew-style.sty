@@ -1,0 +1,237 @@
+% Election Watch shared LaTeX style (corporate A4)
+% Brand: navy #162B5A, gold #F5C518 (app themeColors)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ew-style}[2026/12/14 Election Watch documentation style]
+
+\RequirePackage[a4paper,margin=22mm,marginparwidth=0pt]{geometry}
+\RequirePackage{fontspec}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{longtable}
+\RequirePackage{array}
+\RequirePackage{tabularx}
+\RequirePackage{multirow}
+\RequirePackage{enumitem}
+\RequirePackage{hyperref}
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage{setspace}
+\RequirePackage{microtype}
+\RequirePackage{caption}
+\RequirePackage{float}
+\RequirePackage{tikz}
+\RequirePackage{pgfplots}
+\RequirePackage{listings}
+\RequirePackage{tcolorbox}
+\RequirePackage{appendix}
+\RequirePackage{lastpage}
+\RequirePackage{csquotes}
+\RequirePackage{datetime2}
+\RequirePackage{etoolbox}
+\RequirePackage{iftex}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,shadows}
+\pgfplotsset{compat=1.18}
+
+% Brand colours
+\definecolor{EWnavy}{HTML}{162B5A}
+\definecolor{EWgold}{HTML}{F5C518}
+\definecolor{EWink}{HTML}{1A1A1A}
+\definecolor{EWmuted}{HTML}{5C6570}
+\definecolor{EWline}{HTML}{D8DEE6}
+\definecolor{EWsoft}{HTML}{F4F6F9}
+\definecolor{EWdanger}{HTML}{B42318}
+\definecolor{EWok}{HTML}{2E9E3E}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=EWnavy,
+  urlcolor=EWnavy,
+  citecolor=EWnavy,
+  pdfcreator={Election Watch Documentation}
+}
+
+\setmainfont{Latin Modern Roman}[Ligatures=TeX]
+\setsansfont{Latin Modern Sans}[Ligatures=TeX]
+\setmonofont{Latin Modern Mono}
+
+\onehalfspacing
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+\captionsetup{font=small,labelfont={bf,sf},textfont=it}
+
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{EWnavy}}
+  {\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{EWnavy}}
+  {\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}
+  {\sffamily\normalsize\bfseries\color{EWink}}
+  {\thesubsubsection}{0.6em}{}
+
+\titlespacing*{\section}{0pt}{1.4em}{0.6em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.4em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{EWmuted}\ewDocShortTitle}
+\fancyhead[R]{\sffamily\small\color{EWmuted}\ewDocId}
+\fancyfoot[L]{\sffamily\scriptsize Election Watch}
+\fancyfoot[C]{\sffamily\scriptsize Confidential | Academic Use}
+\fancyfoot[R]{\sffamily\scriptsize Page~\thepage{}~/~\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{EWline}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{EWline}\leaders\hrule height \footrulewidth\hfill}}
+
+\newcommand{\ewDocId}{EWDOC000}
+\newcommand{\ewDocShortTitle}{Election Watch}
+\newcommand{\ewDocTitle}{Untitled Document}
+\newcommand{\ewDocSubtitle}{}
+\newcommand{\ewDocVersion}{1.0}
+\newcommand{\ewDocStatus}{Draft}
+\newcommand{\ewDocDate}{\DTMtoday}
+\newcommand{\ewDocAuthor}{Alassan Saine}
+\newcommand{\ewDocMatNumber}{22226129}
+\newcommand{\ewDocReviewer}{Pending}
+\newcommand{\ewDocClassification}{Internal | Academic}
+\newcommand{\ewInstitution}{University of The Gambia}
+\newcommand{\ewSchool}{School of Information and Technology}
+\newcommand{\ewDepartment}{Department of Computer Science}
+
+\newtcolorbox{ewnote}{
+  colback=EWsoft,
+  colframe=EWnavy,
+  boxrule=0.6pt,
+  arc=1.5pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries\small,
+  title=Note
+}
+\newtcolorbox{ewwarn}{
+  colback=EWsoft,
+  colframe=EWdanger,
+  boxrule=0.6pt,
+  arc=1.5pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries\small,
+  title=Important
+}
+\newtcolorbox{ewimpl}[1][Implemented]{
+  colback=EWsoft,
+  colframe=EWok,
+  boxrule=0.5pt,
+  arc=1pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fontupper=\small,
+  before upper={\textbf{#1:} }
+}
+\newtcolorbox{ewpartial}[1][Partial]{
+  colback=EWsoft,
+  colframe=EWgold,
+  boxrule=0.5pt,
+  arc=1pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fontupper=\small,
+  before upper={\textbf{#1:} }
+}
+\newtcolorbox{ewplanned}[1][Planned or Deferred]{
+  colback=EWsoft,
+  colframe=EWmuted,
+  boxrule=0.5pt,
+  arc=1pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fontupper=\small,
+  before upper={\textbf{#1:} }
+}
+
+\newcommand{\ewstatus}[1]{%
+  \ifstrequal{#1}{Implemented}{\textcolor{EWok}{\textbf{Implemented}}}{%
+  \ifstrequal{#1}{Partial}{\textcolor{EWnavy}{\textbf{Partial}}}{%
+  \textcolor{EWmuted}{\textbf{#1}}}}%
+}
+
+\newcommand{\ewmakecover}{%
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[EWnavy] (current page.north west) rectangle ([yshift=-48mm]current page.north east);
+    \fill[EWgold] ([yshift=-48mm]current page.north west) rectangle ([yshift=-50mm]current page.north east);
+  \end{tikzpicture}
+  \vspace*{52mm}
+  \begin{center}
+    \IfFileExists{utg-logo.png}{%
+      \includegraphics[height=32mm]{utg-logo.png}\\[4mm]
+    }{}
+    {\sffamily\small\bfseries\color{EWnavy}\ewInstitution\par}
+    {\sffamily\footnotesize\color{EWmuted}\ewSchool\par}
+    {\sffamily\footnotesize\color{EWmuted}\ewDepartment\par}
+  \end{center}
+  \vspace*{8mm}
+  \begin{center}
+    \IfFileExists{election-watch-logo.png}{%
+      \includegraphics[height=14mm]{election-watch-logo.png}\\[3mm]
+    }{}
+  \end{center}
+  {\sffamily\LARGE\bfseries\color{EWnavy}\ewDocTitle\par}
+  \vspace{3mm}
+  {\sffamily\large\color{EWmuted}\ewDocSubtitle\par}
+  \vspace{10mm}
+  \begin{tabular}{@{}p{42mm}p{110mm}@{}}
+    \sffamily\small\textbf{Document ID} & \sffamily\small\ewDocId \\[2pt]
+    \sffamily\small\textbf{Version} & \sffamily\small\ewDocVersion \\[2pt]
+    \sffamily\small\textbf{Status} & \sffamily\small\ewDocStatus \\[2pt]
+    \sffamily\small\textbf{Date} & \sffamily\small\ewDocDate \\[2pt]
+    \sffamily\small\textbf{Author} & \sffamily\small\ewDocAuthor \\[2pt]
+    \sffamily\small\textbf{Mat Number} & \sffamily\small\ewDocMatNumber \\[2pt]
+    \sffamily\small\textbf{Reviewer} & \sffamily\small\ewDocReviewer \\[2pt]
+    \sffamily\small\textbf{Classification} & \sffamily\small\ewDocClassification \\
+  \end{tabular}
+  \vfill
+  {\small\color{EWmuted}
+  \ewInstitution, \ewSchool, \ewDepartment.\\
+  Election Watch campus elections platform.\\
+  This document reflects the implemented software as of the stated version date. Legal sections marked Draft require institutional approval.}
+  \clearpage
+}
+
+\newcommand{\ewdoccontrol}{%
+\section*{Document Control}
+\addcontentsline{toc}{section}{Document Control}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Field} & \textbf{Value} \\
+\midrule
+Document ID & \ewDocId \\
+Title & \ewDocTitle \\
+Version & \ewDocVersion \\
+Status & \ewDocStatus \\
+Author & \ewDocAuthor \\
+Mat Number & \ewDocMatNumber \\
+Institution & \ewInstitution \\
+School & \ewSchool \\
+Department & \ewDepartment \\
+Reviewer & \ewDocReviewer \\
+Classification & \ewDocClassification \\
+\bottomrule
+\end{tabularx}
+
+\vspace{1em}
+\subsection*{Revision History}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+\textbf{Version} & \textbf{Date} & \textbf{Author} & \textbf{Changes} \\
+\midrule
+1.0 & \ewDocDate & \ewDocAuthor & Initial release based on codebase audit. \\
+1.1 & \ewDocDate & \ewDocAuthor & User manual expansion, screenshots, UTG branding. \\
+\bottomrule
+\end{tabularx}
+\clearpage
+}
+
+\newcommand{\ewdisclaimer}{%
+\begin{ewwarn}
+Statements in this document are derived from source code, configuration files, and schema inspection. Security claims are \textbf{not} certifications. Credentials, live student data, and production secrets are excluded. Features are labelled Implemented, Partial, or Planned or Deferred.
+\end{ewwarn}
+}

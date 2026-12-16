@@ -1,0 +1,90 @@
+{
+  "seededAt": "2026-12-16T08:28:00.569Z",
+  "datasets": [
+    {
+      "dataset": "A",
+      "elections": [
+        {
+          "id": "cmxpvbdmm0006uybcabz7k1kv",
+          "title": "PERF-A-UTGSU",
+          "year": "2099",
+          "type": "UTGSU",
+          "candidates": 10,
+          "stations": 3,
+          "ballots": 400,
+          "eligible": 500
+        }
+      ]
+    },
+    {
+      "dataset": "B",
+      "elections": [
+        {
+          "id": "cmxpvbdru00q2uybcr6vyq71y",
+          "title": "PERF-B-UTGSU-2090",
+          "year": "2090",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 5,
+          "ballots": 1500,
+          "eligible": 1668
+        },
+        {
+          "id": "cmxpvbe970388uybcyhgps8so",
+          "title": "PERF-B-UTGSU-2091",
+          "year": "2091",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 5,
+          "ballots": 1500,
+          "eligible": 1666
+        },
+        {
+          "id": "cmxpvbeqt05qcuybcmm52r3tq",
+          "title": "PERF-B-UTGSU-2092",
+          "year": "2092",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 5,
+          "ballots": 1500,
+          "eligible": 1666
+        }
+      ]
+    },
+    {
+      "dataset": "C",
+      "elections": [
+        {
+          "id": "cmxpvbf2z088guybcc1tl5m30",
+          "title": "PERF-C-UTGSU",
+          "year": "2088",
+          "type": "UTGSU",
+          "candidates": 30,
+          "stations": 6,
+          "ballots": 8000,
+          "eligible": 10000
+        },
+        {
+          "id": "cmxpvbgng0m6muybcjaq4b9x8",
+          "title": "PERF-C-ITCA",
+          "year": "2088",
+          "type": "ITCA",
+          "candidates": 6,
+          "stations": 3,
+          "ballots": 3000,
+          "eligible": 4000
+        },
+        {
+          "id": "cmxpvbhg60rlquybc9tk3j2ju",
+          "title": "PERF-C-UTGSU-HIST",
+          "year": "2087",
+          "type": "UTGSU",
+          "candidates": 6,
+          "stations": 2,
+          "ballots": 2000,
+          "eligible": 1000
+        }
+      ]
+    }
+  ]
+}

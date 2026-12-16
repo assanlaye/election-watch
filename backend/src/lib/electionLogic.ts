@@ -63,6 +63,8 @@ export type UserAppData = {
   status?: "live" | "final";
   electionId?: string;
   resultsPublishedAt?: string | null;
+  /** Create-time setting: live tallies visible to students before publish. */
+  showLiveResultsToPublic?: boolean;
   /** When online voting ends (ISO). Null if unset. */
   closesAt?: string | null;
   /** Whether students can cast ballots right now. */
@@ -141,6 +143,18 @@ const electionInclude = {
  * Public app-data select — never load PDF/logo blobs, full manifesto text,
  * or resultsSnapshotJson (those are fetched only when a route needs them).
  */
+/** Whether end users may see vote tallies for this election. */
+export function shouldRevealVotesToPublic(election: {
+  status: string;
+  resultsPublishedAt?: Date | string | null;
+  showLiveResultsToPublic?: boolean | null;
+}): boolean {
+  if (election.resultsPublishedAt) return true;
+  if (!election.showLiveResultsToPublic) return false;
+  const status = (election.status || "").trim().toLowerCase();
+  return status === "open" || status === "closed";
+}
+
 const electionSelectPublic = {
   id: true,
   title: true,
@@ -150,6 +164,7 @@ const electionSelectPublic = {
   status: true,
   resultsPublishedAt: true,
   resultsSnapshotHash: true,
+  showLiveResultsToPublic: true,
   registeredVoters: true,
   requiresEligibleVoters: true,
   closesAt: true,
@@ -491,11 +506,21 @@ export async function loadBallots(electionId: string) {
  */
 export async function aggregateLiveTallies(
   electionId: string,
-  options?: { stationId?: string | null; bypassCache?: boolean },
+  options?: {
+    stationId?: string | null;
+    /** Only count ballots cast at/after this instant (admin time windows). */
+    since?: Date | null;
+    bypassCache?: boolean;
+  },
 ): Promise<Tallies> {
   const stationId = options?.stationId?.trim() || null;
+  const since =
+    options?.since instanceof Date && !Number.isNaN(options.since.getTime())
+      ? options.since
+      : null;
   // v3: includes per-candidate votes_by_station (campus / ITCA program filters).
-  const cacheKey = `tallies:v3:${electionId}:${stationId ?? "all"}`;
+  const sinceKey = since ? `since:${since.toISOString()}` : "all-time";
+  const cacheKey = `tallies:v3:${electionId}:${stationId ?? "all"}:${sinceKey}`;
 
   const load = () =>
     withDb(async (db) => {
@@ -515,6 +540,7 @@ export async function aggregateLiveTallies(
           FROM "Ballot" b
           WHERE b."electionId" = ${electionId}
           ${stationId ? Prisma.sql`AND b."stationId" = ${stationId}` : Prisma.empty}
+          ${since ? Prisma.sql`AND b."castAt" >= ${since}` : Prisma.empty}
         ),
         totals AS (
           SELECT COUNT(*)::int AS "ballotCount" FROM scoped
@@ -781,8 +807,7 @@ export function projectUserAppData(
 ): UserAppData {
   const published = options?.published ?? Boolean(election.resultsPublishedAt);
   const revealVotes =
-    options?.revealVotes ??
-    (published || election.status === "open");
+    options?.revealVotes ?? shouldRevealVotesToPublic(election);
   const recordedInvalidVotes = Math.max(
     0,
     Math.floor(options?.recordedInvalidVotes ?? 0),
@@ -881,6 +906,7 @@ export function projectUserAppData(
     electionType: election.type || election.title,
     status: election.status === "open" ? "live" : "final",
     resultsPublishedAt: election.resultsPublishedAt?.toISOString() ?? null,
+    showLiveResultsToPublic: Boolean(election.showLiveResultsToPublic),
     closesAt: closesAtIso,
     votingOpen,
     candidates,

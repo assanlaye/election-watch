@@ -40,11 +40,13 @@ export const ELECTION_SNAPSHOTS: Record<string, UserAppData> = {
 };
 
 /**
- * Offline fallback years for UTGSU only. Association years come solely from
- * `/api/public/elections` (which already omits empty candidate slates).
+ * Offline fallback years. Association historic years are listed so ITCA 2026
+ * stays selectable when the catalog request fails briefly; empty local shells
+ * still lose to live API data when `/api/public/elections` succeeds.
  */
 const SEED_YEARS_BY_UNION: Record<string, string[]> = {
   UTGSU: ["2026", "2025"],
+  ITCA: ["2026"],
 };
 
 function mergeYearLists(...lists: string[][]): string[] {
@@ -67,11 +69,10 @@ function yearsMapFromCatalog(
     if (!map[type]) map[type] = [];
     if (!map[type].includes(e.year)) map[type].push(e.year);
   }
-  // Never invent association years from local seed — empty races must stay hidden.
-  if (map.UTGSU) {
-    map.UTGSU = mergeYearLists(map.UTGSU, SEED_YEARS_BY_UNION.UTGSU ?? []);
-  } else {
-    map.UTGSU = [...(SEED_YEARS_BY_UNION.UTGSU ?? [])];
+  // Merge known seed years so historic ITCA 2026 (etc.) does not vanish from
+  // the year picker when the catalog omits a union momentarily.
+  for (const [union, years] of Object.entries(SEED_YEARS_BY_UNION)) {
+    map[union] = mergeYearLists(map[union] ?? [], years);
   }
   return map;
 }
@@ -197,8 +198,12 @@ type PublicStore = {
   setSelectedYear: (year: string) => void;
   setSelectedUnion: (union: string) => void;
   refresh: () => Promise<void>;
-  /** Reload tallies without the loading shell. Used after a vote and while voting is open. */
-  refreshLive: () => Promise<void>;
+  /**
+   * Reload tallies without the loading shell.
+   * Default uses the server TTL cache. Pass `{ fresh: true }` after a vote
+   * (or any path that must see the cast immediately).
+   */
+  refreshLive: (opts?: { fresh?: boolean }) => Promise<void>;
 };
 
 export function yearsForUnion(
@@ -367,6 +372,13 @@ function cacheLooksValid(
 
 let refreshGeneration = 0;
 let refreshAbort: AbortController | null = null;
+
+/** Last ETag per union/year for conditional live polls (304 short-circuit). */
+const liveEtagByKey: Record<string, string> = {};
+
+function liveEtagKey(union: string, year: string) {
+  return `${union.trim().toUpperCase()}:${year || ""}`;
+}
 
 export const usePublicStore = create<PublicStore>((set, get) => ({
   // Neutral boot — never flash hardcoded UTGSU 2026 before the open race loads.
@@ -648,18 +660,25 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     }
   },
 
-  refreshLive: async () => {
+  refreshLive: async (opts) => {
     if (get().isLoading) return;
     const requestUnion = get().selectedUnion;
     const requestYear = get().selectedYear;
     if (!requestUnion || !get().data.electionId) return;
+    const fresh = opts?.fresh === true;
 
     try {
       const res = await fetchPublicAppData({
         ...(requestYear ? { year: requestYear } : {}),
         type: requestUnion,
-        fresh: true,
+        // Interval / focus polls share the server TTL; only post-cast forces bypass.
+        ...(fresh ? { fresh: true } : {}),
+        ifNoneMatch: fresh ? undefined : liveEtagByKey[liveEtagKey(requestUnion, requestYear)],
       });
+      if (res.notModified) return;
+      if (res.etag) {
+        liveEtagByKey[liveEtagKey(requestUnion, requestYear)] = res.etag;
+      }
       if (get().isLoading) return;
       if (get().selectedUnion !== requestUnion) return;
       if (

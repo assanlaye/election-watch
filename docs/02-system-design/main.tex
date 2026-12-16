@@ -1,0 +1,236 @@
+% !TEX program = xelatex
+\documentclass[11pt]{article}
+\usepackage{ew-style}
+
+\renewcommand{\ewDocId}{EW-SDD-02}
+\renewcommand{\ewDocShortTitle}{Software Design and Architecture}
+\renewcommand{\ewDocTitle}{Software Design and Architecture}
+\renewcommand{\ewDocSubtitle}{Election Watch --- System Structure, Data Model, and API Design}
+\renewcommand{\ewDocVersion}{1.0}
+\renewcommand{\ewDocStatus}{Draft for Academic / Institutional Review}
+\renewcommand{\ewDocAuthor}{Election Watch Engineering (codebase-derived)}
+\renewcommand{\ewDocReviewer}{Pending}
+
+\begin{document}
+\ewmakecover
+\ewdoccontrol
+\tableofcontents
+\clearpage
+\ewdisclaimer
+
+\section{System Architecture}
+
+Election Watch follows a \textbf{multi-client, single-API} architecture. There is no message bus or WebSocket sync layer; PostgreSQL is the source of truth and clients poll or fetch over HTTP.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 10mm,
+  box/.style={draw=EWnavy,fill=EWsoft,rounded corners=2pt,align=center,font=\sffamily\small,inner sep=6pt,minimum width=28mm},
+  db/.style={draw=EWnavy,fill=white,cylinder,shape border rotate=90,aspect=0.25,minimum height=12mm,minimum width=22mm,font=\sffamily\small,align=center}
+]
+\node[box] (app) {Expo App\\{\scriptsize\texttt{app/}}};
+\node[box,right=of app] (admin) {Admin UI\\{\scriptsize\texttt{/admin}}};
+\node[box,below=18mm of $(app)!0.5!(admin)$] (api) {Next.js API\\{\scriptsize\texttt{backend/} :4000}};
+\node[db,below=of api] (db) {PostgreSQL\\Prisma};
+\node[box,left=of api] (clerk) {Clerk};
+\node[box,right=of api] (web) {Marketing\\{\scriptsize\texttt{web/}}};
+\draw[-{Latex}] (app) -- node[left,font=\scriptsize]{HTTPS /api} (api);
+\draw[-{Latex}] (admin) -- node[right,font=\scriptsize]{JWT} (api);
+\draw[-{Latex}] (api) -- (db);
+\draw[-{Latex}] (app) -- node[above,font=\scriptsize]{Auth} (clerk);
+\draw[-{Latex}] (api) -- node[below,font=\scriptsize]{verify} (clerk);
+\draw[dashed,-{Latex}] (web) -- node[right,font=\scriptsize]{separate} (api);
+\end{tikzpicture}
+\caption{High-level runtime architecture (verified from repository layout and README).}
+\end{figure}
+
+\subsection{Production topology}
+\begin{itemize}[leftmargin=1.4em]
+  \item Student PWA: \texttt{https://electionwatch.live} (Vercel); \texttt{app/vercel.json} rewrites \texttt{/api/*} to Render.
+  \item API + Admin: Render host referenced in rewrite configuration.
+  \item Database: PostgreSQL via \texttt{DATABASE\_URL} (Neon and/or Render Postgres historically).
+  \item Native builds: EAS (\texttt{app/eas.json}).
+\end{itemize}
+
+\section{Technology Stack and Justification}
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Technology} & \textbf{Use} & \textbf{Justification (observed)} \\
+\midrule
+Expo / React Native & Student UI & Cross-platform + web PWA from one codebase \\
+Next.js 15 & API + Admin & Same process for UI and routes; App Router \\
+Prisma + PostgreSQL & Persistence & Typed schema, relational integrity \\
+Clerk & Student identity & Hosted OTP/email auth \\
+jose + bcryptjs & Admin sessions & JWT HS256 + password hashes \\
+Zod & Request validation & Ballot and admin payloads \\
+NativeWind / Tailwind & Styling & Utility styling across clients \\
+\bottomrule
+\end{tabularx}
+
+\section{Frontend Architecture}
+
+\subsection{Student app (\texttt{app/src})}
+\begin{itemize}[leftmargin=1.4em]
+  \item Router: Expo Router under \texttt{src/app} --- tabs (home, candidates, parties, results, announcements, FAQ, about), vote flow, sign-in, onboarding.
+  \item Data: \texttt{lib/api.ts}, \texttt{store/publicStore.ts}, \texttt{hooks/usePublicAppData.ts}.
+  \item Auth: Clerk provider in \texttt{\_layout.tsx}; web token cache disabled (cookie session).
+  \item Shared rules re-exported via \texttt{lib/partyColors.ts}, \texttt{lib/electionAccess.ts}, etc.
+\end{itemize}
+
+\subsection{Admin UI}
+\begin{itemize}[leftmargin=1.4em]
+  \item Primary path: Next pages under \texttt{backend/src/app/admin/*} with client fetch via \texttt{lib/adminClient.ts} and \texttt{ew\_iec\_token}.
+  \item Legacy: \texttt{backend/src/marble-admin/Admin.tsx} (local-state era concepts; not the sole source of truth).
+\end{itemize}
+
+\section{Backend Architecture}
+API routes live under \texttt{backend/src/app/api}:
+\begin{itemize}[leftmargin=1.4em]
+  \item \texttt{public/*} --- app-data, elections, eligibility, media, push, signup
+  \item \texttt{voter/ballots} --- cast and read-own
+  \item \texttt{auth/login}, \texttt{auth/me}
+  \item \texttt{admin/*} --- dashboard, elections, candidates, camps, stations, announcements, results publish/live, officers, audit-logs, submissions (410)
+\end{itemize}
+Cross-cutting libraries: \texttt{auth.ts}, \texttt{clerkVoter.ts}, \texttt{orgAccess.ts}, \texttt{electionLogic.ts}, \texttt{cors.ts}, \texttt{rateLimit.ts}, \texttt{audit.ts}, \texttt{prisma.ts}.
+
+\section{Project Folder Structure}
+\begin{verbatim}
+election-watch/
+  app/                 Expo student client
+  backend/             Next.js API + admin + Prisma
+  shared/              access, positions, partyRules, homeAssociations
+  web/                 Marketing / waitlist / APK download
+  docs/                This documentation set
+  scripts/             Repo utility scripts
+\end{verbatim}
+
+\section{Database Schema and Data Dictionary}
+
+Primary models (from \texttt{schema.prisma}):
+
+\begin{longtable}{@{}p{3.2cm}p{10.5cm}@{}}
+\toprule
+\textbf{Model} & \textbf{Purpose / key fields} \\
+\midrule
+OrganizationUnit & code, name, kind (university|association) \\
+AdminUser & username, passwordHash, role (chairman|unit\_admin) \\
+AdminAssignment & adminId, unitId, role string \\
+Election & title, year, type, status, closesAt, requiresEligibleVoters, resultsPublishedAt, snapshot fields \\
+EligibleVoter & electionId, matNumber (unique pair) \\
+PartyCamp & election camps/logos \\
+Candidate & position, party, media, manifesto, unopposed \\
+Announcement & approval workflow fields \\
+PollingStation & per-election stations \\
+Ballot & stationId, voterKeyHash, selectionsJson; unique (electionId, voterKeyHash) \\
+ResultsRelease & stationIdsJson, snapshot/hash, publisher \\
+AuditLog & actor, action, entity, before/after JSON, unitCode \\
+DevicePushToken / WebPushSubscription & notification endpoints \\
+\bottomrule
+\end{longtable}
+
+\subsection{Entity relationship overview}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  ent/.style={draw=EWnavy,rounded corners=1pt,align=center,inner sep=4pt,fill=EWsoft}
+]
+\node[ent] (ou) {OrganizationUnit};
+\node[ent,right=20mm of ou] (au) {AdminUser};
+\node[ent,below=12mm of $(ou)!0.5!(au)$] (aa) {AdminAssignment};
+\node[ent,below=14mm of ou] (el) {Election};
+\node[ent,below=14mm of el] (bal) {Ballot};
+\node[ent,left=14mm of bal] (st) {PollingStation};
+\node[ent,right=14mm of bal] (cand) {Candidate};
+\node[ent,right=14mm of el] (rel) {ResultsRelease};
+\draw[-] (ou)--(aa)--(au);
+\draw[-] (ou)--(el);
+\draw[-] (el)--(st)--(bal);
+\draw[-] (el)--(bal);
+\draw[-] (el)--(cand);
+\draw[-] (el)--(rel);
+\draw[-] (au)--(rel);
+\end{tikzpicture}
+\caption{Simplified ER view of core election entities.}
+\end{figure}
+
+\section{API Documentation (implemented surface)}
+
+\subsection{Public}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Auth} & \textbf{Notes} \\
+\midrule
+GET & \texttt{/api/public/app-data} & none & Student projection \\
+GET & \texttt{/api/public/elections} & none & Election list \\
+GET & \texttt{/api/public/voter-eligibility} & varies & Eligibility probe \\
+POST & \texttt{/api/public/app-signup} & Clerk & Signup counting \\
+GET & media manifesto/photo routes & none & Candidate/camp assets \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Auth / Voter}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Auth} & \textbf{Notes} \\
+\midrule
+POST & \texttt{/api/auth/login} & --- & Admin JWT \\
+GET & \texttt{/api/auth/me} & Admin JWT & Session probe \\
+GET/POST & \texttt{/api/voter/ballots} & Clerk Bearer & Cast / read-own \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Admin (Bearer JWT)}
+Includes dashboard, elections CRUD/status/publish, candidates, camps, stations, announcements approve/reject, results live/publish/unpublish, voters, reset-ballots, officers, audit-logs, and \textbf{submissions (410 Gone)}.
+
+\begin{ewnote}
+Historical \texttt{docs/API.md} claims live public tallies while open and active officer submissions. Those claims are outdated relative to publish-gating and the 410 submissions routes.
+\end{ewnote}
+
+\section{Data Flow Diagrams}
+
+\subsection{Ballot cast}
+Student $\rightarrow$ Clerk token $\rightarrow$ \texttt{POST /api/voter/ballots} $\rightarrow$ validate election window, home unit, selections $\rightarrow$ hash voter key $\rightarrow$ insert \texttt{Ballot} $\rightarrow$ audit/cache invalidate as applicable.
+
+\subsection{Public results}
+Admin publish $\rightarrow$ \texttt{ResultsRelease} + election snapshot fields $\rightarrow$ student \texttt{GET app-data} returns published tallies.
+
+\section{Sequence Diagram --- Cast Ballot}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=2mm]
+\node (s) at (0,0) {Student App};
+\node (c) at (4,0) {Clerk};
+\node (a) at (8,0) {API};
+\node (d) at (11.5,0) {DB};
+\draw (s)|-(0,-5); \draw (c)|-(4,-5); \draw (a)|-(8,-5); \draw (d)|-(11.5,-5);
+\draw[-{Latex}] (0,-0.8)--(4,-0.8) node[midway,above]{getToken};
+\draw[-{Latex}] (0,-1.6)--(8,-1.6) node[midway,above]{POST ballots + Bearer};
+\draw[-{Latex}] (8,-2.4)--(4,-2.4) node[midway,above]{verifyToken};
+\draw[-{Latex}] (8,-3.2)--(11.5,-3.2) node[midway,above]{insert Ballot};
+\draw[-{Latex}] (11.5,-4.0)--(8,-4.0);
+\draw[-{Latex}] (8,-4.6)--(0,-4.6) node[midway,above]{200 / error};
+\end{tikzpicture}
+\caption{Cast ballot sequence (simplified).}
+\end{figure}
+
+\section{Election Lifecycle}
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{draft} --- configure candidates, camps, stations, announcements.
+  \item \textbf{open} --- voting window (respect \texttt{closesAt}); admin sees live tallies.
+  \item \textbf{closed} --- casting blocked by status/window checks.
+  \item \textbf{publish} --- public release of tallies via ResultsRelease / snapshot hash.
+\end{enumerate}
+
+\section{Architectural Decisions and Limitations}
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{ADR-1:} Single public bundle endpoint reduces client complexity.
+  \item \textbf{ADR-2:} Publish gate protects fairness of public results during open voting.
+  \item \textbf{ADR-3:} Org assignment scoping replaces global university superuser (see \texttt{isUniversityAdmin} always false).
+  \item \textbf{Limitation:} No automated test suite; regressions rely on manual verification.
+  \item \textbf{Limitation:} Web Clerk persistence is cookie/origin sensitive for PWA.
+  \item \textbf{Limitation:} Physical paper-count submission workflow removed from API.
+\end{itemize}
+
+\end{document}

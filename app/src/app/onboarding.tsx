@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ICON_STROKE } from "@/constants/icons";
 import {
   Pressable,
   StyleSheet,
@@ -411,7 +412,7 @@ export default function OnboardingScreen() {
               <ChevronLeft
                 size={22}
                 color={BrandColors.electionNavy}
-                strokeWidth={2.5}
+                strokeWidth={ICON_STROKE}
               />
             </Pressable>
           ) : null}
@@ -510,7 +511,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   skip: {
-    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
     fontSize: 15,
   },
   clusterWrap: {
@@ -566,7 +567,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   title: {
-    fontFamily: "PlusJakartaSans_800ExtraBold",
+    fontFamily: "Manrope_800ExtraBold",
     fontSize: 26,
     lineHeight: 32,
     color: "#0F1729",
@@ -574,7 +575,7 @@ const styles = StyleSheet.create({
   },
   description: {
     marginTop: 10,
-    fontFamily: "PlusJakartaSans_400Regular",
+    fontFamily: "Manrope_400Regular",
     fontSize: 15,
     lineHeight: 22,
     color: "#5B6475",

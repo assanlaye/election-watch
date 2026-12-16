@@ -1,0 +1,18 @@
+{
+  "phase": "2A",
+  "generatedAt": "2026-12-16T08:40:00.000Z",
+  "gitCommit": "d787a4ff6baabd3616f88819a987ff56ea4a5ce8",
+  "buildId": "E1HNmoHJamFV1fUu33jQc",
+  "node": "v22.23.2",
+  "next": "15.5.28",
+  "postgres": "16.4 portable",
+  "postgresListen": "127.0.0.1:55433",
+  "appServer": "http://127.0.0.1:4010",
+  "os": "Windows",
+  "hardwareNote": "Developer workstation — not production host",
+  "filesModifiedForBuildRecovery": [
+    "backend/src/app/not-found.tsx",
+    "backend/src/lib/iconography.ts"
+  ],
+  "optimisationsImplemented": "none (beyond FE-001 recovery)"
+}

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { ICON_STROKE } from "@/constants/icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowRight } from "lucide-react-native";
 
@@ -134,7 +135,7 @@ export function PillArrowButton({
           <ArrowRight
             size={compact ? 16 : 18}
             color={arrowColor}
-            strokeWidth={2.4}
+            strokeWidth={ICON_STROKE}
           />
         </LinearGradient>
       </View>
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     flexGrow: 1,
     minWidth: 0,
-    fontFamily: "PlusJakartaSans_700Bold",
+    fontFamily: "Manrope_700Bold",
     fontSize: 15,
     lineHeight: 20,
     textAlign: "left",
