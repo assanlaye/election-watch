@@ -633,29 +633,22 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
           source: "cache",
           cachedAt: cached.cachedAt,
           isLoading: false,
-          error: null,
+          error: "Could not refresh — showing last saved results",
         });
         return;
       }
 
-      // Offline-only fallback may use seed slate structure, but strip fake votes
-      // so we never flash demo totals that then disappear when online.
-      const seed = requestYear
-        ? snapshotFor(requestUnion, requestYear)
-        : emptySnapshot("", requestUnion);
-      const stripped: UserAppData = {
-        ...seed,
-        recordedTotalVotes: 0,
-        recordedInvalidVotes: 0,
-        approvedStationVoteTotalsByName: {},
-        candidates: seed.candidates.map((c) => ({ ...c, votes: 0 })),
-      };
+      // Never paint stripped seed as “Final · 0 votes” — that looks like a wipe
+      // when the API was only blocked (CORS / offline). Empty shell + error.
       set({
-        data: stripped,
-        source: requestYear ? "dummy" : "cache",
+        data: emptySnapshot(requestYear || "", requestUnion),
+        source: "dummy",
         cachedAt: null,
         isLoading: false,
-        error: err instanceof Error ? err.message : "Failed to load app data",
+        error:
+          err instanceof Error
+            ? err.message
+            : "Could not load election results",
       });
     }
   },

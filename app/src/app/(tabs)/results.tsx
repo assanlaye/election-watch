@@ -1307,6 +1307,7 @@ export default function ResultsScreen() {
     },
     selectedYear,
     source,
+    error: loadError,
     refresh,
   } = usePublicAppData();
   const { colors } = useThemeColors();
@@ -1675,7 +1676,11 @@ export default function ResultsScreen() {
             }
           />
 
-          <OfflineBanner showingCachedResults={source === "cache"} />
+          <OfflineBanner
+            showingCachedResults={source === "cache"}
+            loadError={loadError}
+            onRetry={() => void refresh()}
+          />
 
           <View className="gap-5 px-4 pb-4 pt-1">
             {chartView !== "seats" ? (

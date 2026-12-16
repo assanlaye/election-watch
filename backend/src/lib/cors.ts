@@ -5,11 +5,17 @@ const DEFAULT_ORIGINS = [
   "http://localhost:8081",
   "http://localhost:19006",
   "http://localhost:4000",
+  "https://electionwatch.live",
+  "https://www.electionwatch.live",
   "https://electionwatchapp.vercel.app",
 ];
 
 /** Always permitted even when CORS_ORIGINS on Render omits them. */
-const BUILTIN_PWA_ORIGINS = ["https://electionwatchapp.vercel.app"];
+const BUILTIN_PWA_ORIGINS = [
+  "https://electionwatch.live",
+  "https://www.electionwatch.live",
+  "https://electionwatchapp.vercel.app",
+];
 
 function allowedOrigins() {
   const raw = process.env.CORS_ORIGINS;
@@ -37,8 +43,14 @@ function isAllowedOrigin(origin: string, allowed: string[]): boolean {
     ) {
       return true;
     }
-    // Production + Vercel preview URLs for the student PWA.
-    if (hostname === "electionwatchapp.vercel.app") return true;
+    // Production custom domain + Vercel student PWA / previews.
+    if (
+      hostname === "electionwatch.live" ||
+      hostname === "www.electionwatch.live" ||
+      hostname === "electionwatchapp.vercel.app"
+    ) {
+      return true;
+    }
     if (
       hostname.endsWith(".vercel.app") &&
       hostname.startsWith("electionwatchapp-")

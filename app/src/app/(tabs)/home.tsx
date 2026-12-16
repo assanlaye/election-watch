@@ -43,7 +43,11 @@ import { useIsOnline } from "@/hooks/useIsOnline";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { recordAppSignupWithTokenRetry } from "@/lib/api";
+import {
+  fetchVoterEligibility,
+  recordAppSignupWithTokenRetry,
+  type VoterEligibility,
+} from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   backfillHomeUnitToClerk,
@@ -151,6 +155,7 @@ export default function HomeScreen() {
     source,
     awaitingElection,
     isLoading,
+    error: loadError,
     refresh,
   } = usePublicAppData();
   const isOnline = useIsOnline();
@@ -163,7 +168,7 @@ export default function HomeScreen() {
   const syncCastFromServer = useBallotStore((s) => s.syncCastFromServer);
   const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
   /** Vote only for UTGSU + confirmed home association; other unions are browse-only. */
-  const canVoteSelected = canCastForElectionType(
+  const canVoteByUnion = canCastForElectionType(
     selectedUnion || ELECTION_TITLE,
     homeUnitCode,
   );
@@ -171,6 +176,7 @@ export default function HomeScreen() {
   const { user } = useUser();
   /** Last homeUnit we successfully reported to app-signup (null = not yet). */
   const signupCountedForRef = useRef<string | null>(null);
+  const [eligibility, setEligibility] = useState<VoterEligibility | null>(null);
 
   const matNumber =
     typeof user?.unsafeMetadata?.matNumber === "string"
@@ -182,11 +188,51 @@ export default function HomeScreen() {
     user?.primaryEmailAddress?.emailAddress ||
     "";
 
+  /** Roster-gated elections: Vote stays off until mat is on EligibleVoter. */
+  const canVoteSelected =
+    canVoteByUnion &&
+    !(eligibility?.required === true && eligibility.registered === false);
+
   useFocusEffect(
     useCallback(() => {
       void usePublicStore.getState().refreshLive();
     }, []),
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    async function checkEligibility() {
+      if (!electionId || !isSignedIn || !isOnline || !votingOpen) {
+        setEligibility(null);
+        return;
+      }
+      try {
+        const token = await getToken();
+        if (!token || cancelled) return;
+        const result = await fetchVoterEligibility({
+          electionId,
+          accessToken: token,
+          matNumber: matNumber || undefined,
+        });
+        if (!cancelled) setEligibility(result);
+      } catch {
+        if (!cancelled) setEligibility(null);
+      }
+    }
+    void checkEligibility();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    electionId,
+    isSignedIn,
+    isOnline,
+    votingOpen,
+    matNumber,
+    getToken,
+    selectedUnion,
+    selectedYear,
+  ]);
 
   const pullRefresh = useCallback(async () => {
     await refresh();
@@ -600,7 +646,11 @@ export default function HomeScreen() {
         {activeTab === "overview" ? (
           <>
             <View className="mt-6" style={{ gap: 12 }}>
-              <OfflineBanner showingCachedResults={source === "cache"} />
+              <OfflineBanner
+                showingCachedResults={source === "cache"}
+                loadError={loadError}
+                onRetry={() => void refresh()}
+              />
               <View className="px-4" style={{ gap: 12 }}>
                 {awaitingElection && !selectedYear ? (
                   <View
@@ -840,7 +890,11 @@ export default function HomeScreen() {
         ) : (
           <>
             <View className="mt-6">
-              <OfflineBanner showingCachedResults={source === "cache"} />
+              <OfflineBanner
+                showingCachedResults={source === "cache"}
+                loadError={loadError}
+                onRetry={() => void refresh()}
+              />
               <View className="px-4">
               <AppText
                 className="mb-3 text-xl"

@@ -88,3 +88,5 @@ export function usePublicAppData() {
     refresh,
   };
 }
+
+export type PublicAppDataHook = ReturnType<typeof usePublicAppData>;

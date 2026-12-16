@@ -2,8 +2,14 @@ import type { UserAppData } from "@/data/types";
 
 const DEFAULT_BASE = "http://localhost:4000";
 
-function isStudentPwaHost(hostname: string) {
+/**
+ * Hosts that serve the student app and the public API on the same origin.
+ * Cross-calling the Render hostname from these hosts is blocked by CORS.
+ */
+export function isSameOriginApiHost(hostname: string) {
   return (
+    hostname === "electionwatch.live" ||
+    hostname === "www.electionwatch.live" ||
     hostname === "electionwatchapp.vercel.app" ||
     (hostname.endsWith(".vercel.app") &&
       hostname.startsWith("electionwatchapp-"))
@@ -12,11 +18,14 @@ function isStudentPwaHost(hostname: string) {
 
 /**
  * API origin for fetch calls.
- * On the Vercel student PWA, use same-origin so vercel.json can proxy /api → Render
- * and avoid CORS blocks when Render's CORS_ORIGINS omits the PWA.
+ * On electionwatch.live / the Vercel PWA, use same-origin so /api hits this host
+ * directly (avoids CORS when the baked EXPO_PUBLIC_API_BASE_URL points at Render).
  */
 export function apiBaseUrl() {
-  if (typeof window !== "undefined" && isStudentPwaHost(window.location.hostname)) {
+  if (
+    typeof window !== "undefined" &&
+    isSameOriginApiHost(window.location.hostname)
+  ) {
     return window.location.origin;
   }
   return (
@@ -109,17 +118,18 @@ export async function fetchPublicElections(signal?: AbortSignal) {
   return { elections };
 }
 
-export async function fetchPublicAppData(params?: {
-  year?: string;
-  type?: string;
-  electionId?: string;
-  /** Skip the short server cache so a vote just cast is included. */
-  fresh?: boolean;
-  /** Conditional request — when the tallies are unchanged the API may return 304. */
-  ifNoneMatch?: string | null;
-  signal?: AbortSignal;
-}): Promise<PublicAppDataResponse> {
-  const url = new URL(apiUrl("/api/public/app-data"));
+async function fetchAppDataFromBase(
+  base: string,
+  params?: {
+    year?: string;
+    type?: string;
+    electionId?: string;
+    fresh?: boolean;
+    ifNoneMatch?: string | null;
+    signal?: AbortSignal;
+  },
+): Promise<PublicAppDataResponse> {
+  const url = new URL(`${base.replace(/\/$/, "")}/api/public/app-data`);
   if (params?.year) url.searchParams.set("year", params.year);
   if (params?.type) url.searchParams.set("type", params.type);
   if (params?.electionId) url.searchParams.set("electionId", params.electionId);
@@ -149,12 +159,39 @@ export async function fetchPublicAppData(params?: {
     throw new Error(`Public app-data failed (${res.status})`);
   }
 
-  const json = (await res.json()) as PublicAppDataResponse;
+  const json = (await res.json()) as { data: UserAppData };
   return {
-    ...json,
+    data: json.data,
+    source: "api",
     etag: res.headers.get("etag"),
-    notModified: false,
   };
+}
+
+export async function fetchPublicAppData(params?: {
+  year?: string;
+  type?: string;
+  electionId?: string;
+  /** Skip the short server cache so a vote just cast is included. */
+  fresh?: boolean;
+  /** Conditional request — when the tallies are unchanged the API may return 304. */
+  ifNoneMatch?: string | null;
+  signal?: AbortSignal;
+}): Promise<PublicAppDataResponse> {
+  const primary = apiBaseUrl();
+  try {
+    return await fetchAppDataFromBase(primary, params);
+  } catch (err) {
+    // Baked EXPO_PUBLIC may still point at Render while the PWA is on
+    // electionwatch.live — retry same-origin before failing to empty UI.
+    if (
+      typeof window !== "undefined" &&
+      isSameOriginApiHost(window.location.hostname) &&
+      primary !== window.location.origin
+    ) {
+      return await fetchAppDataFromBase(window.location.origin, params);
+    }
+    throw err;
+  }
 }
 
 export type EligibleElection = {

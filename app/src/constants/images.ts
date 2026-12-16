@@ -184,13 +184,16 @@ export function absolutePhotoUri(path: string): string {
     path.startsWith("/api/public/candidates/") ||
     path.startsWith("/api/public/camps/");
   if (isBackendPortrait) {
-    if (
-      typeof window !== "undefined" &&
-      (window.location.hostname === "electionwatchapp.vercel.app" ||
-        (window.location.hostname.endsWith(".vercel.app") &&
-          window.location.hostname.startsWith("electionwatchapp-")))
-    ) {
-      return `${window.location.origin}${path}`;
+    if (typeof window !== "undefined") {
+      const host = window.location.hostname;
+      const sameOrigin =
+        host === "electionwatch.live" ||
+        host === "www.electionwatch.live" ||
+        host === "electionwatchapp.vercel.app" ||
+        (host.endsWith(".vercel.app") && host.startsWith("electionwatchapp-"));
+      if (sameOrigin) {
+        return `${window.location.origin}${path}`;
+      }
     }
     const base =
       process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
