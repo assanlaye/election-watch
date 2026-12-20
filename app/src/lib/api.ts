@@ -248,10 +248,10 @@ export type CastBallotPayload = {
   stationId?: string;
   stationName?: string;
   homeUnit?: string;
-  voterKey: string;
+  voterKey?: string;
   matNumber?: string;
   selections: Record<string, string>;
-  /** Clerk session token — required for roster-gated elections. */
+  /** Clerk session token — required for every ballot cast. */
   accessToken?: string | null;
 };
 
@@ -270,7 +270,6 @@ export async function fetchVoterEligibility(params: {
 }): Promise<VoterEligibility> {
   const url = new URL(apiUrl("/api/public/voter-eligibility"));
   url.searchParams.set("electionId", params.electionId);
-  if (params.matNumber) url.searchParams.set("matNumber", params.matNumber);
 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (params.accessToken) {
@@ -385,10 +384,10 @@ export async function castBallot(payload: CastBallotPayload) {
   };
 }
 
-/** Read-only: return this voter's cast selections (never invents votes). */
+/** Read-only: confirm this authenticated voter already cast (never returns selections). */
 export async function fetchMyBallot(params: {
   electionId: string;
-  voterKey: string;
+  voterKey?: string;
   matNumber?: string;
   accessToken?: string | null;
 }) {
@@ -398,9 +397,7 @@ export async function fetchMyBallot(params: {
   }
   const qs = new URLSearchParams({
     electionId: params.electionId,
-    voterKey: params.voterKey,
   });
-  if (params.matNumber) qs.set("matNumber", params.matNumber);
   const res = await fetch(apiUrl(`/api/voter/ballots?${qs}`), { headers });
   const data = await res.json().catch(() => null);
   if (res.status === 404) {
@@ -415,9 +412,9 @@ export async function fetchMyBallot(params: {
   }
   return data as {
     ok: true;
+    hasVoted: true;
     ballotId: string;
     electionId: string;
     castAt: string;
-    selections: Record<string, string>;
   };
 }

@@ -236,7 +236,7 @@ export default function HomeScreen() {
 
   const pullRefresh = useCallback(async () => {
     await refresh();
-    if (!isOnline || !electionId || !voterKey) return;
+    if (!isOnline || !electionId || !isSignedIn) return;
     try {
       const token = await getToken();
       await syncCastFromServer({
@@ -252,6 +252,7 @@ export default function HomeScreen() {
     refresh,
     isOnline,
     electionId,
+    isSignedIn,
     voterKey,
     matNumber,
     getToken,
@@ -297,7 +298,7 @@ export default function HomeScreen() {
   // Keep getToken out of effect deps — its identity churn was re-firing sync and
   // wiping mid-ballot drafts (progress jumping back to step 1 / ~8%).
   const syncCast = useEffectEvent(async () => {
-    if (!isOnline || !electionId || !voterKey) return;
+    if (!isOnline || !electionId || !isSignedIn) return;
     try {
       const token = await getToken();
       await syncCastFromServer({
@@ -313,7 +314,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     void syncCast();
-  }, [isOnline, electionId, voterKey, matNumber, syncCastFromServer]);
+  }, [isOnline, electionId, isSignedIn, voterKey, matNumber, syncCastFromServer]);
 
   // Count this account toward registeredVoters (open UTGSU + home association).
   // Re-run when homeUnit arrives — counting with null home only hits UTGSU and
@@ -565,12 +566,12 @@ export default function HomeScreen() {
             <View className="min-w-0 flex-1">
               <SelectField
                 value={
-                  awaitingElection && !selectedUnion
+                  awaitingElection
                     ? ""
                     : selectedUnion
                 }
                 options={
-                  awaitingElection && !selectedUnion
+                  awaitingElection
                     ? [{ value: "", label: "Loading…", disabled: true }]
                     : unions
                 }
@@ -652,7 +653,7 @@ export default function HomeScreen() {
                 onRetry={() => void refresh()}
               />
               <View className="px-4" style={{ gap: 12 }}>
-                {awaitingElection && !selectedYear ? (
+                {awaitingElection ? (
                   <View
                     style={{
                       borderRadius: 24,
@@ -763,7 +764,7 @@ export default function HomeScreen() {
                               color: colors.foreground,
                             }}
                           >
-                            {stat.value}
+                            {awaitingElection ? "—" : stat.value}
                           </AppText>
                         </View>
                         <AppText
@@ -809,7 +810,7 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
               <View style={{ gap: 12 }}>
-                {previewCandidates.map((candidate) => (
+                {awaitingElection ? null : previewCandidates.map((candidate) => (
                   <Pressable
                     key={candidate.id}
                     onPress={() =>

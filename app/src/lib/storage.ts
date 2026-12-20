@@ -15,8 +15,40 @@ export type CachedAppDataEntry = {
 
 type AppDataCacheMap = Record<string, CachedAppDataEntry>;
 
+/** Clerk user currently bound to ballot storage. Unbound reads return empty. */
+let ballotStorageAccountId: string | null = null;
+
 function appDataCacheKey(union: string, year: string) {
   return `${union.trim().toUpperCase()}:${year}`;
+}
+
+function scopedBallotKey(base: string): string | null {
+  if (!ballotStorageAccountId) return null;
+  return `${base}:${ballotStorageAccountId}`;
+}
+
+/**
+ * Bind ballot selections/drafts to the signed-in Clerk account so another
+ * account on the same device cannot restore the previous voter's review.
+ */
+export function bindBallotStorageAccount(userId: string | null | undefined) {
+  const next = userId?.trim() || null;
+  ballotStorageAccountId = next;
+}
+
+async function migrateLegacyBallotKey(base: string): Promise<void> {
+  const scoped = scopedBallotKey(base);
+  if (!scoped) return;
+  const [current, legacy] = await Promise.all([
+    AsyncStorage.getItem(scoped),
+    AsyncStorage.getItem(base),
+  ]);
+  if (!current && legacy) {
+    await AsyncStorage.setItem(scoped, legacy);
+  }
+  if (legacy) {
+    await AsyncStorage.removeItem(base);
+  }
 }
 
 export async function getOnboardingDone(): Promise<boolean> {
@@ -39,24 +71,36 @@ export async function setStoredTheme(theme: ThemeMode): Promise<void> {
 }
 
 export async function getBallotCast(): Promise<boolean> {
-  const value = await AsyncStorage.getItem(STORAGE_KEYS.ballotCast);
+  await migrateLegacyBallotKey(STORAGE_KEYS.ballotCast);
+  const key = scopedBallotKey(STORAGE_KEYS.ballotCast);
+  if (!key) return false;
+  const value = await AsyncStorage.getItem(key);
   return value === "true";
 }
 
 export async function setBallotCast(station?: string): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEYS.ballotCast, "true");
+  const castKey = scopedBallotKey(STORAGE_KEYS.ballotCast);
+  if (!castKey) return;
+  await AsyncStorage.setItem(castKey, "true");
   if (station) {
-    await AsyncStorage.setItem(STORAGE_KEYS.ballotStation, station);
+    const stationKey = scopedBallotKey(STORAGE_KEYS.ballotStation);
+    if (stationKey) await AsyncStorage.setItem(stationKey, station);
   }
 }
 
 export async function getBallotStation(): Promise<string | null> {
-  return AsyncStorage.getItem(STORAGE_KEYS.ballotStation);
+  await migrateLegacyBallotKey(STORAGE_KEYS.ballotStation);
+  const key = scopedBallotKey(STORAGE_KEYS.ballotStation);
+  if (!key) return null;
+  return AsyncStorage.getItem(key);
 }
 
 export async function getBallotSelections(): Promise<Record<string, string>> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEYS.ballotSelections);
+    await migrateLegacyBallotKey(STORAGE_KEYS.ballotSelections);
+    const key = scopedBallotKey(STORAGE_KEYS.ballotSelections);
+    if (!key) return {};
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== "object") return {};
@@ -73,10 +117,9 @@ export async function getBallotSelections(): Promise<Record<string, string>> {
 export async function setBallotSelections(
   selections: Record<string, string>,
 ): Promise<void> {
-  await AsyncStorage.setItem(
-    STORAGE_KEYS.ballotSelections,
-    JSON.stringify(selections),
-  );
+  const key = scopedBallotKey(STORAGE_KEYS.ballotSelections);
+  if (!key) return;
+  await AsyncStorage.setItem(key, JSON.stringify(selections));
 }
 
 export type BallotDraft = {
@@ -87,7 +130,10 @@ export type BallotDraft = {
 /** Mid-vote draft — survives remount / election re-resolve races. */
 export async function getBallotDraft(): Promise<BallotDraft | null> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEYS.ballotDraft);
+    await migrateLegacyBallotKey(STORAGE_KEYS.ballotDraft);
+    const key = scopedBallotKey(STORAGE_KEYS.ballotDraft);
+    if (!key) return null;
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<BallotDraft>;
     if (!parsed || typeof parsed !== "object") return null;
@@ -107,10 +153,14 @@ export async function getBallotDraft(): Promise<BallotDraft | null> {
 }
 
 export async function setBallotDraft(draft: BallotDraft): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEYS.ballotDraft, JSON.stringify(draft));
+  const key = scopedBallotKey(STORAGE_KEYS.ballotDraft);
+  if (!key) return;
+  await AsyncStorage.setItem(key, JSON.stringify(draft));
 }
 
 export async function clearBallotDraft(): Promise<void> {
+  const key = scopedBallotKey(STORAGE_KEYS.ballotDraft);
+  if (key) await AsyncStorage.removeItem(key);
   await AsyncStorage.removeItem(STORAGE_KEYS.ballotDraft);
 }
 
@@ -130,25 +180,29 @@ export async function setItcaProgram(code: string): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.itcaProgram, code);
 }
 
-/** Clears local cast lock + saved selections (keeps home association). */
-export async function clearCastFlags(): Promise<void> {
-  await AsyncStorage.multiRemove([
+function ballotAccountKeys(): string[] {
+  const bases: string[] = [
     STORAGE_KEYS.ballotCast,
     STORAGE_KEYS.ballotStation,
     STORAGE_KEYS.ballotSelections,
     STORAGE_KEYS.ballotDraft,
-  ]);
+  ];
+  const keys = [...bases];
+  if (ballotStorageAccountId) {
+    for (const base of bases) keys.push(`${base}:${ballotStorageAccountId}`);
+  }
+  return keys;
+}
+
+/** Clears local cast lock + saved selections (keeps home association). */
+export async function clearCastFlags(): Promise<void> {
+  await AsyncStorage.multiRemove(ballotAccountKeys());
 }
 
 /** Clears local ballot lock so the same account can vote again (testing). */
 export async function clearBallotCast(): Promise<void> {
   // Never clear homeUnit — association is permanent for the student.
-  await AsyncStorage.multiRemove([
-    STORAGE_KEYS.ballotCast,
-    STORAGE_KEYS.ballotStation,
-    STORAGE_KEYS.ballotSelections,
-    STORAGE_KEYS.ballotDraft,
-  ]);
+  await AsyncStorage.multiRemove(ballotAccountKeys());
 }
 
 export async function getCachedAppData(

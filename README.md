@@ -1,232 +1,335 @@
-# Election Watch
+<p align="center">
+  <img src="docs/assets/logos/election-watch-logo.png" alt="Election Watch" width="96" />
+</p>
 
-UTGSU election monitoring: an **Expo student app** and an **IEC admin console** that share one **Next.js API + Prisma database**. This README explains how those pieces connect — **what** is wired, **why** it works that way, and **how** to run and verify end-to-end.
+<h1 align="center">Election Watch</h1>
 
-Folder-specific ops live in:
+<p align="center">
+  Campus election software for the University of The Gambia.
+</p>
 
-- [`backend/README.md`](backend/README.md) — admin UI, Prisma, seed, JWT
-- [`app/README.md`](app/README.md) — Expo / Clerk app notes
-- [`web/README.md`](web/README.md) — public product landing (marketing site)
+<p align="center">
+  Students vote and follow results. IEC officers run the election from one shared console.
+</p>
+
+<p align="center">
+  <a href="https://electionwatch.live/">Open the student app</a>
+  ·
+  <a href="#quick-start">Quick start</a>
+  ·
+  <a href="docs/README.md">Documentation</a>
+</p>
 
 ---
 
-## What: one backend, two clients
+Election Watch keeps a campus election in one record: eligible voters, the slate, each ballot, turnout, and the published result. IEC officers load a roster, open voting, watch the count, and release results. Students sign in with a UTG email, cast one ballot, and follow the race from the phone or the PWA.
 
-| Piece | Role |
-|-------|------|
-| [`backend/`](backend/) | Next.js on port **4000**: admin UI (`/admin`), public API, voter ballot API, Prisma (SQLite locally) |
-| [`app/`](app/) | Expo student app: browse elections, candidates, announcements; cast votes with Clerk |
-| [`web/`](web/) | Next.js marketing site (port **3000**): product landing — separate from admin/API |
+The database is the official record. The student app, admin console, and marketing site all read from the same Next.js API.
 
-There is **no** separate sync service, WebSocket layer, or message queue. Both clients talk HTTP to the same API; the database is the source of truth.
+<p align="center">
+  <img src="docs/assets/screenshots/apphome.png" alt="Student home during an open election" width="210" />
+  &nbsp;
+  <img src="docs/assets/screenshots/appresults.png" alt="Published student results" width="210" />
+  &nbsp;
+  <img src="docs/assets/screenshots/admindashboard.png" alt="IEC admin dashboard" width="430" />
+</p>
+
+## Table of contents
+
+1. [Background](#background)
+2. [What Election Watch covers](#what-election-watch-covers)
+3. [Roles and surfaces](#roles-and-surfaces)
+4. [Architecture](#architecture)
+5. [How an election moves](#how-an-election-moves)
+6. [Trust and result release](#trust-and-result-release)
+7. [Repository layout](#repository-layout)
+8. [API surface](#api-surface)
+9. [Clients](#clients)
+10. [Quick start](#quick-start)
+11. [Configuration](#configuration)
+12. [Documentation](#documentation)
+13. [Current status](#current-status)
+
+## Background
+
+Campus elections stall when the roster lives in a spreadsheet, ballots live on paper, and the count lives in a second file. Officers cannot tell who is eligible until the queue forms. Students cannot see a trustworthy result until someone types the totals again.
+
+Election Watch is built so PostgreSQL holds that record. A new election stays in draft until the IEC uploads the eligible-voter list. A signed-in student on that list casts one ballot. Public tallies stay hidden until the IEC either enables live counts or publishes. Publish writes a snapshot and a SHA-256 hash, and that release stays public.
+
+UTG runs more than one union. UTGSU and the faculty associations share one admin shell. Each officer account is scoped to its assigned unit.
+
+## What Election Watch covers
+
+| Area | Capability |
+|---|---|
+| **Student voting** | Sign in with Clerk email OTP, confirm a home association, and cast one ballot |
+| **Results** | Follow published tallies, with faculty filters on UTGSU races |
+| **Candidates and parties** | Browse slates, manifestos, and party camps for the selected union |
+| **Roster gate** | New elections require an eligible-voter file before voting can open |
+| **IEC admin** | Create drafts, upload rosters, manage slates, start voting, publish results |
+| **Unit scope** | UTGSU and association officers use the same console for their own elections |
+| **Live monitoring** | Admin views poll turnout; students see live counts only when the IEC turns that on |
+| **Audit** | Mutating admin actions write an audit log |
+| **Marketing** | Public site, waitlist, and Android APK download |
+
+## Roles and surfaces
+
+Each role uses a different client. Election data still goes through the same API.
+
+| Role | Surface | Typical actions |
+|---|---|---|
+| **Student** | Expo app and PWA at [electionwatch.live](https://electionwatch.live/) | Sign in, confirm home association, vote, follow results |
+| **IEC officer** | `/admin` on the API host | Run elections for the assigned unit |
+| **Public visitor** | Marketing site in `web/` | Read about the product, join the waitlist, open the student app |
+
+Officer roles are `chairman` and `unit_admin`. Access is assignment-based: an account manages elections for its organization unit.
 
 ```mermaid
 flowchart LR
-  AdminUI["Admin /admin"] -->|"JWT write APIs"| API["Next.js :4000"]
-  ExpoApp["Expo app"] -->|"GET /api/public/app-data"| API
-  ExpoApp -->|"POST /api/voter/ballots"| API
-  API --> DB[(Prisma DB)]
-  AdminUI -->|"poll live / dashboard 5–8s"| API
+  Student[Student] --> App[Expo / PWA]
+  Officer[IEC officer] --> Admin[Admin UI]
+  Visitor[Visitor] --> Web[Marketing site]
+  App -->|Clerk session| API[Next.js API]
+  Admin -->|JWT| API
+  Web -->|student app link| App
+  API --> DB[(PostgreSQL)]
 ```
 
-### Main endpoints
+## Architecture
 
-| Direction | Endpoint | Purpose |
-|-----------|----------|---------|
-| Admin → app | `GET /api/public/app-data` | Elections, candidates, stations, camps, **approved** announcements |
-| Admin → app (results) | Same, after publish | Vote tallies only when `resultsPublishedAt` is set |
-| App → admin | `POST /api/voter/ballots` | Store an online ballot; admin live views pick it up on poll |
-| Admin only | `POST /api/admin/results/publish` | Publish **all ballots** for a station (or all stations); permanent |
+```mermaid
+flowchart TB
+  subgraph Clients
+    Expo["Expo app<br/>PWA / Android"]
+    Admin["Admin UI<br/>/admin"]
+    Marketing["Marketing<br/>web/"]
+  end
 
-### Data flows — what shows where
+  Clerk["Clerk<br/>email OTP"]
+  API["Next.js API<br/>App Router"]
+  DB[("PostgreSQL<br/>Prisma")]
 
-| Action | Where it lands | When the other side sees it |
-|--------|----------------|-----------------------------|
-| Create election / candidates | DB via admin APIs | App on next `GET /api/public/app-data` |
-| Approve announcement | DB | App after refresh |
-| Student casts ballot | `Ballot` row | Admin live/dashboard within poll interval (~5–8s) |
-| Publish station | `ResultsRelease` + `resultsPublishedAt` | App results after next app-data fetch |
-
-
-Key app files:
-
-- [`app/src/lib/api.ts`](app/src/lib/api.ts) — `EXPO_PUBLIC_API_BASE_URL`, `fetchPublicAppData`, `castBallot`
-- [`app/src/store/publicStore.ts`](app/src/store/publicStore.ts) — loads API data or falls back to bundled dummy
-- [`app/src/hooks/usePublicAppData.ts`](app/src/hooks/usePublicAppData.ts) — screens subscribe here
-
-Key backend files:
-
-- [`backend/src/app/api/public/app-data/route.ts`](backend/src/app/api/public/app-data/route.ts)
-- [`backend/src/app/api/voter/ballots/route.ts`](backend/src/app/api/voter/ballots/route.ts)
-- [`backend/src/app/api/admin/results/publish/route.ts`](backend/src/app/api/admin/results/publish/route.ts)
-- [`backend/src/lib/electionLogic.ts`](backend/src/lib/electionLogic.ts) — tallies, projection, publish gate
-
----
-
-## Why: design choices
-
-### Single public bundle (`/api/public/app-data`)
-
-**What:** One GET returns the shape the student UI needs (election meta, candidates, stations, announcements, tallies when published).
-
-**Why:** Fewer round-trips and a single place to version the "user app" contract. Screens share [`usePublicAppData`](app/src/hooks/usePublicAppData.ts) instead of each calling different endpoints.
-
-### Publish gate for public tallies
-
-**What:** Until a station (or all stations) is published, public projection keeps vote counts at zero. Admin live APIs still see every online ballot.
-
-**Why:** Controlled release — IEC can watch turnout live internally, then release station results deliberately. Matches the product rule that **published results cannot be unpublished**.
-
-### Station-by-station publish, no caps
-
-**What:** Publish includes **all** ballots for that station and merges into the current public release. No "release up to N votes" caps. Unpublish is rejected by the API.
-
-**Why:** Simpler mental model for officers: a station is either not public or fully public. Caps invited partial/confusing releases.
-
-### Dummy fallback in the app
-
-**What:** If the API is unreachable, the store loads bundled seed data (`source: "dummy"`). Photos may also be filled from seed when the API omits URLs.
-
-**Why:** The UI remains usable offline / before backend setup. The tradeoff: a failed connection can look like "real" data unless you check `source`. Prefer treating `source === "dummy"` as **not connected**.
-
-### Clerk on the client; hashed `voterKey` on the server
-
-**What:** Vote screens require Clerk sign-in. The ballot API stores `SHA-256(voterKey)` with a unique constraint per election — it does **not** verify a Clerk JWT today.
-
-**Why:** Blocks simple double-submit for the same client key with low backend complexity. Stronger eligibility (server-side Clerk / matricule checks) is a deliberate follow-up.
-
-### Admin polls; app loads on mount
-
-**What:** Admin dashboard / publish / shell poll every ~5–8s. The Expo app refreshes public data mainly when the store loads (mount / year change).
-
-**Why:** Admin needs near-live monitors during counting. The app stayed simple; focus refresh and light polling are planned so students see admin edits without remounting (see [Planned improvements](#planned-improvements)).
-
-### `EXPO_PUBLIC_API_BASE_URL`
-
-**What:** Expo only embeds env vars prefixed with `EXPO_PUBLIC_` at build/start time. Default is `http://localhost:4000`.
-
-**Why:** Same codebase can target local backend, LAN IP (physical phone), or a deployed API. Changing the var requires restarting Expo (or rebuilding EAS).
-
----
-
-## How: run the product landing
-
-```bash
-cd web
-npm install
-npm run dev
+  Expo -->|sign in| Clerk
+  Clerk -->|verify| API
+  Expo -->|HTTPS| API
+  Admin -->|JWT| API
+  Marketing -->|waitlist + APK| MarketingStore[("Waitlist DB<br/>R2 APK")]
+  API --> DB
 ```
 
-Opens at http://localhost:3000. Deploy `web/` on its own URL; keep `backend/` on the API/admin host.
+| Piece | Path | Local port | Responsibility |
+|---|---|---|---|
+| Student client | [`app/`](app/) | 8081 | Expo Router app, Android, and web/PWA |
+| API and IEC admin | [`backend/`](backend/) | 4000 | Auth, ballots, public app data, admin UI |
+| Marketing site | [`web/`](web/) | 3000 | Landing page, waitlist, APK download |
+| Shared rules | [`shared/`](shared/) | — | Positions, parties, home-association mapping |
 
-## How: run and connect
+The student app refreshes public data on load, on focus, and on a short poll while voting is open. Admin views poll live tallies. Production PWA traffic on `electionwatch.live` calls `/api` on the same origin.
 
-### 1. Start the backend
+UTGSU ballots are stored against a campus station derived from the student's home association. An ITCA student voting in the UTGSU election is recorded on station `SITC`. Results filters use those campus codes: `FL`, `SITC`, `SAS`, `SAES`, `SBPA`, `SAE`, `SoE`, `SJDM`, `SMAHS`.
+
+## How an election moves
+
+1. An IEC officer creates a **draft** and uploads the eligible-voter roster as `.xlsx`, `.xls`, or CSV with a `MAT` column of 8-digit numbers.
+2. Officers add parties and candidates, set the voting end time, then start the election from launch review.
+3. Start requires at least one candidate, a future end time, and a roster on gated elections. After start, the roster, candidates, and end time lock.
+4. A signed-in student whose mat number is on the roster casts one ballot. The API stores a hashed voter identity and the selections.
+5. Officers watch live turnout in admin. Students see live counts only when **Show live vote counts to students** is on.
+6. Officers publish results by station or for every station. Public clients then show the released tallies.
+
+```text
+Draft + roster  →  students see the slate
+Student ballot  →  admin live totals move
+IEC publishes   →  students see released results
+```
+
+## Trust and result release
+
+- Student identity is a verified `@utg.edu.gm` Clerk session. The ballot API stores a SHA-256 hash of the voter key.
+- One ballot is allowed per voter per election.
+- Public tallies stay hidden until live results are enabled or the IEC publishes.
+- Publish writes an immutable snapshot and hash. A published election stays released: it remains public, and it stays out of draft, open, and delete.
+- New elections are roster-gated. Historical seeded races can remain ungated.
+
+## Repository layout
+
+```text
+election-watch/
+├── app/                 Expo student app (Android, web/PWA)
+├── backend/             Next.js API + IEC admin
+│   ├── prisma/          Schema, seed, admin provisioning
+│   └── src/app/admin/   Admin routes
+├── web/                 Marketing site
+├── shared/              Shared election rules
+├── docs/                Formal SRS, design, security, and handover set
+└── README.md            This file
+```
+
+Package notes: [`app/README.md`](app/README.md), [`backend/README.md`](backend/README.md), [`web/README.md`](web/README.md).
+
+## API surface
+
+Local API base: `http://localhost:4000`
+
+| Area | Path | Auth |
+|---|---|---|
+| Public election bundle | `GET /api/public/app-data` | None |
+| Public election list | `GET /api/public/elections` | None |
+| Student eligibility | `GET /api/public/voter-eligibility` | Clerk |
+| Cast ballot | `POST /api/voter/ballots` | Clerk |
+| Admin login | `POST /api/auth/login` | Username and password |
+| Admin elections | `/api/admin/elections` | JWT |
+| Eligible-voter roster | `/api/admin/elections/:id/voters` | JWT |
+| Admin candidates and camps | `/api/admin/candidates`, `/api/admin/camps` | JWT |
+| Live results | `GET /api/admin/results/live` | JWT |
+| Publish | `POST /api/admin/results/publish` | JWT |
+
+The student UI reads one public bundle. Admin write APIs stay behind JWT and unit scope.
+
+## Clients
+
+| Client | Path | Purpose |
+|---|---|---|
+| Student app | `app/` | Voting, results, candidates, parties, announcements |
+| IEC admin | `backend/src/app/admin/` | Elections, slates, roster, publish, audit |
+| Marketing | `web/` | Product landing, waitlist, Android download |
+
+**Student app.** Expo Router with Clerk. Local web talks to `http://localhost:4000`. On `electionwatch.live`, the PWA uses same-origin `/api`.
+
+**IEC admin.** Next.js pages on the API host. Sign in at `/login`. The same shell serves every assigned unit.
+
+**Marketing.** Separate Next.js app. Waitlist rows go to its own Postgres table. `/download` serves the latest Android APK from Cloudflare R2. Student CTAs open [electionwatch.live](https://electionwatch.live/).
+
+## Quick start
+
+### Prerequisites
+
+- Node.js 20+
+- PostgreSQL, local or Neon
+- A Clerk project for student sign-in
+
+### 1. Start the API and admin
 
 ```bash
 cd backend
+```
+
+Copy the example env file:
+
+```bash
+# macOS / Linux
+cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+Set `DATABASE_URL`, `JWT_SECRET` (unique, at least 32 bytes), `CLERK_SECRET_KEY`, `IEC_CHAIRMAN_USERNAME`, and `IEC_CHAIRMAN_PASSWORD` (at least 12 characters).
+
+```bash
 npm install
 npx prisma db push
-npm run db:seed   # optional demo data
+npm run db:seed
 npm run dev
 ```
 
-- Admin: http://localhost:4000/admin
-- Public probe: http://localhost:4000/api/public/app-data
-- Default chairman (after seed): see [`backend/README.md`](backend/README.md)
+`npm run db:seed` loads demo units and elections. It deletes existing election data in the target database, so run it only against a disposable local database.
 
-### 2. Point the Expo app at the API
+- Admin: [http://localhost:4000/login](http://localhost:4000/login)
+- Public probe: [http://localhost:4000/api/public/app-data](http://localhost:4000/api/public/app-data)
 
-In `app/.env` (or `.env.local`):
+The API refuses to start when `JWT_SECRET` is missing, shorter than 32 bytes, or a known default.
+
+To create or rotate an officer without reseeding:
+
+```bash
+# Set IEC_PROVISION_USERNAME, IEC_PROVISION_PASSWORD,
+# IEC_PROVISION_ROLE=chairman|unit_admin, IEC_PROVISION_UNIT=UTGSU
+npm run admin:provision
+```
+
+Provisioning against a non-local database requires `ALLOW_REMOTE_DB_WRITE=1`.
+
+### 2. Start the student app
+
+```bash
+cd app
+npm install
+```
+
+Create `app/.env`:
 
 ```env
-# Same machine / emulator / Expo web
 EXPO_PUBLIC_API_BASE_URL=http://localhost:4000
-
-# Physical phone on same Wi-Fi — use your PC's LAN IP, not localhost
-# EXPO_PUBLIC_API_BASE_URL=http://192.168.x.x:4000
-
-EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
+EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 ```
 
-Restart Expo after changing env (`npx expo start -c` if the old URL is cached).
-
-### 3. CORS (Expo web)
-
-Native builds often send no `Origin` and are fine. Expo **web** must be allowed. Backend defaults include common local ports; override with:
-
-```env
-CORS_ORIGINS=http://localhost:8081,http://localhost:19006
+```bash
+npx expo start
 ```
 
-### 4. EAS / production builds
+On a physical phone, set `EXPO_PUBLIC_API_BASE_URL` to the computer's LAN IP. Restart Expo after changing env.
 
-Set `EXPO_PUBLIC_API_BASE_URL` to the **deployed** backend URL in EAS env / [`app/eas.json`](app/eas.json). If it is missing, builds fall back to `localhost` and will not reach your server.
+### 3. Start the marketing site
 
----
+```bash
+cd web
+```
 
-## How: verify bidirectional sync
+```bash
+# macOS / Linux
+cp .env.example .env.local
 
-Use this checklist after both processes are running.
+# Windows PowerShell
+Copy-Item .env.example .env.local
+```
 
-1. **Admin → app (roster)**
-   Create or edit an election and candidates in admin → force a fresh app load (reload / reopen) → roster matches admin.
-   Confirm the app is on API data (`source === "api"`, not `"dummy"`).
+```bash
+npm install
+npm run dev
+```
 
-2. **App → admin (votes)**
-   Open voting (Clerk signed in, election **open**, station chosen) → submit a ballot → within a few seconds, admin Dashboard / Publish **live** counts increase.
+Opens at [http://localhost:3000](http://localhost:3000). Waitlist needs `DATABASE_URL`. APK download needs the `R2_*` values.
 
-3. **Admin → app (results)**
-   On Publish results, publish that station → refresh the app → public results / tallies appear. Unpublished stations stay at zero publicly.
-
-4. **Failure mode**
-   Stop the backend → reload the app → expect dummy seed and/or error; do not treat that as live election data.
-
----
-
-## Env reference
+## Configuration
 
 | Variable | Where | Purpose |
-|----------|--------|---------|
-| `EXPO_PUBLIC_API_BASE_URL` | Expo app | Backend origin (no trailing slash required) |
-| `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Expo app | Student auth UI |
-| `CLERK_SECRET_KEY` | Backend | Verify student session for roster-gated ballots |
-| `DATABASE_URL` | Backend | Prisma connection (`file:./dev.db` locally) |
-| Auth / JWT secrets | Backend | Admin login sessions |
-| `CORS_ORIGINS` | Backend | Comma-separated allowed browser origins |
+|---|---|---|
+| `DATABASE_URL` | Backend, web | PostgreSQL connection |
+| `JWT_SECRET` | Backend | Admin session signing |
+| `CLERK_SECRET_KEY` | Backend | Verify student sessions |
+| `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | App | Student auth UI |
+| `EXPO_PUBLIC_API_BASE_URL` | App | API origin for native and local web |
+| `CORS_ORIGINS` | Backend | Extra browser origins |
+| `IEC_CHAIRMAN_USERNAME` | Backend | Chairman username for seed |
+| `IEC_CHAIRMAN_PASSWORD` | Backend | Chairman password for seed |
+| `IEC_PROVISION_*` | Backend | Create or rotate one officer account |
+| `RESEND_API_KEY` | Web | Waitlist notification email |
+| `R2_*` | Web | Android APK storage for `/download` |
 
-New elections require an IEC **eligible-voter CSV** (8-digit mats) before opening. Past races (UTGSU 2025/2026) stay ungated.
+Native builds need the public API URL at start or EAS build time. Keep production secrets out of the repository.
 
----
+## Documentation
 
-## Planned improvements
+| Document | Contents |
+|---|---|
+| [`docs/README.md`](docs/README.md) | Formal set: SRS, design, security, QA, manuals, deployment, handover |
+| [`backend/README.md`](backend/README.md) | Admin, Prisma, JWT, seed, provisioning |
+| [`app/README.md`](app/README.md) | Expo app setup |
+| [`web/README.md`](web/README.md) | Marketing site and Vercel deploy |
 
-Not implemented in this documentation pass; intended so the connection **feels** live without remounting the app:
+## Current status
 
-1. **Refresh on focus** — re-fetch when Home / Results / Announcements / Vote regain focus.
-2. **Light polling** (~15–20s) while the app is open against `/api/public/app-data`.
-3. **Pull-to-refresh** on Home and Results.
-4. **Visible connection status** when `source === "dummy"` or the last fetch failed.
-5. **EAS env** for API base URL on preview/production profiles.
+**In place**
 
-WebSockets / SSE are unnecessary at this stage; poll + focus refresh is enough for admin edits and published results to show up.
+- Student voting, results, candidates, parties, and announcements
+- IEC admin for elections, roster upload, launch review, publish, and audit
+- Clerk student auth and JWT admin auth
+- Unit-scoped officers on one shared console
+- Marketing site and student PWA
 
----
+**Notes**
 
-## Out of scope (for now)
-
-- Realtime push (SSE / WebSockets)
-- Server-side Clerk JWT verification on `POST /api/voter/ballots`
-- Showing **unpublished** live tallies inside the student app (publish gate stays)
-
----
-
-## Quick mental model
-
-```
-Admin creates election & roster  →  DB  →  app GET app-data  →  students see roster
-Student votes                    →  DB  →  admin polls live   →  IEC sees turnout
-Admin publishes station          →  DB  →  app GET app-data  →  students see tallies
-```
-
-If the app "doesn't update," check in order: backend running → correct `EXPO_PUBLIC_API_BASE_URL` → `source === "api"` → for results, whether that station was **published**.
+- The LaTeX set in `docs/` is the long-form record. This README is the front door.
+- Legal drafts in that set remain drafts until counsel approval.
+- The repository root has no published license file.

@@ -10,6 +10,10 @@ import {
 
 import { SidebarIcon } from "@/components/icons/SidebarIcon";
 import { api } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
 import { cn } from "@/lib/utils";
 
@@ -54,12 +58,15 @@ function formatWhen(iso: string | null | undefined) {
 }
 
 export default function PublishResultsPage() {
-  const [data, setData] = useState<LiveResponse | null>(null);
+  const [data, setData] = useState<LiveResponse | null>(() =>
+    readAdminViewCache<LiveResponse>("publish-live"),
+  );
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load() {
     const res = await api<LiveResponse>("/api/admin/results/live");
+    writeAdminViewCache("publish-live", res);
     setData(res);
   }
 

@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#1a2a1a",
   },
   campusBg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 0,
   },
   campusImage: {
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   photoScrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(8, 14, 28, 0.32)",
   },
   stage: {
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   clusterLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },

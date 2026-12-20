@@ -22,11 +22,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   distDir: resolveDistDir(),
   outputFileTracingRoot: path.join(__dirname),
-  // Admin UI kit has known TS noise (shadcn/recharts/resizable). Don't block Render deploys.
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   eslint: {
+    // ESLint is not installed as a project dependency and no config file exists.
+    // Keep build lint skipped until a compatible config is approved and added.
     ignoreDuringBuilds: true,
   },
   // Windows: webpack pack.gz rename races corrupt `.next/cache` and cause ENOENT

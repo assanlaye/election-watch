@@ -1,16 +1,27 @@
-# Election Watch — product site
+# Election Watch — marketing site
 
-Public marketing landing for Election Watch (UTGSU campus elections).
+Public product landing for Election Watch. The student app and IEC admin are documented in the [root README](../README.md).
 
 ## Run
 
 ```bash
 cd web
+```
+
+```bash
+# macOS / Linux
+cp .env.example .env.local
+
+# Windows PowerShell
+Copy-Item .env.example .env.local
+```
+
+```bash
 npm install
 npm run dev
 ```
 
-Opens at [http://localhost:3000](http://localhost:3000).
+Opens at [http://localhost:3000](http://localhost:3000). Waitlist needs `DATABASE_URL`. Android download at `/download` needs the `R2_*` values.
 
 ## Deploy (Vercel)
 

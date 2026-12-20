@@ -190,10 +190,8 @@ const ADMIN_STORAGE_KEY = "marble_utg_admin_state_v2";
 const ADMIN_AUTH_KEY = "marble_utg_admin_auth_v1";
 
 const ADMIN_API_BASE =
-  (import.meta.env.VITE_ADMIN_API_BASE_URL as string | undefined)?.replace(
-    /\/$/,
-    "",
-  ) || "http://localhost:8080/api";
+  (process.env.NEXT_PUBLIC_ADMIN_API_BASE_URL ?? "").replace(/\/$/, "") ||
+  "http://localhost:8080/api";
 
 const getAuthSession = (): AuthSession | null => {
   const raw = localStorage.getItem(ADMIN_AUTH_KEY);

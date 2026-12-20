@@ -83,7 +83,7 @@ export function UserProfileButton() {
     const clerkHome = homeUnitFromClerkMetadata(
       user?.unsafeMetadata as Record<string, unknown> | undefined,
     );
-    void hydrate(clerkHome).then(() => {
+    void hydrate(clerkHome, user?.id ?? null).then(() => {
       if (user) void backfillHomeUnitToClerk(user);
     });
   }, [hydrate, user]);
@@ -161,6 +161,7 @@ export function UserProfileButton() {
     closeSheet(() => {
       void (async () => {
         await signOut();
+        useBallotStore.getState().reset();
         router.replace("/sign-in");
       })();
     });
@@ -301,7 +302,7 @@ export function UserProfileButton() {
           <AnimatedPressable
             onPress={() => closeSheet()}
             style={[
-              StyleSheet.absoluteFillObject,
+              StyleSheet.absoluteFill,
               { backgroundColor: "rgba(0,0,0,0.45)" },
               backdropStyle,
             ]}

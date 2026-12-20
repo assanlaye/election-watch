@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { publishedResultsLocked } from "@/lib/electionIntegrity";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -190,18 +191,32 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
   const counts = await prisma.election.findUnique({
     where: { id },
     select: {
+      resultsPublishedAt: true,
       _count: {
         select: {
           candidates: true,
           ballots: true,
           announcements: true,
           stations: true,
+          releases: true,
         },
       },
     },
   });
   if (!counts) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
+  }
+  if (publishedResultsLocked(counts) || counts._count.releases > 0) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Published elections cannot be deleted. Results remain permanent.",
+        },
+        { status: 403 },
+      ),
+    );
   }
 
   try {

@@ -71,7 +71,9 @@ export function usePublicAppData() {
 
   /** True until we know which election to show (no UTGSU flash). */
   const awaitingElection =
-    !hasResolvedDefaultYear || (!scopedData.electionId && isLoading);
+    !hasResolvedDefaultYear ||
+    !selectedYear ||
+    (!scopedData.electionId && isLoading);
 
   return {
     data: scopedData,

@@ -3,18 +3,23 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { NextRequest } from "next/server";
 
+import { assertStrongJwtSecret } from "@/lib/env";
 import { withDb } from "@/lib/prisma";
 import type { AdminRole } from "@prisma/client";
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "dev-only-change-me-election-watch-jwt",
-);
 
 export type SessionPayload = {
   sub: string;
   username: string;
   role: AdminRole;
 };
+
+function jwtSecretBytes() {
+  return new TextEncoder().encode(assertStrongJwtSecret());
+}
+
+function isAdminRole(value: unknown): value is AdminRole {
+  return value === "chairman" || value === "unit_admin";
+}
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
@@ -33,17 +38,21 @@ export async function signSession(payload: SessionPayload, expiresIn = "12h") {
     .setSubject(payload.sub)
     .setIssuedAt()
     .setExpirationTime(expiresIn)
-    .sign(JWT_SECRET);
+    .sign(jwtSecretBytes());
 }
 
 export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, jwtSecretBytes(), {
+      algorithms: ["HS256"],
+    });
     if (!payload.sub || typeof payload.username !== "string") return null;
+    if (!isAdminRole(payload.role)) return null;
+    if (typeof payload.exp !== "number") return null;
     return {
       sub: payload.sub,
       username: payload.username,
-      role: (payload.role as AdminRole) || "chairman",
+      role: payload.role,
     };
   } catch {
     return null;

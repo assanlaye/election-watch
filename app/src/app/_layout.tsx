@@ -85,13 +85,15 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (fontsLoaded && hydrated) {
+    if (fontsLoaded && hydrated && webReady) {
       void SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, hydrated]);
+  }, [fontsLoaded, hydrated, webReady]);
 
   if (!fontsLoaded || !hydrated || !webReady) {
-    return null;
+    // Keep the native splash up, and paint the same white field on web
+    // so the first frame is never an empty document.
+    return <View style={{ flex: 1, backgroundColor: "#ffffff" }} />;
   }
 
   return (

@@ -1,0 +1,25 @@
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Principal use cases of the implemented system.}}{9}{figure.caption.11}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Runtime architecture. The marketing site is a separate application. Election data is read and written through the Next.js API.}}{10}{figure.caption.12}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Principal entity relationships in the Prisma schema. An election owns its roster, camps, candidates, stations, ballots and releases. A ballot also belongs to one polling station. An officer is scoped to a unit through \texttt {AdminAssignment}.}}{11}{figure.caption.14}%
+\contentsline {figure}{\numberline {5.3}{\ignorespaces Election status and publication. Reopening is refused when the end time has passed. Publication is refused while the election is still open.}}{12}{figure.caption.15}%
+\contentsline {figure}{\numberline {5.4}{\ignorespaces Student voting workflow.}}{13}{figure.caption.16}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {6.1}{\ignorespaces Student home during an open election. Figures use the project's documentation screenshots.}}{16}{figure.caption.18}%
+\contentsline {figure}{\numberline {6.2}{\ignorespaces Student ballot step for a contested seat.}}{17}{figure.caption.19}%
+\contentsline {figure}{\numberline {6.3}{\ignorespaces Student results view after tallies are available.}}{18}{figure.caption.20}%
+\contentsline {figure}{\numberline {6.4}{\ignorespaces IEC sign-in screen.}}{18}{figure.caption.21}%
+\contentsline {figure}{\numberline {6.5}{\ignorespaces IEC dashboard for a closed election awaiting publication.}}{19}{figure.caption.22}%
+\contentsline {figure}{\numberline {6.6}{\ignorespaces Station-by-station publication screen. The interface states that published results cannot be unpublished.}}{19}{figure.caption.23}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {8.1}{\ignorespaces Local cache-stampede measurements from Phase 2B.1 and Phase 2C.1. These figures describe the audited local environment.}}{23}{figure.caption.25}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }

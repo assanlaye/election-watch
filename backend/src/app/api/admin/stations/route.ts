@@ -57,6 +57,23 @@ export async function POST(req: NextRequest) {
   if (access instanceof Response) return withCors(req, access);
   const { ctx } = access;
 
+  const election = await prisma.election.findUnique({
+    where: { id: parsed.data.electionId },
+    select: { resultsPublishedAt: true, status: true },
+  });
+  if (!election) {
+    return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
+  }
+  if (election.resultsPublishedAt) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Published elections cannot add polling stations" },
+        { status: 403 },
+      ),
+    );
+  }
+
   try {
     const station = await prisma.pollingStation.create({
       data: {

@@ -147,7 +147,7 @@ export default function VoteStationScreen() {
       const clerkHome = homeUnitFromClerkMetadata(
         user?.unsafeMetadata as Record<string, unknown> | undefined,
       );
-      await hydrate(clerkHome);
+      await hydrate(clerkHome, user?.id ?? null);
       if (cancelled) return;
       const home =
         useBallotStore.getState().homeUnitCode ||

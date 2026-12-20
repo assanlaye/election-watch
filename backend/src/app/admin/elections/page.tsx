@@ -15,6 +15,7 @@ import {
   UsersRound,
 } from "lucide-react";
 
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -25,9 +26,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { api } from "@/lib/adminClient";
+import { api, getStoredUser } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
-import { ELECTION_TYPES } from "@/lib/electionTypes";
 
 type Election = {
   id: string;
@@ -44,8 +48,6 @@ type Election = {
   candidateCount?: number;
   requiresEligibleVoters?: boolean;
 };
-
-const DEFAULT_TYPES = [...ELECTION_TYPES];
 
 function defaultClosesLocal() {
   const d = new Date(Date.now() + 12 * 60 * 60 * 1000);
@@ -90,16 +92,23 @@ function formatClosesAt(iso: string | null) {
 
 export default function ElectionsPage() {
   const router = useRouter();
-  const [elections, setElections] = useState<Election[]>([]);
-  const [types, setTypes] = useState<string[]>(DEFAULT_TYPES);
-  const [title, setTitle] = useState("UTGSU");
-  const [year, setYear] = useState("2026");
-  const [type, setType] = useState("UTGSU");
+  const cachedList = readAdminViewCache<{
+    elections: Election[];
+    types: string[];
+  }>("elections");
+  const [elections, setElections] = useState<Election[]>(
+    cachedList?.elections ?? [],
+  );
+  const [types, setTypes] = useState<string[]>(cachedList?.types ?? []);
+  const [title, setTitle] = useState("");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [type, setType] = useState("");
   const [closesAtLocal, setClosesAtLocal] = useState(defaultClosesLocal);
   const [showLiveResults, setShowLiveResults] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [listReady, setListReady] = useState(Boolean(cachedList));
 
   const visibleElections = useMemo(() => elections, [elections]);
 
@@ -107,12 +116,59 @@ export default function ElectionsPage() {
     const res = await api<{ elections: Election[]; types: string[] }>(
       "/api/admin/elections",
     );
+    writeAdminViewCache("elections", {
+      elections: res.elections,
+      types: res.types,
+    });
     setElections(res.elections);
     setTypes(res.types);
+    const storedUnit =
+      getStoredUser()?.activeUnitCode ||
+      getStoredUser()?.assignments?.[0]?.unitCode ||
+      "";
+    const nextType =
+      (storedUnit && res.types.includes(storedUnit) ? storedUnit : null) ||
+      res.types[0] ||
+      "";
+    setTitle((prev) => (prev && res.types.includes(prev) ? prev : nextType));
+    setType((prev) => (prev && res.types.includes(prev) ? prev : nextType));
+    setListReady(true);
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await api<{ elections: Election[]; types: string[] }>(
+          "/api/admin/elections",
+        );
+        if (cancelled) return;
+        writeAdminViewCache("elections", {
+          elections: res.elections,
+          types: res.types,
+        });
+        setElections(res.elections);
+        setTypes(res.types);
+        const storedUnit =
+          getStoredUser()?.activeUnitCode ||
+          getStoredUser()?.assignments?.[0]?.unitCode ||
+          "";
+        const nextType =
+          (storedUnit && res.types.includes(storedUnit) ? storedUnit : null) ||
+          res.types[0] ||
+          "";
+        setTitle((prev) => (prev && res.types.includes(prev) ? prev : nextType));
+        setType((prev) => (prev && res.types.includes(prev) ? prev : nextType));
+        setListReady(true);
+      } catch (e) {
+        if (cancelled) return;
+        setError(e instanceof Error ? e.message : "Could not load elections");
+        setListReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function onCreate(e: FormEvent) {
@@ -238,6 +294,10 @@ export default function ElectionsPage() {
     }
   }
 
+  if (!listReady) {
+    return <AdminPageLoading label="Loading elections…" />;
+  }
+
   return (
     <div className="space-y-5">
       <form
@@ -285,7 +345,7 @@ export default function ElectionsPage() {
             />
             <button
               type="submit"
-              disabled={busy || year.length < 4 || !closesAtLocal}
+              disabled={busy || !type || year.length < 4 || !closesAtLocal}
               aria-busy={busy}
               className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-election-navy px-5 text-sm font-bold text-white transition hover:bg-election-navy/90 active:bg-election-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70 sm:w-[148px]"
             >

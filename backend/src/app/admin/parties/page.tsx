@@ -1,7 +1,9 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 import {
   Check,
   ChevronDown,
@@ -50,6 +52,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api, getStoredUser } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
 import { isIndependentParty } from "@/lib/electionRules";
 import { ICON_STROKE } from "@/lib/iconography";
@@ -255,12 +261,23 @@ function ColorPickerField({
   );
 }
 
-export default function PartiesPage() {
+function PartiesPageInner() {
   const searchParams = useSearchParams();
   const electionIdFromUrl = searchParams.get("electionId");
-  const [elections, setElections] = useState<Election[]>([]);
-  const [electionId, setElectionId] = useState("");
-  const [camps, setCamps] = useState<PartyCamp[]>([]);
+  const cachedElections = readAdminViewCache<Election[]>("elections-options");
+  const initialElectionId = electionIdFromUrl ?? "";
+  const cachedCamps = initialElectionId
+    ? readAdminViewCache<PartyCamp[]>(`camps:${initialElectionId}`)
+    : null;
+  const [elections, setElections] = useState<Election[]>(cachedElections ?? []);
+  const [electionId, setElectionId] = useState(initialElectionId);
+  const [camps, setCamps] = useState<PartyCamp[]>(cachedCamps ?? []);
+  const [pageReady, setPageReady] = useState(
+    Boolean(cachedElections && (cachedCamps || !initialElectionId)),
+  );
+  const [listLoading, setListLoading] = useState(false);
+  const electionIdRef = useRef(electionId);
+  electionIdRef.current = electionId;
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -288,6 +305,7 @@ export default function PartiesPage() {
 
   async function loadElections() {
     const res = await api<{ elections: Election[] }>("/api/admin/elections");
+    writeAdminViewCache("elections-options", res.elections);
     setElections(res.elections);
     const preferred =
       electionIdFromUrl &&
@@ -295,6 +313,7 @@ export default function PartiesPage() {
         ? electionIdFromUrl
         : electionId || res.elections[0]?.id || "";
     if (preferred) setElectionId(preferred);
+    if (!preferred) setPageReady(true);
   }
 
   async function loadCamps(id: string) {
@@ -305,18 +324,52 @@ export default function PartiesPage() {
     const res = await api<{ camps: PartyCamp[] }>(
       `/api/admin/camps?electionId=${id}`,
     );
+    writeAdminViewCache(`camps:${id}`, res.camps ?? []);
+    if (electionIdRef.current !== id) return;
     setCamps(res.camps ?? []);
   }
 
   useEffect(() => {
-    loadElections().catch((e) => setError(e.message));
+    let cancelled = false;
+    loadElections().catch((e) => {
+      if (cancelled) return;
+      setError(e.message);
+      setPageReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionIdFromUrl]);
 
   useEffect(() => {
-    loadCamps(electionId).catch((e) => setError(e.message));
+    let cancelled = false;
     resetForm();
     setDrawerOpen(false);
+    if (!electionId) return;
+    const cached = readAdminViewCache<PartyCamp[]>(`camps:${electionId}`);
+    if (cached) {
+      setCamps(cached);
+      setListLoading(false);
+      setPageReady(true);
+    } else {
+      setCamps([]);
+      setListLoading(true);
+      if (elections.length > 0) setPageReady(true);
+    }
+    loadCamps(electionId)
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setListLoading(false);
+          setPageReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionId]);
 
@@ -506,6 +559,10 @@ export default function PartiesPage() {
     ? `${selectedElection.title} ${selectedElection.year}`
     : "this election";
 
+  if (!pageReady) {
+    return <AdminPageLoading label="Loading parties…" />;
+  }
+
   return (
     <div className="space-y-6">
       {/* Page header */}
@@ -617,7 +674,11 @@ export default function PartiesPage() {
           </div>
         </div>
 
-        {camps.length === 0 ? (
+        {listLoading && camps.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+            Loading parties…
+          </p>
+        ) : camps.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted/40">
               <Flag
@@ -1065,5 +1126,13 @@ export default function PartiesPage() {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+export default function PartiesPage() {
+  return (
+    <Suspense fallback={<AdminPageLoading label="Loading parties…" />}>
+      <PartiesPageInner />
+    </Suspense>
   );
 }

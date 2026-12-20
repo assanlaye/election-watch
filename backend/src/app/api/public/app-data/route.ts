@@ -163,20 +163,8 @@ async function buildAppData(params: {
           });
         }
       }
-      // Older snapshots omit per-station candidate votes — fill from live ballots.
-      if (Object.keys(tallies.votesByCandidateByStation).length === 0) {
-        const live = await aggregateLiveTallies(election.id, {
-          bypassCache: params.fresh,
-        });
-        tallies = {
-          ...tallies,
-          votesByCandidateByStation: live.votesByCandidateByStation,
-          totalsByStationName:
-            Object.keys(live.totalsByStationName).length > 0
-              ? live.totalsByStationName
-              : tallies.totalsByStationName,
-        };
-      }
+      // Published public results must come from the official snapshot or
+      // release. Live ballots are used only when no official snapshot exists.
     } else {
       tallies = await aggregateLiveTallies(election.id, {
         bypassCache: params.fresh,

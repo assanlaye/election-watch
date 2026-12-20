@@ -1089,7 +1089,7 @@ function DonutView({
     votes: number;
     fill: string;
     party: string;
-    photo?: string | null;
+    photo?: string | number | { uri?: string } | null;
   }[];
   title: string;
   colors: ReturnType<typeof useThemeColors>["colors"];
@@ -1227,7 +1227,6 @@ function DonutView({
                           fill="#ffffff"
                           stroke="rgba(15, 23, 42, 0.35)"
                           strokeWidth={2.5}
-                          paintOrder="stroke"
                           fontSize={13}
                           fontWeight="700"
                           textAnchor="middle"
@@ -1367,6 +1366,7 @@ export default function ResultsScreen() {
     },
     selectedYear,
     source,
+    awaitingElection,
     error: loadError,
     refresh,
   } = usePublicAppData();
@@ -1743,7 +1743,18 @@ export default function ResultsScreen() {
           />
 
           <View className="gap-5 px-4 pb-4 pt-1">
-            {chartView !== "seats" ? (
+            {awaitingElection ? (
+              <AppText
+                style={{
+                  fontFamily: "Manrope_500Medium",
+                  color: colors.mutedForeground,
+                  paddingVertical: 24,
+                }}
+              >
+                Loading results…
+              </AppText>
+            ) : null}
+            {!awaitingElection && chartView !== "seats" ? (
               <View style={{ gap: 8 }}>
                 <SelectField
                   large
@@ -1768,7 +1779,7 @@ export default function ResultsScreen() {
               </View>
             ) : null}
 
-            {chartView === "bars" ? (
+            {!awaitingElection && chartView === "bars" ? (
               <RaceBarsView
                 visiblePositions={visiblePositions}
                 candidates={filteredCandidates}
@@ -1778,7 +1789,7 @@ export default function ResultsScreen() {
               />
             ) : null}
 
-            {chartView === "compare" ? (
+            {!awaitingElection && chartView === "compare" ? (
               <CompareView
                 compareData={compareData}
                 campPair={campPair}
@@ -1789,7 +1800,7 @@ export default function ResultsScreen() {
               />
             ) : null}
 
-            {chartView === "donut"
+            {!awaitingElection && chartView === "donut"
               ? donutSections.map((section) => (
                   <DonutView
                     key={`${animKey}-${section.position}`}
@@ -1801,7 +1812,7 @@ export default function ResultsScreen() {
                 ))
               : null}
 
-            {chartView === "seats" ? (
+            {!awaitingElection && chartView === "seats" ? (
               showSeatsView ? (
                 <SeatsView
                   label={seatsLabel}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Image, Linking, Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ChevronRight, Mail, Phone, Globe } from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";

@@ -1,5 +1,7 @@
 "use client";
 
+import { clearAdminViewCache } from "@/lib/adminViewCache";
+
 const TOKEN_KEY = "ew_iec_token";
 const USER_KEY = "ew_iec_user";
 
@@ -46,6 +48,35 @@ export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem("marble_utg_admin_auth_v1");
+  clearAdminViewCache();
+}
+
+/**
+ * Confirms the stored bearer token with the API before any protected admin
+ * chrome is shown. A leftover localStorage user is not enough.
+ */
+export async function validateAdminSession(): Promise<AdminUser | null> {
+  const token = getToken();
+  const user = getStoredUser();
+  if (!token || !user) {
+    if (token || user) clearSession();
+    return null;
+  }
+  const res = await fetch("/api/admin/elections", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    clearSession();
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(
+      res.status === 403
+        ? "No active organization assignment"
+        : "Could not verify session",
+    );
+  }
+  return user;
 }
 
 export async function api<T>(

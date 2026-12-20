@@ -1,0 +1,31 @@
+\contentsline {section}{\numberline {1}Document control}{2}{section.1}%
+\contentsline {section}{\numberline {2}System overview}{2}{section.2}%
+\contentsline {section}{\numberline {3}Architecture}{2}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Runtime layout}{2}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Repository layout}{3}{subsection.3.2}%
+\contentsline {section}{\numberline {4}Component design}{3}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Student client}{3}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}API and administration console}{4}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Marketing site}{4}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Shared rules}{4}{subsection.4.4}%
+\contentsline {section}{\numberline {5}Data design}{4}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Entities}{4}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Data dictionary}{5}{subsection.5.2}%
+\contentsline {section}{\numberline {6}Authentication and access control}{6}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Student identity}{6}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Officer identity}{6}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Request controls}{6}{subsection.6.3}%
+\contentsline {section}{\numberline {7}Election processing}{6}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Lifecycle}{6}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Draft setup}{7}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Ballot acceptance}{7}{subsection.7.3}%
+\contentsline {subsection}{\numberline {7.4}Result visibility and publication}{7}{subsection.7.4}%
+\contentsline {section}{\numberline {8}Interface specification}{8}{section.8}%
+\contentsline {section}{\numberline {9}Configuration and local operation}{9}{section.9}%
+\contentsline {subsection}{\numberline {9.1}Prerequisites}{9}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}API and administration console}{9}{subsection.9.2}%
+\contentsline {subsection}{\numberline {9.3}Student client}{9}{subsection.9.3}%
+\contentsline {subsection}{\numberline {9.4}Marketing site}{9}{subsection.9.4}%
+\contentsline {section}{\numberline {10}Verification}{9}{section.10}%
+\contentsline {section}{\numberline {11}Implementation notes}{10}{section.11}%
+\contentsline {section}{\numberline {12}References}{10}{section.12}%

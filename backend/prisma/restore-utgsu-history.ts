@@ -4,7 +4,7 @@
  *
  * Usage: npx tsx prisma/restore-utgsu-history.ts
  */
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type PollingStation } from "@prisma/client";
 import { createHash } from "crypto";
 
 import { seedPhotoFor } from "../src/lib/candidatePhotos";
@@ -262,7 +262,7 @@ async function restore2026(electionId: string, chairmanUsername: string) {
   }
   console.log(`  candidates: ${candidates.length}`);
 
-  const stations = [];
+  const stations: PollingStation[] = [];
   for (const faculty of FACULTIES_2026) {
     stations.push(
       await withRetry(`station ${faculty}`, () =>
@@ -427,7 +427,7 @@ async function restore2025(electionId: string, chairmanUsername: string) {
   }
   console.log(`  candidates: ${candidates.length}`);
 
-  const stations = [];
+  const stations: PollingStation[] = [];
   for (const name of STATIONS_2025) {
     stations.push(
       await withRetry(`station ${name}`, () =>

@@ -1,27 +1,20 @@
 import { NextRequest } from "next/server";
 
 import { clientIp } from "@/lib/audit";
-import {
-  requireClerkVoter,
-  resolveMatNumber,
-  resolveVerifiedUtgEmail,
-} from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
-import {
-  electionRequiresEligibleVoters,
-  TEMP_ALLOW_ANY_UTG_EMAIL,
-} from "@/lib/eligibleVoterPolicy";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
+import { requireVerifiedVoter } from "@/lib/voterIdentity";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
 }
 
 /**
- * GET ?electionId=…[&matNumber=…]
+ * GET ?electionId=…
  * Returns whether this election requires an IEC roster and if the signed-in
- * student is on it. Grandfathered races return { required: false }.
+ * student is eligible. Client mat numbers are ignored.
  */
 export async function GET(req: NextRequest) {
   const ip = clientIp(req.headers) || "anon";
@@ -58,31 +51,8 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (TEMP_ALLOW_ANY_UTG_EMAIL) {
-    const identity = await requireClerkVoter(req);
-    if (identity instanceof Response) return withCors(req, identity);
-    const email = await resolveVerifiedUtgEmail(identity);
-    if (!email) {
-      return withCors(
-        req,
-        Response.json({
-          electionId,
-          required: true,
-          registered: false,
-          error: "not_utg_email",
-          message: "Sign in with your @utg.edu.gm email to vote.",
-        }),
-      );
-    }
-    return withCors(
-      req,
-      Response.json({
-        electionId,
-        required: false,
-        registered: true,
-      }),
-    );
-  }
+  const voter = await requireVerifiedVoter(req);
+  if (voter instanceof Response) return withCors(req, voter);
 
   if (!electionRequiresEligibleVoters(election)) {
     return withCors(
@@ -95,12 +65,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const identity = await requireClerkVoter(req);
-  if (identity instanceof Response) return withCors(req, identity);
-
-  const clientMat = new URL(req.url).searchParams.get("matNumber");
-  const mat = resolveMatNumber(identity, clientMat);
-  if (!mat) {
+  if (!voter.matNumber) {
     return withCors(
       req,
       Response.json({
@@ -108,14 +73,14 @@ export async function GET(req: NextRequest) {
         required: true,
         registered: false,
         error: "not_registered",
-        message: "Could not resolve your mat number from your sign-in",
+        message: "Could not resolve your mat number from your verified sign-in",
       }),
     );
   }
 
   const row = await prisma.eligibleVoter.findUnique({
     where: {
-      electionId_matNumber: { electionId, matNumber: mat },
+      electionId_matNumber: { electionId, matNumber: voter.matNumber },
     },
   });
 

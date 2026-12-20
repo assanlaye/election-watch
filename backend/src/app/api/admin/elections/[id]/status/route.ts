@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { assertElectionStatusTransition } from "@/lib/electionIntegrity";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -41,6 +42,18 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     return withCors(
       req,
       Response.json({ error: "status must be draft|open|closed" }, { status: 400 }),
+    );
+  }
+
+  const transitionError = assertElectionStatusTransition({
+    from: before.status,
+    to: parsed.data.status,
+    published: Boolean(before.resultsPublishedAt),
+  });
+  if (transitionError) {
+    return withCors(
+      req,
+      Response.json({ error: transitionError }, { status: 403 }),
     );
   }
 

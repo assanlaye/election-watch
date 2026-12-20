@@ -63,7 +63,9 @@ export function getCandidateBarColor(
  * Solid on the left, then a long ease into the track.
  * The last stop is fully transparent so the tip has no visible edge.
  */
-export function getCandidateBarFadeColors(hex: string): string[] {
+export type GradientStops = readonly [string, string, ...string[]];
+
+export function getCandidateBarFadeColors(hex: string): GradientStops {
   const n = hex.replace("#", "");
   const full =
     n.length === 3
@@ -79,4 +81,6 @@ export function getCandidateBarFadeColors(hex: string): string[] {
   return [rgba(1), rgba(0.92), rgba(0.62), rgba(0.28), rgba(0.08), rgba(0)];
 }
 
-export const BAR_FADE_LOCATIONS = [0, 0.38, 0.62, 0.8, 0.92, 1];
+export const BAR_FADE_LOCATIONS: readonly [number, number, ...number[]] = [
+  0, 0.38, 0.62, 0.8, 0.92, 1,
+];

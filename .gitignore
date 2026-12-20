@@ -21,6 +21,8 @@ expo-env.d.ts
 .perf-pg-data/
 .perf-pgdata16/
 .perf-pgsql/
+
+# Local performance-test database notes
 docs/performance-audit/phase-2a/results/local-db.env
 docs/performance-audit/phase-2a/results/local-db.json
 

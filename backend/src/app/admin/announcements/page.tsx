@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ICON_STROKE } from "@/lib/iconography";
 import {
   AlertTriangle,
@@ -11,10 +11,15 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 import { Button } from "@/components/ui/button";
 import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api, getStoredUser } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
 
 type Election = { id: string; title: string; year: string };
@@ -101,9 +106,13 @@ function formatDate(iso: string) {
 }
 
 export default function AnnouncementsPage() {
-  const [elections, setElections] = useState<Election[]>([]);
+  const cachedElections = readAdminViewCache<Election[]>("elections-options");
+  const [elections, setElections] = useState<Election[]>(cachedElections ?? []);
   const [electionId, setElectionId] = useState("");
   const [items, setItems] = useState<Announcement[]>([]);
+  const [listLoading, setListLoading] = useState(false);
+  const electionIdRef = useRef(electionId);
+  electionIdRef.current = electionId;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [type, setType] = useState<"info" | "urgent" | "result">("info");
@@ -111,6 +120,7 @@ export default function AnnouncementsPage() {
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [isChair, setIsChair] = useState(false);
+  const [pageReady, setPageReady] = useState(Boolean(cachedElections));
 
   useEffect(() => {
     setIsChair(
@@ -119,20 +129,63 @@ export default function AnnouncementsPage() {
     );
   }, []);
 
-  async function load(currentElectionId?: string) {
+  async function loadElections() {
     const el = await api<{ elections: Election[] }>("/api/admin/elections");
+    writeAdminViewCache("elections-options", el.elections);
     setElections(el.elections);
-    const id = currentElectionId || electionId || el.elections[0]?.id || "";
-    if (!electionId && id) setElectionId(id);
-    if (!id) return;
+    setElectionId((current) => current || el.elections[0]?.id || "");
+    if (el.elections.length === 0) setPageReady(true);
+  }
+
+  async function loadAnnouncements(id: string) {
     const res = await api<{ announcements: Announcement[] }>(
       `/api/admin/announcements?electionId=${id}`,
     );
+    writeAdminViewCache(`announcements:${id}`, res.announcements);
+    if (electionIdRef.current !== id) return;
     setItems(res.announcements);
   }
 
   useEffect(() => {
-    load(electionId).catch((e) => setError(e.message));
+    let cancelled = false;
+    loadElections().catch((e) => {
+      if (cancelled) return;
+      setError(e.message);
+      setPageReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!electionId) return;
+    const cached = readAdminViewCache<Announcement[]>(
+      `announcements:${electionId}`,
+    );
+    if (cached) {
+      setItems(cached);
+      setListLoading(false);
+      setPageReady(true);
+    } else {
+      setItems([]);
+      setListLoading(true);
+      if (elections.length > 0) setPageReady(true);
+    }
+    loadAnnouncements(electionId)
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setListLoading(false);
+          setPageReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionId]);
 
@@ -153,7 +206,7 @@ export default function AnnouncementsPage() {
       setTitle("");
       setBody("");
       setType("info");
-      await load(electionId);
+      await loadAnnouncements(electionId);
       adminToast.success({
         title: isChair ? "Announcement published" : "Announcement submitted",
         description: isChair
@@ -199,6 +252,10 @@ export default function AnnouncementsPage() {
     } finally {
       setActionBusy(null);
     }
+  }
+
+  if (!pageReady) {
+    return <AdminPageLoading label="Loading announcements…" />;
   }
 
   return (
@@ -283,7 +340,11 @@ export default function AnnouncementsPage() {
           </h2>
         </div>
 
-        {items.length === 0 ? (
+        {listLoading && items.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-muted-foreground md:px-6">
+            Loading announcements…
+          </p>
+        ) : items.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-muted-foreground md:px-6">
             No announcements yet.
           </p>

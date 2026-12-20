@@ -22,11 +22,12 @@ import {
   SidebarIcon,
   type SidebarIconComponent,
 } from "@/components/icons/SidebarIcon";
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 import { Toaster } from "@/components/ui/sonner";
 import {
   api,
   clearSession,
-  getStoredUser,
+  validateAdminSession,
   type AdminUser,
 } from "@/lib/adminClient";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<AdminUser | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   /** Desktop preferred: icon rail (hover expands temporarily). */
   const [railMode, setRailMode] = useState(false);
@@ -86,21 +89,36 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const u = getStoredUser();
-    if (!u) {
-      router.replace("/login");
-      return;
-    }
-    setUser(u);
-  }, [router]);
-
-  useEffect(() => {
+    let cancelled = false;
     try {
       setRailMode(localStorage.getItem(SIDEBAR_RAIL_KEY) === "1");
     } catch {
       /* ignore */
     }
-  }, []);
+    void (async () => {
+      try {
+        const u = await validateAdminSession();
+        if (cancelled) return;
+        if (!u) {
+          router.replace("/login");
+          setSessionChecked(true);
+          return;
+        }
+        setUser(u);
+        setSessionError(null);
+        setSessionChecked(true);
+      } catch (err) {
+        if (cancelled) return;
+        setSessionError(
+          err instanceof Error ? err.message : "Could not verify session",
+        );
+        setSessionChecked(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   useEffect(() => {
     if (!user) return;
@@ -166,10 +184,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     persistRailMode(true);
   }
 
-  if (!user) {
+  if (!sessionChecked || !user) {
     return (
-      <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">
-        Checking session…
+      <div className="min-h-screen bg-background">
+        <AdminPageLoading label={sessionError ?? "Loading…"} />
       </div>
     );
   }

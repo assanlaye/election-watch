@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { requireAuth, type SessionPayload } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { cacheGetOrSet } from "@/lib/ttlCache";
-import type { AdminRole, Election } from "@prisma/client";
+import type { AdminRole, ElectionStatus } from "@prisma/client";
 
 export type AssignmentDto = {
   id: string;
@@ -84,8 +84,48 @@ export async function requireAdminContext(
   };
 }
 
+/**
+ * Fields loaded for authorization checks. The published snapshot blob is
+ * intentionally omitted; callers must not treat this as a full Election row.
+ */
+export type ElectionAccessRecord = {
+  id: string;
+  title: string;
+  year: string;
+  type: string;
+  organizationUnitId: string | null;
+  status: ElectionStatus;
+  resultsPublishedAt: Date | null;
+  resultsSnapshotHash: string | null;
+  showLiveResultsToPublic: boolean;
+  registeredVoters: number;
+  requiresEligibleVoters: boolean;
+  closesAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  organizationUnit: { code: string } | null;
+};
+
+const electionAccessSelect = {
+  id: true,
+  title: true,
+  year: true,
+  type: true,
+  organizationUnitId: true,
+  status: true,
+  resultsPublishedAt: true,
+  resultsSnapshotHash: true,
+  showLiveResultsToPublic: true,
+  registeredVoters: true,
+  requiresEligibleVoters: true,
+  closesAt: true,
+  createdAt: true,
+  updatedAt: true,
+  organizationUnit: { select: { code: true } },
+} as const;
+
 export function electionInScope(
-  election: Pick<Election, "type" | "title"> & {
+  election: Pick<ElectionAccessRecord, "type" | "title"> & {
     organizationUnit?: { code: string } | null;
   },
   ctx: AuthContext,
@@ -104,7 +144,7 @@ export async function requireElectionAccess(
   req: NextRequest,
   electionId: string | null | undefined,
   roles?: AdminRole[],
-): Promise<{ ctx: AuthContext; election: Election } | Response> {
+): Promise<{ ctx: AuthContext; election: ElectionAccessRecord } | Response> {
   const ctx = await requireAdminContext(req, roles);
   if (ctx instanceof Response) return ctx;
 
@@ -115,23 +155,7 @@ export async function requireElectionAccess(
   // Omit resultsSnapshotJson — access checks never need the published blob.
   const election = await prisma.election.findUnique({
     where: { id: electionId },
-    select: {
-      id: true,
-      title: true,
-      year: true,
-      type: true,
-      organizationUnitId: true,
-      status: true,
-      resultsPublishedAt: true,
-      resultsSnapshotHash: true,
-      showLiveResultsToPublic: true,
-      registeredVoters: true,
-      requiresEligibleVoters: true,
-      closesAt: true,
-      createdAt: true,
-      updatedAt: true,
-      organizationUnit: { select: { code: true } },
-    },
+    select: electionAccessSelect,
   });
   if (!election) {
     return Response.json({ error: "Election not found" }, { status: 404 });
@@ -142,7 +166,7 @@ export async function requireElectionAccess(
       { status: 403 },
     );
   }
-  return { ctx, election: election as Election };
+  return { ctx, election };
 }
 
 export function scopedElectionWhere(ctx: AuthContext) {
@@ -170,31 +194,13 @@ export async function findScopedElection(
     preferOpen?: boolean;
   },
 ) {
-  const lightSelect = {
-    id: true,
-    title: true,
-    year: true,
-    type: true,
-    organizationUnitId: true,
-    status: true,
-    resultsPublishedAt: true,
-    resultsSnapshotHash: true,
-    showLiveResultsToPublic: true,
-    registeredVoters: true,
-    requiresEligibleVoters: true,
-    closesAt: true,
-    createdAt: true,
-    updatedAt: true,
-    organizationUnit: { select: { code: true } },
-  } as const;
-
   if (params?.electionId) {
     const election = await prisma.election.findUnique({
       where: { id: params.electionId },
-      select: lightSelect,
+      select: electionAccessSelect,
     });
     if (!election || !electionInScope(election, ctx)) return null;
-    return election as Election;
+    return election;
   }
 
   const preferredType =
@@ -235,26 +241,26 @@ export async function findScopedElection(
         AND: [...baseWhere.AND, { status: "open" }, withCandidates],
       },
       orderBy,
-      select: lightSelect,
+      select: electionAccessSelect,
     });
-    if (open) return open as Election;
+    if (open) return open;
   }
 
   const row = await prisma.election.findFirst({
     where: { AND: [...baseWhere.AND, withCandidates] },
     orderBy,
-    select: lightSelect,
+    select: electionAccessSelect,
   });
-  if (row) return row as Election;
+  if (row) return row;
 
   // Fall back to any scoped election (including empty drafts) only when listing
   // by explicit electionId is not used — still prefer newest for manage flows.
   const any = await prisma.election.findFirst({
     where: baseWhere,
     orderBy,
-    select: lightSelect,
+    select: electionAccessSelect,
   });
-  return (any as Election | null) ?? null;
+  return any ?? null;
 }
 
 export { canCastForElectionType } from "../../../shared/access";

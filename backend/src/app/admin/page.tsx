@@ -6,6 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { SemiCircleGauge } from "@/components/SemiCircleGauge";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { api } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { getPartyColor } from "../../../../shared/partyRules";
 
 type Dashboard = {
@@ -206,10 +210,16 @@ const RANGE_HOURS: Record<string, number | null> = {
   "24h": 24,
 };
 
+function dashboardCacheKey(range: string) {
+  return `dashboard:${range}`;
+}
+
 export default function DashboardPage() {
-  const [data, setData] = useState<Dashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState("All");
+  const [data, setData] = useState<Dashboard | null>(
+    () => readAdminViewCache<Dashboard>(dashboardCacheKey("All")),
+  );
+  const [error, setError] = useState<string | null>(null);
   const [tableLoading, setTableLoading] = useState(false);
   const [positionFilter, setPositionFilter] = useState("All");
   const [now, setNow] = useState(() => new Date());
@@ -229,6 +239,7 @@ export default function DashboardPage() {
       api<Dashboard>(path)
         .then((d) => {
           if (!cancelled) {
+            writeAdminViewCache(dashboardCacheKey(range), d);
             setData(d);
             setError(null);
           }
@@ -241,7 +252,9 @@ export default function DashboardPage() {
           if (!cancelled) setTableLoading(false);
         });
     };
-    load({ soft: true });
+    const cached = readAdminViewCache<Dashboard>(dashboardCacheKey(range));
+    if (cached) setData(cached);
+    load({ soft: Boolean(cached) });
     const id = window.setInterval(() => load(), 30_000);
     return () => {
       cancelled = true;

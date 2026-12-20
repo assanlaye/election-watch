@@ -1,9 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ICON_STROKE } from "@/lib/iconography";
 import { useSearchParams } from "next/navigation";
+
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 
 import {
   ALL_FACULTIES,
@@ -24,6 +26,10 @@ import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { positions as POSITION_OPTIONS } from "@/data/mockData";
 import { api, getStoredUser } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
 import {
   UNKNOWN_AVATAR,
@@ -130,20 +136,36 @@ function stepHeading(title: string, description: string) {
   );
 }
 
-export default function CandidatesPage() {
+function CandidatesPageInner() {
   const searchParams = useSearchParams();
   const electionIdFromUrl = searchParams.get("electionId");
   const tabFromUrl = searchParams.get("tab");
   const [tab, setTab] = useState<"add" | "view">(
     tabFromUrl === "view" ? "view" : "add",
   );
-  const [elections, setElections] = useState<Election[]>([]);
-  const [electionId, setElectionId] = useState("");
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [partyCamps, setPartyCamps] = useState<PartyCamp[]>([]);
+  const cachedElections = readAdminViewCache<Election[]>("elections-options");
+  const initialElectionId = electionIdFromUrl ?? "";
+  const cachedCandidates = initialElectionId
+    ? readAdminViewCache<Candidate[]>(`candidates:${initialElectionId}`)
+    : null;
+  const cachedCamps = initialElectionId
+    ? readAdminViewCache<PartyCamp[]>(`camps:${initialElectionId}`)
+    : null;
+  const [elections, setElections] = useState<Election[]>(cachedElections ?? []);
+  const [electionId, setElectionId] = useState(initialElectionId);
+  const [candidates, setCandidates] = useState<Candidate[]>(
+    cachedCandidates ?? [],
+  );
+  const [partyCamps, setPartyCamps] = useState<PartyCamp[]>(cachedCamps ?? []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [isChair, setIsChair] = useState(false);
+  const [electionsReady, setElectionsReady] = useState(Boolean(cachedElections));
+  const [slateReady, setSlateReady] = useState(
+    Boolean(cachedCandidates && cachedCamps),
+  );
+  const electionIdRef = useRef(electionId);
+  electionIdRef.current = electionId;
   const [search, setSearch] = useState("");
   const [partyFilter, setPartyFilter] = useState<string>("all");
 
@@ -189,6 +211,7 @@ export default function CandidatesPage() {
 
   async function loadElections() {
     const res = await api<{ elections: Election[] }>("/api/admin/elections");
+    writeAdminViewCache("elections-options", res.elections);
     setElections(res.elections);
     const preferred =
       electionIdFromUrl &&
@@ -199,6 +222,7 @@ export default function CandidatesPage() {
     if (electionIdFromUrl && preferred === electionIdFromUrl) {
       setTab("add");
     }
+    setElectionsReady(true);
   }
 
   async function loadCandidates(id: string) {
@@ -206,7 +230,8 @@ export default function CandidatesPage() {
     const res = await api<{ candidates: Candidate[] }>(
       `/api/admin/candidates?electionId=${id}`,
     );
-    setCandidates(res.candidates);
+    writeAdminViewCache(`candidates:${id}`, res.candidates);
+    if (electionIdRef.current === id) setCandidates(res.candidates);
     return res.candidates;
   }
 
@@ -218,7 +243,8 @@ export default function CandidatesPage() {
     const res = await api<{ camps: PartyCamp[] }>(
       `/api/admin/camps?electionId=${id}`,
     );
-    setPartyCamps(res.camps ?? []);
+    writeAdminViewCache(`camps:${id}`, res.camps ?? []);
+    if (electionIdRef.current === id) setPartyCamps(res.camps ?? []);
   }
 
   function resolvePartyAvatar(partyName: string) {
@@ -230,7 +256,15 @@ export default function CandidatesPage() {
   }
 
   useEffect(() => {
-    loadElections().catch((e) => setError(e.message));
+    let cancelled = false;
+    loadElections().catch((e) => {
+      if (cancelled) return;
+      setError(e.message);
+      setElectionsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionIdFromUrl]);
 
@@ -241,12 +275,48 @@ export default function CandidatesPage() {
   }, [tabFromUrl, electionIdFromUrl]);
 
   useEffect(() => {
-    loadCandidates(electionId).catch((e) => setError(e.message));
-    loadPartyCamps(electionId).catch(() => setPartyCamps([]));
+    let cancelled = false;
     setAddPhase("pick-party");
     setEditingId(null);
     setFormStep(1);
-  }, [electionId]);
+    if (!electionId) {
+      setCandidates([]);
+      setPartyCamps([]);
+      if (electionsReady) setSlateReady(true);
+      return;
+    }
+    const cachedSlate = readAdminViewCache<Candidate[]>(
+      `candidates:${electionId}`,
+    );
+    const cachedPartyCamps = readAdminViewCache<PartyCamp[]>(
+      `camps:${electionId}`,
+    );
+    if (cachedSlate && cachedPartyCamps) {
+      setCandidates(cachedSlate);
+      setPartyCamps(cachedPartyCamps);
+      setSlateReady(true);
+    } else {
+      setCandidates([]);
+      setPartyCamps([]);
+      setSlateReady(false);
+    }
+    Promise.all([
+      loadCandidates(electionId),
+      loadPartyCamps(electionId).catch(() => setPartyCamps([])),
+    ])
+      .catch((e) => {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Could not load candidates");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSlateReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [electionId, electionsReady]);
 
   const selectedElection = useMemo(
     () => elections.find((el) => el.id === electionId) ?? null,
@@ -792,6 +862,10 @@ export default function CandidatesPage() {
   const electionStatus = (selectedElection?.status || "").toLowerCase();
   /** Add / edit / delete only while draft. Locked after the election starts. */
   const canEditCandidates = isChair && electionStatus === "draft";
+
+  if (!electionsReady) {
+    return <AdminPageLoading label="Loading candidates…" />;
+  }
   const statusBadge =
     electionStatus === "open"
       ? { label: "Open", className: "bg-[#E8F8EE] text-[#15803D]" }
@@ -1675,7 +1749,11 @@ export default function CandidatesPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-5">
-          {candidates.length === 0 ? (
+          {!slateReady ? (
+            <p className="px-1 py-10 text-center text-sm text-muted-foreground">
+              Loading candidates…
+            </p>
+          ) : candidates.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-10 text-center">
               <p className="text-sm font-bold text-election-navy">
                 No candidates for this election yet
@@ -1784,5 +1862,13 @@ export default function CandidatesPage() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+export default function CandidatesPage() {
+  return (
+    <Suspense fallback={<AdminPageLoading label="Loading candidates…" />}>
+      <CandidatesPageInner />
+    </Suspense>
   );
 }

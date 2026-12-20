@@ -241,9 +241,8 @@ export default function SignInScreen() {
 
   const fieldError =
     mode === "signIn"
-      ? signInErrors?.fields?.identifier?.message ||
-        signInErrors?.fields?.code?.message ||
-        signInErrors?.fields?.emailAddress?.message
+      ?         signInErrors?.fields?.identifier?.message ||
+        signInErrors?.fields?.code?.message
       : signUpErrors?.fields?.emailAddress?.message ||
         signUpErrors?.fields?.code?.message ||
         signUpErrors?.fields?.firstName?.message ||

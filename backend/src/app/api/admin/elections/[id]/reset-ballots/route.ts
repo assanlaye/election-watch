@@ -2,6 +2,10 @@ import { NextRequest } from "next/server";
 
 import { clientIp, writeAudit } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import {
+  ballotResetAllowed,
+  publishedResultsLocked,
+} from "@/lib/electionIntegrity";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -12,8 +16,8 @@ export function OPTIONS(req: NextRequest) {
 }
 
 /**
- * Testing helper: wipe ballots (+ results releases) for one election.
- * Does not touch candidates, stations, camps, or election settings.
+ * Isolated-environment testing helper: wipe unpublished ballots for one election.
+ * Disabled in production. Never clears published result markers.
  */
 export async function POST(req: NextRequest, routeCtx: Ctx) {
   const { id } = await routeCtx.params;
@@ -24,6 +28,19 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
   if (access instanceof Response) return withCors(req, access);
   const { ctx } = access;
 
+  if (!ballotResetAllowed()) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Ballot reset is disabled. Use an isolated non-production environment with ALLOW_ELECTION_BALLOT_RESET=1.",
+        },
+        { status: 403 },
+      ),
+    );
+  }
+
   const election = await prisma.election.findUnique({
     where: { id },
     select: {
@@ -31,24 +48,33 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
       title: true,
       type: true,
       year: true,
-      _count: { select: { ballots: true, candidates: true } },
+      resultsPublishedAt: true,
+      _count: { select: { ballots: true, candidates: true, releases: true } },
     },
   });
   if (!election) {
     return withCors(req, Response.json({ error: "Not found" }, { status: 404 }));
   }
 
-  const [releases, ballots] = await prisma.$transaction([
-    prisma.resultsRelease.deleteMany({ where: { electionId: id } }),
-    prisma.ballot.deleteMany({ where: { electionId: id } }),
-    prisma.election.update({
-      where: { id },
-      data: {
-        resultsPublishedAt: null,
-        resultsSnapshotHash: null,
-      },
-    }),
-  ]);
+  if (
+    publishedResultsLocked(election) ||
+    election._count.releases > 0
+  ) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Published results are permanent. Ballot reset cannot modify a published election.",
+        },
+        { status: 403 },
+      ),
+    );
+  }
+
+  const ballots = await prisma.$transaction(async (tx) => {
+    return tx.ballot.deleteMany({ where: { electionId: id } });
+  });
 
   await writeAudit({
     actorId: ctx.userId,
@@ -56,10 +82,9 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     action: "election.reset_ballots",
     entityType: "Election",
     entityId: id,
-    summary: `Reset ballots for ${election.type || election.title} ${election.year} (testing)`,
+    summary: `Reset unpublished ballots for ${election.type || election.title} ${election.year} (isolated testing)`,
     after: {
       deletedBallots: ballots.count,
-      deletedReleases: releases.count,
       candidatesUntouched: election._count.candidates,
     },
     unitCode: election.type || election.title,
@@ -72,7 +97,7 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
       ok: true,
       electionId: id,
       deletedBallots: ballots.count,
-      deletedReleases: releases.count,
+      deletedReleases: 0,
       candidatesUntouched: election._count.candidates,
     }),
   );

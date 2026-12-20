@@ -19,6 +19,7 @@ export default function CandidatesScreen() {
   const { width } = useWindowDimensions();
   const {
     data: { candidates, positions },
+    awaitingElection,
     refresh,
   } = usePublicAppData();
   const { colors, isDark } = useThemeColors();
@@ -135,7 +136,17 @@ export default function CandidatesScreen() {
                 : { gap: 12 }
             }
           >
-            {filtered.map((candidate) => {
+            {awaitingElection ? (
+              <AppText
+                style={{
+                  fontFamily: "Manrope_500Medium",
+                  color: colors.mutedForeground,
+                  paddingVertical: 24,
+                }}
+              >
+                Loading candidates…
+              </AppText>
+            ) : filtered.map((candidate) => {
               const positionCandidates =
                 sortedByPosition[candidate.position] ?? [];
               return (

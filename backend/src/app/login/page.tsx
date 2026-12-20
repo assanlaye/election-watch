@@ -1,18 +1,44 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 import { FloatingField } from "@/components/ui/floating-field";
 import { PillArrowButton } from "@/components/ui/pill-arrow-button";
-import { api, setSession } from "@/lib/adminClient";
+import { api, getToken, setSession, validateAdminSession } from "@/lib/adminClient";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("admin");
-  const [password, setPassword] = useState("admin123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!getToken()) {
+        if (!cancelled) setSessionReady(true);
+        return;
+      }
+      try {
+        const user = await validateAdminSession();
+        if (cancelled) return;
+        if (user) {
+          router.replace("/admin");
+          return;
+        }
+      } catch {
+        // Token could not be checked. Keep the form available.
+      }
+      if (!cancelled) setSessionReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -47,6 +73,14 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (!sessionReady) {
+    return (
+      <div className="min-h-screen bg-background">
+        <AdminPageLoading label="Loading…" />
+      </div>
+    );
   }
 
   return (

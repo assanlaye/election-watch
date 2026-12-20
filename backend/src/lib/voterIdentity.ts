@@ -1,0 +1,128 @@
+import { NextRequest } from "next/server";
+
+import {
+  matFromUtgEmail,
+  requireClerkVoter,
+  resolveVerifiedUtgEmail,
+  utgVoterKey,
+} from "@/lib/clerkVoter";
+import { hashVoterKey } from "@/lib/electionLogic";
+import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
+import { prisma } from "@/lib/prisma";
+
+export type VerifiedVoter = {
+  userId: string;
+  email: string;
+  matNumber: string | null;
+  voterKey: string;
+  voterKeyHashes: string[];
+};
+
+/**
+ * Dual-read hashes so already-cast students stay locked after the identity
+ * bind. Client-supplied voter keys are never included.
+ */
+export function hashesForVerifiedIdentity(params: {
+  userId: string;
+  email: string;
+  matNumber: string | null;
+}): string[] {
+  const keys = new Set<string>();
+  keys.add(utgVoterKey(params.email));
+  if (params.matNumber) keys.add(`mat:${params.matNumber}`);
+  if (params.userId.trim()) keys.add(params.userId.trim());
+  return [...keys].map((key) => hashVoterKey(key));
+}
+
+export function identityFromVerifiedEmail(params: {
+  userId: string;
+  email: string;
+}): VerifiedVoter {
+  const email = params.email.trim().toLowerCase();
+  const matNumber = matFromUtgEmail(email);
+  return {
+    userId: params.userId,
+    email,
+    matNumber,
+    voterKey: utgVoterKey(email),
+    voterKeyHashes: hashesForVerifiedIdentity({
+      userId: params.userId,
+      email,
+      matNumber,
+    }),
+  };
+}
+
+export async function requireVerifiedVoter(
+  req: NextRequest,
+): Promise<VerifiedVoter | Response> {
+  const identity = await requireClerkVoter(req);
+  if (identity instanceof Response) return identity;
+
+  const email = await resolveVerifiedUtgEmail(identity);
+  if (!email) {
+    return Response.json(
+      {
+        error: "not_utg_email",
+        message: "Sign in with your verified @utg.edu.gm email to vote.",
+      },
+      { status: 403 },
+    );
+  }
+
+  return identityFromVerifiedEmail({ userId: identity.userId, email });
+}
+
+export async function eligibilityFailure(
+  election: { id: string; requiresEligibleVoters: boolean },
+  voter: VerifiedVoter,
+): Promise<Response | null> {
+  if (!electionRequiresEligibleVoters(election)) return null;
+
+  if (!voter.matNumber) {
+    return Response.json(
+      {
+        error: "not_registered",
+        message: "Could not resolve your mat number from your verified sign-in",
+      },
+      { status: 403 },
+    );
+  }
+
+  const onList = await prisma.eligibleVoter.findUnique({
+    where: {
+      electionId_matNumber: {
+        electionId: election.id,
+        matNumber: voter.matNumber,
+      },
+    },
+  });
+  if (!onList) {
+    return Response.json(
+      {
+        error: "not_registered",
+        message:
+          "You are signed in but not on the IEC registered voter list for this election",
+      },
+      { status: 403 },
+    );
+  }
+  return null;
+}
+
+export async function findBallotForVoter(
+  electionId: string,
+  voter: VerifiedVoter,
+) {
+  return prisma.ballot.findFirst({
+    where: {
+      electionId,
+      voterKeyHash: { in: voter.voterKeyHashes },
+    },
+    select: {
+      id: true,
+      electionId: true,
+      castAt: true,
+    },
+  });
+}

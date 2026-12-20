@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
   itcaProgram: "election_watch_itca_program_v1",
   /** Timestamp when the user dismissed the notification enable soft prompt. */
   notificationPromptDismissed: "election_watch_notification_prompt_dismissed_v1",
+  webPushPromptDismissed: "election_watch_web_push_prompt_dismissed_v1",
   /** Last successful public app-data payloads for offline results viewing. */
   appDataCache: "election_watch_app_data_cache_v1",
   /** Last Home union/year that successfully loaded (avoids UTGSU flash). */

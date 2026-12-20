@@ -376,6 +376,22 @@ let refreshAbort: AbortController | null = null;
 /** Last ETag per union/year for conditional live polls (304 short-circuit). */
 const liveEtagByKey: Record<string, string> = {};
 
+/** In-session election snapshots so a year/union switch can paint the last valid result immediately. */
+const memorySnapshots = new Map<string, UserAppData>();
+
+function rememberSnapshot(union: string, year: string, data: UserAppData) {
+  if (!year || !data.electionId) return;
+  if (!matchesRequest(data, union, year)) return;
+  memorySnapshots.set(liveEtagKey(union, year), data);
+}
+
+function cachedSnapshotFor(union: string, year: string): UserAppData | null {
+  if (!union || !year) return null;
+  const cached = memorySnapshots.get(liveEtagKey(union, year));
+  if (!cached || !matchesRequest(cached, union, year)) return null;
+  return cached;
+}
+
 function liveEtagKey(union: string, year: string) {
   return `${union.trim().toUpperCase()}:${year || ""}`;
 }
@@ -412,15 +428,20 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     if (allowed.length > 0 && !allowed.includes(year)) return;
     // Never flash seed/dummy vote totals while the API loads — that caused
     // results to appear briefly then drop to zero when the real payload arrived.
+    const cached = cachedSnapshotFor(union, year);
     set({
       selectedYear: year,
-      data: emptySnapshot(year, union),
+      data: cached ?? emptySnapshot(year, union),
       source: "cache",
       cachedAt: null,
-      isLoading: allowed.length > 0,
+      isLoading: allowed.length > 0 && !cached,
       error: null,
       hasResolvedDefaultYear: true,
     });
+    if (cached) {
+      void get().refresh();
+      return;
+    }
     if (allowed.length > 0) void get().refresh();
   },
 
@@ -438,15 +459,16 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       openYear ??
       allowed[0] ??
       "";
+    const cached = year ? cachedSnapshotFor(union, year) : null;
     set({
       selectedUnion: union,
       selectedYear: year,
-      data: emptySnapshot(year || "", union),
+      data: cached ?? emptySnapshot(year || "", union),
       source: "cache",
       cachedAt: null,
       // Always hit the API — catalog may be empty until /elections is deployed,
       // but type-only app-data can still resolve the open race.
-      isLoading: true,
+      isLoading: !cached,
       error: null,
       hasResolvedDefaultYear: true,
     });
@@ -550,8 +572,14 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
           ? await getCachedAppData(requestUnion, requestYear)
           : null;
         if (cacheLooksValid(cached, requestUnion, requestYear)) {
+          const mergedCached = mergeApiData(
+            requestUnion,
+            requestYear,
+            cached.data,
+          );
+          rememberSnapshot(requestUnion, requestYear, mergedCached);
           set({
-            data: mergeApiData(requestUnion, requestYear, cached.data),
+            data: mergedCached,
             source: "cache",
             cachedAt: cached.cachedAt,
             isLoading: false,
@@ -604,6 +632,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       const cachedAt = new Date().toISOString();
       const finalYear = requestYear || apiYear || get().selectedYear;
       if (finalYear) {
+        rememberSnapshot(requestUnion, finalYear, merged);
         void setCachedAppData(requestUnion, finalYear, merged);
         void setLastHomeElection(requestUnion, finalYear);
       }
@@ -628,8 +657,14 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       if (get().selectedUnion !== requestUnion) return;
 
       if (cacheLooksValid(cached, requestUnion, requestYear)) {
+        const mergedCached = mergeApiData(
+          requestUnion,
+          requestYear,
+          cached.data,
+        );
+        rememberSnapshot(requestUnion, requestYear, mergedCached);
         set({
-          data: mergeApiData(requestUnion, requestYear, cached.data),
+          data: mergedCached,
           source: "cache",
           cachedAt: cached.cachedAt,
           isLoading: false,
@@ -692,6 +727,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       );
       const finalYear = requestYear || apiYear || get().selectedYear;
       if (finalYear) {
+        rememberSnapshot(requestUnion, finalYear, merged);
         void setCachedAppData(requestUnion, finalYear, merged);
       }
       set({

@@ -228,6 +228,10 @@ export function resolvePositionForElection(
 }
 
 export function partiesForElection(election: ElectionRef): string[] {
+  const code = electionCode(election);
+  // No election selected yet — do not invent a party family (avoids a flash
+  // of the wrong slate before the real election loads).
+  if (!code) return [];
   if (isUtgsuElection(election)) return [...UTGSU_PARTIES];
   const config = associationConfigFor(election);
   // Non-UTGSU uses association config parties (ITCA: Dynamic/IE; others: Red/Blue).

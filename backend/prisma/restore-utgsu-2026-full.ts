@@ -2,7 +2,7 @@
  * Re-restore UTGSU 2026 with FULL vote totals (not the temporary 10% scale).
  * Usage: npx tsx prisma/restore-utgsu-2026-full.ts
  */
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type PollingStation } from "@prisma/client";
 import { createHash } from "crypto";
 
 import { seedPhotoFor } from "../src/lib/candidatePhotos";
@@ -179,7 +179,7 @@ async function main() {
   }
   console.log("candidates", candidates.length);
 
-  const stations = [];
+  const stations: PollingStation[] = [];
   for (const faculty of FACULTIES_2026) {
     stations.push(
       await withRetry(`station ${faculty}`, () =>
@@ -199,6 +199,7 @@ async function main() {
     position: c.position,
     votes: (CANDIDATES_2026[i] as SeedCandidate).votes,
     name: c.name,
+    party: c.party,
   }));
 
   const ballotRows = buildBallotsFromTotals({

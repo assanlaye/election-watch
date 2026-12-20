@@ -3,17 +3,7 @@ import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
 import { ensureAppSignupCounted } from "@/lib/appSignup";
-import {
-  requireClerkVoter,
-  resolveMatNumber,
-  resolveVerifiedUtgEmail,
-  utgVoterKey,
-} from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
-import {
-  electionRequiresEligibleVoters,
-  TEMP_ALLOW_ANY_UTG_EMAIL,
-} from "@/lib/eligibleVoterPolicy";
 import {
   canonicalizePosition,
   isPositionAllowedForElection,
@@ -29,6 +19,11 @@ import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { cacheDel } from "@/lib/ttlCache";
+import {
+  eligibilityFailure,
+  findBallotForVoter,
+  requireVerifiedVoter,
+} from "@/lib/voterIdentity";
 
 const bodySchema = z.object({
   electionId: z.string().min(1).optional(),
@@ -37,9 +32,9 @@ const bodySchema = z.object({
   stationName: z.string().min(1).optional(),
   /** Confirmed home association from /vote picker (e.g. ITCA). */
   homeUnit: z.string().min(1).optional(),
-  /** Opaque voter identity from the client (used for ungated / legacy races). */
-  voterKey: z.string().min(8).optional(),
-  /** Mat number from Clerk metadata — used when JWT omits custom claims. */
+  /** Ignored. Kept so older clients do not fail schema validation. */
+  voterKey: z.string().optional(),
+  /** Ignored. Identity is bound to the verified Clerk account. */
   matNumber: z.string().optional(),
   /** position → candidateId */
   selections: z.record(z.string(), z.string().min(1)),
@@ -50,8 +45,8 @@ export function OPTIONS(req: NextRequest) {
 }
 
 /**
- * Read-only: return this voter's own cast selections.
- * Never invents or fills votes — only what was stored at cast time.
+ * Read-only participation receipt for the authenticated voter.
+ * Selections are never returned — review uses on-device storage.
  */
 export async function GET(req: NextRequest) {
   const ip = clientIp(req.headers) || "anon";
@@ -71,8 +66,6 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const electionId = searchParams.get("electionId")?.trim() || "";
-  const voterKey = searchParams.get("voterKey")?.trim() || "";
-  const matNumber = searchParams.get("matNumber")?.trim() || undefined;
 
   if (!electionId) {
     return withCors(
@@ -91,69 +84,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  let voterKeyHash: string | null = null;
-  let voterKeyHashes: string[] | null = null;
-  if (TEMP_ALLOW_ANY_UTG_EMAIL) {
-    const identity = await requireClerkVoter(req);
-    if (identity instanceof Response) return withCors(req, identity);
-    const email = await resolveVerifiedUtgEmail(identity);
-    if (!email) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error: "not_utg_email",
-            message: "Sign in with your @utg.edu.gm email to vote.",
-          },
-          { status: 403 },
-        ),
-      );
-    }
-    const hashes = [hashVoterKey(utgVoterKey(email))];
-    if (voterKey && voterKey.length >= 8) {
-      const legacy = hashVoterKey(voterKey);
-      if (!hashes.includes(legacy)) hashes.push(legacy);
-    }
-    voterKeyHashes = hashes;
-  } else if (electionRequiresEligibleVoters(election)) {
-    const identity = await requireClerkVoter(req);
-    if (identity instanceof Response) return withCors(req, identity);
-    const mat = resolveMatNumber(identity, matNumber);
-    if (!mat) {
-      return withCors(
-        req,
-        Response.json(
-          { error: "Could not resolve your mat number" },
-          { status: 403 },
-        ),
-      );
-    }
-    voterKeyHash = hashVoterKey(`mat:${mat}`);
-  } else {
-    if (!voterKey || voterKey.length < 8) {
-      return withCors(
-        req,
-        Response.json({ error: "voterKey is required" }, { status: 400 }),
-      );
-    }
-    voterKeyHash = hashVoterKey(voterKey);
-  }
+  const voter = await requireVerifiedVoter(req);
+  if (voter instanceof Response) return withCors(req, voter);
 
-  const ballot = voterKeyHashes
-    ? await prisma.ballot.findFirst({
-        where: {
-          electionId: election.id,
-          voterKeyHash: { in: voterKeyHashes },
-        },
-      })
-    : await prisma.ballot.findUnique({
-        where: {
-          electionId_voterKeyHash: {
-            electionId: election.id,
-            voterKeyHash: voterKeyHash!,
-          },
-        },
-      });
+  const ineligible = await eligibilityFailure(election, voter);
+  if (ineligible) return withCors(req, ineligible);
+
+  const ballot = await findBallotForVoter(election.id, voter);
   if (!ballot) {
     return withCors(
       req,
@@ -161,28 +98,14 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  let selections: Record<string, string> = {};
-  try {
-    const parsed = JSON.parse(ballot.selectionsJson) as Record<string, string>;
-    if (parsed && typeof parsed === "object") {
-      selections = Object.fromEntries(
-        Object.entries(parsed).filter(
-          ([k, v]) => typeof k === "string" && typeof v === "string" && v,
-        ),
-      );
-    }
-  } catch {
-    selections = {};
-  }
-
   return withCors(
     req,
     Response.json({
       ok: true,
+      hasVoted: true,
       ballotId: ballot.id,
       electionId: ballot.electionId,
       castAt: ballot.castAt,
-      selections,
     }),
   );
 }
@@ -211,6 +134,9 @@ export async function POST(req: NextRequest) {
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
     );
   }
+
+  const voter = await requireVerifiedVoter(req);
+  if (voter instanceof Response) return withCors(req, voter);
 
   // Load election + candidates + stations in one round-trip when id is known.
   // Remote Postgres latency dominated the old sequential cast path (~1–2s each).
@@ -263,6 +189,15 @@ export async function POST(req: NextRequest) {
       Response.json({ error: "Election is not open for voting" }, { status: 403 }),
     );
   }
+  if (election.resultsPublishedAt) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Published elections cannot accept new ballots" },
+        { status: 403 },
+      ),
+    );
+  }
   if (candidates.length < 1) {
     return withCors(
       req,
@@ -299,112 +234,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let voterKeyHash: string;
-  let signupUserId: string | null = null;
+  const ineligible = await eligibilityFailure(election, voter);
+  if (ineligible) return withCors(req, ineligible);
 
-  if (TEMP_ALLOW_ANY_UTG_EMAIL) {
-    const identity = await requireClerkVoter(req);
-    if (identity instanceof Response) return withCors(req, identity);
-    const email = await resolveVerifiedUtgEmail(identity);
-    if (!email) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error: "not_utg_email",
-            message: "Sign in with your @utg.edu.gm email to vote.",
-          },
-          { status: 403 },
-        ),
-      );
-    }
+  const voterKeyHash = hashVoterKey(voter.voterKey);
+  const signupUserId = voter.userId;
 
-    voterKeyHash = hashVoterKey(utgVoterKey(email));
-    signupUserId = identity.userId;
-
-    const legacyKey = parsed.data.voterKey;
-    if (legacyKey && legacyKey.length >= 8) {
-      const legacyHash = hashVoterKey(legacyKey);
-      if (legacyHash !== voterKeyHash) {
-        const prior = await prisma.ballot.findUnique({
-          where: {
-            electionId_voterKeyHash: {
-              electionId: election.id,
-              voterKeyHash: legacyHash,
-            },
-          },
-          select: { id: true },
-        });
-        if (prior) {
-          return withCors(
-            req,
-            Response.json(
-              { error: "You have already cast a ballot for this election" },
-              { status: 409 },
-            ),
-          );
-        }
-      }
-    }
-  } else if (electionRequiresEligibleVoters(election)) {
-    const identity = await requireClerkVoter(req);
-    if (identity instanceof Response) return withCors(req, identity);
-
-    const mat = resolveMatNumber(identity, parsed.data.matNumber);
-    if (!mat) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error: "not_registered",
-            message: "Could not resolve your mat number from your sign-in",
-          },
-          { status: 403 },
-        ),
-      );
-    }
-
-    const onList = await prisma.eligibleVoter.findUnique({
-      where: {
-        electionId_matNumber: { electionId: election.id, matNumber: mat },
-      },
-    });
-    if (!onList) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error: "not_registered",
-            message:
-              "You are signed in but not on the IEC registered voter list for this election",
-          },
-          { status: 403 },
-        ),
-      );
-    }
-
-    voterKeyHash = hashVoterKey(`mat:${mat}`);
-    signupUserId = identity.userId;
-  } else {
-    const voterKey = parsed.data.voterKey;
-    if (!voterKey || voterKey.length < 8) {
-      return withCors(
-        req,
-        Response.json(
-          { error: "voterKey is required for this election" },
-          { status: 400 },
-        ),
-      );
-    }
-    voterKeyHash = hashVoterKey(voterKey);
-    // Prefer Clerk user id when signed in so we don't double-count against
-    // /api/public/app-signup (which keys off identity.userId).
-    const identity = await requireClerkVoter(req);
-    if (!(identity instanceof Response)) {
-      signupUserId = identity.userId;
-    } else {
-      signupUserId = `vk:${voterKeyHash.slice(0, 32)}`;
-    }
+  const prior = await findBallotForVoter(election.id, voter);
+  if (prior) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "You have already cast a ballot for this election" },
+        { status: 409 },
+      ),
+    );
   }
 
   // Association races: one station named after the union.
@@ -583,14 +427,29 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const ballot = await prisma.ballot.create({
-      data: {
-        electionId: election.id,
-        stationId: station.id,
-        voterKeyHash,
-        selectionsJson: JSON.stringify(normalizedSelections),
+    const ballot = await prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.ballot.findFirst({
+          where: {
+            electionId: election.id,
+            voterKeyHash: { in: voter.voterKeyHashes },
+          },
+          select: { id: true },
+        });
+        if (existing) {
+          throw Object.assign(new Error("already_cast"), { code: "ALREADY_CAST" });
+        }
+        return tx.ballot.create({
+          data: {
+            electionId: election.id,
+            stationId: station.id,
+            voterKeyHash,
+            selectionsJson: JSON.stringify(normalizedSelections),
+          },
+        });
       },
-    });
+      { isolationLevel: "Serializable" },
+    );
 
     // Drop cached public totals before the client reloads them.
     cacheDel("app-data:");
@@ -620,18 +479,12 @@ export async function POST(req: NextRequest) {
         unitCode,
         ip,
       }),
-      // Catch-up only for real Clerk accounts — never invent vk: "users".
-      // registeredVoters = app signups, not ballot turnout.
-      ...(signupUserId && !signupUserId.startsWith("vk:")
-        ? [
-            ensureAppSignupCounted({
-              electionId,
-              clerkUserId: signupUserId,
-              homeUnit,
-              ip,
-            }),
-          ]
-        : []),
+      ensureAppSignupCounted({
+        electionId,
+        clerkUserId: signupUserId,
+        homeUnit,
+        ip,
+      }),
     ]).catch((err) => {
       console.error("post-cast side effects failed:", err);
     });
@@ -649,12 +502,22 @@ export async function POST(req: NextRequest) {
         { status: 201 },
       ),
     );
-  } catch {
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === "ALREADY_CAST" || code === "P2002" || code === "P2034") {
+      return withCors(
+        req,
+        Response.json(
+          { error: "You have already cast a ballot for this election" },
+          { status: 409 },
+        ),
+      );
+    }
     return withCors(
       req,
       Response.json(
-        { error: "You have already cast a ballot for this election" },
-        { status: 409 },
+        { error: "Could not record ballot" },
+        { status: 500 },
       ),
     );
   }

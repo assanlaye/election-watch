@@ -88,6 +88,7 @@ export default function PartiesScreen() {
   const navClearance = useFloatingNavClearance();
   const {
     data: { candidates, partyCamps, electionType },
+    awaitingElection,
     refresh,
   } = usePublicAppData();
   const { refreshControl } = usePullToRefresh(refresh);
@@ -124,7 +125,8 @@ export default function PartiesScreen() {
     }
 
     // UTGSU offline fallback only — associations never invent Alliance/Coalition.
-    if (isUtgsu && map.size === 0) {
+    // Do not invent parties while the selected election is still loading.
+    if (isUtgsu && map.size === 0 && !awaitingElection) {
       for (const party of FIXED_UTGSU_PARTIES) {
         map.set(party.name.toLowerCase(), party);
       }
@@ -151,7 +153,7 @@ export default function PartiesScreen() {
     return Array.from(map.values()).sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
     );
-  }, [candidates, electionType, partyCamps]);
+  }, [awaitingElection, candidates, electionType, partyCamps]);
 
   const filteredParties = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();
@@ -163,8 +165,9 @@ export default function PartiesScreen() {
     );
   }, [parties, query]);
 
-  const summaryText =
-    query.trim().length === 0
+  const summaryText = awaitingElection
+    ? "Loading parties…"
+    : query.trim().length === 0
       ? `Showing all ${parties.length} Political Parties`
       : `Showing ${filteredParties.length} of ${parties.length} Political Parties`;
 
@@ -267,7 +270,7 @@ export default function PartiesScreen() {
           </AppText>
 
           <View className="mt-5" style={{ gap: 28 }}>
-            {rows.map((row, rowIndex) => (
+            {awaitingElection ? null : rows.map((row, rowIndex) => (
               <View key={rowIndex} className="flex-row" style={{ gap: 16 }}>
                 {row.map((party) => (
                   <Pressable
@@ -333,7 +336,7 @@ export default function PartiesScreen() {
             ))}
           </View>
 
-          {filteredParties.length === 0 ? (
+          {!awaitingElection && filteredParties.length === 0 ? (
             <View
               className="mt-8 rounded-xl border px-4 py-3.5"
               style={{

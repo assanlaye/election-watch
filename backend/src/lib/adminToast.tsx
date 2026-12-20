@@ -29,13 +29,13 @@ function show(kind: AdminToastKind, copy: ToastCopy | string) {
       : (copy.durationMs ?? DEFAULT_DURATION[kind]);
 
   return sonnerToast.custom(
-    (t) => (
+    (toastId) => (
       <AdminToastCard
         kind={kind}
         title={title}
         description={description}
-        visible={t.visible}
-        onDismiss={() => sonnerToast.dismiss(t.id)}
+        visible
+        onDismiss={() => sonnerToast.dismiss(toastId)}
       />
     ),
     {
@@ -78,12 +78,12 @@ export const adminToast = {
     },
   ): Promise<T> {
     const loadingId = sonnerToast.custom(
-      (t) => (
+      (toastId) => (
         <AdminToastCard
           kind="info"
           title={messages.loading}
-          visible={t.visible}
-          onDismiss={() => sonnerToast.dismiss(t.id)}
+          visible
+          onDismiss={() => sonnerToast.dismiss(toastId)}
         />
       ),
       { duration: Number.POSITIVE_INFINITY, id: `loading:${messages.loading}` },

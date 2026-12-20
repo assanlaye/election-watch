@@ -119,6 +119,7 @@ function AnnouncementCard({ item }: { item: Announcement }) {
 export default function AnnouncementsScreen() {
   const {
     data: { announcements },
+    awaitingElection,
     refresh,
   } = usePublicAppData();
   const { colors } = useThemeColors();
@@ -151,7 +152,22 @@ export default function AnnouncementsScreen() {
         </View>
 
         <View style={{ paddingHorizontal: 16, gap: 12 }}>
-          {sorted.length === 0 ? (
+          {awaitingElection ? (
+            <View
+              className="rounded-xl border p-6"
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              }}
+            >
+              <AppText
+                className="text-center text-base"
+                style={{ color: colors.mutedForeground }}
+              >
+                Loading announcements…
+              </AppText>
+            </View>
+          ) : sorted.length === 0 ? (
             <View
               className="rounded-xl border p-6"
               style={{

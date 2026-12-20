@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+
+import { AdminPageLoading } from "@/components/AdminPageLoading";
 import { ICON_STROKE } from "@/lib/iconography";
 import { useSearchParams } from "next/navigation";
 import {
@@ -28,6 +30,10 @@ import {
   type SidebarIconComponent,
 } from "@/components/icons/SidebarIcon";
 import { api } from "@/lib/adminClient";
+import {
+  readAdminViewCache,
+  writeAdminViewCache,
+} from "@/lib/adminViewCache";
 import { cn } from "@/lib/utils";
 import {
   TEAM_BLUE,
@@ -440,13 +446,26 @@ function ChartTooltipBox({
   );
 }
 
-export default function AdminResultsPage() {
+function AdminResultsPageInner() {
   const searchParams = useSearchParams();
   const electionIdFromUrl = searchParams.get("electionId");
 
-  const [elections, setElections] = useState<ElectionOption[]>([]);
-  const [electionId, setElectionId] = useState("");
-  const [data, setData] = useState<LiveResponse | null>(null);
+  const cachedElections =
+    readAdminViewCache<ElectionOption[]>("elections-options") ?? [];
+  const preferredElectionId =
+    electionIdFromUrl &&
+    cachedElections.some((el) => el.id === electionIdFromUrl)
+      ? electionIdFromUrl
+      : cachedElections[0]?.id || "";
+  const [elections, setElections] = useState<ElectionOption[]>(cachedElections);
+  const [electionId, setElectionId] = useState(preferredElectionId);
+  const [data, setData] = useState<LiveResponse | null>(() =>
+    preferredElectionId
+      ? readAdminViewCache<LiveResponse>(
+          `results:${preferredElectionId}:all`,
+        )
+      : null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [selectedPosition, setSelectedPosition] = useState("all");
   const [selectedStation, setSelectedStation] = useState("all");
@@ -454,9 +473,12 @@ export default function AdminResultsPage() {
   const [barsReady, setBarsReady] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     api<{ elections: ElectionOption[] }>("/api/admin/elections")
       .then((res) => {
+        if (cancelled) return;
         const list = res.elections;
+        writeAdminViewCache("elections-options", list);
         setElections(list);
         const preferred =
           electionIdFromUrl && list.some((el) => el.id === electionIdFromUrl)
@@ -464,7 +486,12 @@ export default function AdminResultsPage() {
             : list[0]?.id || "";
         setElectionId(preferred);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [electionIdFromUrl]);
 
   useEffect(() => {
@@ -474,14 +501,36 @@ export default function AdminResultsPage() {
 
   useEffect(() => {
     if (!electionId) return;
+    let cancelled = false;
+    const requestElectionId = electionId;
+    const requestStation = selectedStation;
+    const cacheKey = `results:${requestElectionId}:${requestStation}`;
+    const cached = readAdminViewCache<LiveResponse>(cacheKey);
     setError(null);
-    const params = new URLSearchParams({ electionId });
-    if (selectedStation !== "all") {
-      params.set("stationId", selectedStation);
+    if (cached && cached.election.id === requestElectionId) {
+      setData(cached);
+    } else {
+      setData((current) =>
+        current?.election.id === requestElectionId ? current : null,
+      );
+    }
+    const params = new URLSearchParams({ electionId: requestElectionId });
+    if (requestStation !== "all") {
+      params.set("stationId", requestStation);
     }
     api<LiveResponse>(`/api/admin/results/live?${params.toString()}`)
-      .then(setData)
-      .catch((e) => setError(e.message));
+      .then((res) => {
+        if (cancelled) return;
+        if (res.election.id !== requestElectionId) return;
+        writeAdminViewCache(cacheKey, res);
+        setData(res);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [electionId, selectedStation]);
 
   useEffect(() => {
@@ -1120,5 +1169,13 @@ export default function AdminResultsPage() {
         }
       `}</style>
     </div>
+  );
+}
+
+export default function AdminResultsPage() {
+  return (
+    <Suspense fallback={<AdminPageLoading label="Loading results…" />}>
+      <AdminResultsPageInner />
+    </Suspense>
   );
 }

@@ -112,13 +112,12 @@ export function FloatingLabelInput({
   );
 }
 
-/** RN Web-only — not in TextStyle typings. */
-const webInputReset = {
+/** RN Web-only outline reset. `outlineStyle: "solid"` with zero width is valid TextStyle. */
+const webInputReset: TextStyle = {
   outlineWidth: 0,
-  outlineStyle: "none",
+  outlineStyle: "solid",
   outlineColor: "transparent",
-  boxShadow: "none",
-} as TextStyle;
+};
 
 const styles = StyleSheet.create({
   field: {

@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: HERO_RADIUS,
   },
   heroScrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(8, 14, 28, 0.55)",
   },
   heroContent: {

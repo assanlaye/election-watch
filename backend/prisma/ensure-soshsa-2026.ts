@@ -3,13 +3,27 @@
  * Does NOT create an election — unit admins create races in the admin UI
  * once they have a candidate slate.
  *
+ * Requires IEC_SOSHSA_PASSWORD. Never overwrites an existing password.
+ *
  *   npx tsx prisma/ensure-soshsa-2026.ts
  */
 import bcrypt from "bcryptjs";
 
+import {
+  assertSafeAdminProvisioningTarget,
+  requireEnvPassword,
+  unitAdminProvisioningAllowed,
+} from "../src/lib/adminCredentials";
 import { prisma } from "../src/lib/prisma";
 
 async function main() {
+  assertSafeAdminProvisioningTarget();
+  if (!unitAdminProvisioningAllowed()) {
+    throw new Error(
+      "Development unit-admin provisioning is disabled in this environment",
+    );
+  }
+
   const unit = await prisma.organizationUnit.upsert({
     where: { code: "SoSHSA" },
     create: {
@@ -25,21 +39,22 @@ async function main() {
     },
   });
 
-  const passwordHash = await bcrypt.hash("soshsa123", 10);
-  const admin = await prisma.adminUser.upsert({
+  const existing = await prisma.adminUser.findUnique({
     where: { username: "soshsa" },
-    create: {
-      username: "soshsa",
-      passwordHash,
-      role: "unit_admin",
-      isActive: true,
-    },
-    update: {
-      passwordHash,
-      role: "unit_admin",
-      isActive: true,
-    },
   });
+  const admin =
+    existing ??
+    (await prisma.adminUser.create({
+      data: {
+        username: "soshsa",
+        passwordHash: await bcrypt.hash(
+          requireEnvPassword("IEC_SOSHSA_PASSWORD"),
+          10,
+        ),
+        role: "unit_admin",
+        isActive: true,
+      },
+    }));
 
   const existingAssignment = await prisma.adminAssignment.findFirst({
     where: { adminId: admin.id, unitId: unit.id },
@@ -93,7 +108,9 @@ async function main() {
     JSON.stringify(
       {
         unit: unit.code,
-        admin: "soshsa / soshsa123",
+        admin: existing
+          ? "soshsa (existing account left unchanged)"
+          : "soshsa (created from IEC_SOSHSA_PASSWORD)",
         election: "none (create in admin when candidates are ready)",
         removedEmptyShells: removed,
       },

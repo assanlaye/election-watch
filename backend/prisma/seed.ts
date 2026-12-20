@@ -2,6 +2,12 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { createHash } from "crypto";
 
+import {
+  assertSafeAdminProvisioningTarget,
+  optionalEnvPassword,
+  requireEnvPassword,
+  unitAdminProvisioningAllowed,
+} from "../src/lib/adminCredentials";
 import { seedPhotoFor } from "../src/lib/candidatePhotos";
 import {
   CANDIDATES_2025,
@@ -394,6 +400,8 @@ async function seedElection2025(
 }
 
 async function main() {
+  assertSafeAdminProvisioningTarget();
+
   await prisma.ballot.deleteMany();
   await prisma.resultsRelease.deleteMany();
   await prisma.auditLog.deleteMany();
@@ -406,10 +414,11 @@ async function main() {
   await prisma.organizationUnit.deleteMany();
   await prisma.adminUser.deleteMany();
 
-  const chairmanUser =
-    process.env.IEC_CHAIRMAN_USERNAME?.trim() || "admin";
-  const chairmanPass =
-    process.env.IEC_CHAIRMAN_PASSWORD?.trim() || "admin123";
+  const chairmanUser = process.env.IEC_CHAIRMAN_USERNAME?.trim();
+  if (!chairmanUser) {
+    throw new Error("IEC_CHAIRMAN_USERNAME is required");
+  }
+  const chairmanPass = requireEnvPassword("IEC_CHAIRMAN_PASSWORD");
 
   const utgsuUnit = await prisma.organizationUnit.create({
     data: {
@@ -458,58 +467,34 @@ async function main() {
     },
   });
 
-  const itcaAdmin = await prisma.adminUser.create({
-    data: {
-      username: "itca",
-      passwordHash: await bcrypt.hash("itca123", 10),
-      role: "unit_admin",
-    },
-  });
+  async function createUnitAdmin(
+    username: string,
+    passwordEnv: string,
+    unitId: string,
+  ) {
+    if (!unitAdminProvisioningAllowed()) return;
+    const password = optionalEnvPassword(passwordEnv);
+    if (!password) return;
+    const admin = await prisma.adminUser.create({
+      data: {
+        username,
+        passwordHash: await bcrypt.hash(password, 10),
+        role: "unit_admin",
+      },
+    });
+    await prisma.adminAssignment.create({
+      data: {
+        adminId: admin.id,
+        unitId,
+        role: "unit_admin",
+        isActive: true,
+      },
+    });
+  }
 
-  // ITCA admin is scoped to ITCA only — cannot manage UTGSU / ECOMANSA.
-  await prisma.adminAssignment.create({
-    data: {
-      adminId: itcaAdmin.id,
-      unitId: itcaUnit.id,
-      role: "unit_admin",
-      isActive: true,
-    },
-  });
-
-  const ecomansaAdmin = await prisma.adminUser.create({
-    data: {
-      username: "ecomansa",
-      passwordHash: await bcrypt.hash("ecomansa123", 10),
-      role: "unit_admin",
-    },
-  });
-
-  // ECOMANSA admin is scoped to ECOMANSA only — cannot manage UTGSU / ITCA.
-  await prisma.adminAssignment.create({
-    data: {
-      adminId: ecomansaAdmin.id,
-      unitId: ecomansaUnit.id,
-      role: "unit_admin",
-      isActive: true,
-    },
-  });
-
-  const soshsaAdmin = await prisma.adminUser.create({
-    data: {
-      username: "soshsa",
-      passwordHash: await bcrypt.hash("soshsa123", 10),
-      role: "unit_admin",
-    },
-  });
-
-  await prisma.adminAssignment.create({
-    data: {
-      adminId: soshsaAdmin.id,
-      unitId: soshsaUnit.id,
-      role: "unit_admin",
-      isActive: true,
-    },
-  });
+  await createUnitAdmin("itca", "IEC_ITCA_PASSWORD", itcaUnit.id);
+  await createUnitAdmin("ecomansa", "IEC_ECOMANSA_PASSWORD", ecomansaUnit.id);
+  await createUnitAdmin("soshsa", "IEC_SOSHSA_PASSWORD", soshsaUnit.id);
 
   const y2026 = await seedElection2026(chairman.username, utgsuUnit.id);
   const y2025 = await seedElection2025(
@@ -519,14 +504,9 @@ async function main() {
   );
 
   console.log("Seed complete — aligned with app snapshots.");
-  console.log(`  Chairman: ${chairmanUser} / ${chairmanPass}`);
-  console.log(`  ITCA admin: itca / itca123 (ITCA IEC only — separate from UTGSU)`);
-  console.log(
-    `  ECOMANSA admin: ecomansa / ecomansa123 (org only — create election in admin)`,
-  );
-  console.log(
-    `  SoSHSA admin: soshsa / soshsa123 (org only — create election in admin)`,
-  );
+  console.log(`  Chairman username: ${chairmanUser}`);
+  console.log("  Unit admins are created only when their password env vars are set.");
+  console.log("  Passwords are never written to logs.");
   console.log(
     `  UTGSU 2026: ${y2026.election.title} (${y2026.ballotCount} ballots, open/live)`,
   );

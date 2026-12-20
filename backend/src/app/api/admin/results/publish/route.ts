@@ -3,16 +3,11 @@ import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
-import {
-  findElectionForPublic,
-  hashSnapshot,
-  latestRelease,
-  loadBallots,
-  projectUserAppData,
-  tallyBallots,
-} from "@/lib/electionLogic";
 import { requireElectionAccess } from "@/lib/orgAccess";
-import { prisma } from "@/lib/prisma";
+import {
+  PublishRejected,
+  publishOfficialResults,
+} from "@/lib/publishResults";
 
 const schema = z
   .object({
@@ -26,17 +21,6 @@ const schema = z
   .refine((v) => Boolean(v.stationId) || v.all === true, {
     message: "Provide stationId or all: true",
   });
-
-function parseStationIds(json: string | null | undefined): string[] {
-  try {
-    const parsed = JSON.parse(json || "[]");
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -61,117 +45,54 @@ export async function POST(req: NextRequest) {
   if (access instanceof Response) return withCors(req, access);
   const { ctx: auth } = access;
 
-  const election = await findElectionForPublic({
-    electionId: parsed.data.electionId,
-    requireCandidates: false,
-  });
-  if (!election) {
+  if (!parsed.data.electionId) {
     return withCors(
       req,
-      Response.json({ error: "Election not found" }, { status: 404 }),
-    );
-  }
-  if (election.candidates.length < 1) {
-    return withCors(
-      req,
-      Response.json(
-        { error: "Add candidates before publishing results" },
-        { status: 400 },
-      ),
+      Response.json({ error: "electionId required" }, { status: 400 }),
     );
   }
 
-  const allStationIds = election.stations.map((s) => s.id);
-  let stationIds: string[];
+  try {
+    const published = await publishOfficialResults({
+      electionId: parsed.data.electionId,
+      publishedById: auth.userId,
+      mode: parsed.data.all ? "all" : "station",
+      stationId: parsed.data.stationId,
+      note: parsed.data.note,
+    });
 
-  if (parsed.data.all) {
-    stationIds = allStationIds;
-  } else {
-    const stationId = parsed.data.stationId!;
-    if (!allStationIds.includes(stationId)) {
+    await writeAudit({
+      actorId: auth.userId,
+      actorUsername: auth.session.username,
+      action: "results.publish",
+      entityType: "ResultsRelease",
+      entityId: published.release.id,
+      summary: `Published ${published.ballotCount} ballot(s) from ${published.stationIds.length} station(s)`,
+      after: {
+        ballotCount: published.ballotCount,
+        stationIds: published.stationIds,
+        snapshotHash: published.snapshotHash,
+      },
+      ip: clientIp(req.headers),
+    });
+
+    return withCors(
+      req,
+      Response.json({
+        release: published.release,
+        ballotCount: published.ballotCount,
+        stationIds: published.stationIds,
+        snapshotHash: published.snapshotHash,
+        data: published.snapshot,
+      }),
+    );
+  } catch (err) {
+    if (err instanceof PublishRejected) {
       return withCors(
         req,
-        Response.json({ error: "Unknown station id" }, { status: 400 }),
+        Response.json({ error: err.message }, { status: err.status }),
       );
     }
-
-    const prior =
-      election.resultsPublishedAt != null
-        ? await latestRelease(election.id)
-        : null;
-    const priorIds = prior ? parseStationIds(prior.stationIdsJson) : [];
-    stationIds = [...new Set([...priorIds, stationId])].filter((id) =>
-      allStationIds.includes(id),
-    );
+    throw err;
   }
-
-  const ballots = await loadBallots(election.id);
-  // Full station tallies — no ballot caps.
-  const tallies = tallyBallots(ballots, {
-    stationIds,
-    maxBallots: null,
-    perStationCaps: null,
-  });
-
-  const snapshot = projectUserAppData(election, tallies, { published: true });
-  const hash = hashSnapshot(snapshot);
-  const note =
-    parsed.data.note ??
-    (parsed.data.all
-      ? "Published all stations"
-      : `Published station ${parsed.data.stationId}`);
-
-  const release = await prisma.$transaction(async (tx) => {
-    const created = await tx.resultsRelease.create({
-      data: {
-        electionId: election.id,
-        publishedById: auth.userId,
-        stationIdsJson: JSON.stringify(stationIds),
-        maxBallots: null,
-        perStationCapsJson: "{}",
-        includedBallotIdsJson: JSON.stringify(tallies.includedBallotIds),
-        ballotCount: tallies.ballotCount,
-        snapshotJson: JSON.stringify(snapshot),
-        snapshotHash: hash,
-        note,
-      },
-    });
-
-    await tx.election.update({
-      where: { id: election.id },
-      data: {
-        resultsPublishedAt: new Date(),
-        resultsSnapshotJson: JSON.stringify(snapshot),
-        resultsSnapshotHash: hash,
-      },
-    });
-
-    return created;
-  });
-
-  await writeAudit({
-    actorId: auth.userId,
-    actorUsername: auth.session.username,
-    action: "results.publish",
-    entityType: "ResultsRelease",
-    entityId: release.id,
-    summary: `Published ${tallies.ballotCount} ballot(s) from ${stationIds.length} station(s)`,
-    after: {
-      ballotCount: tallies.ballotCount,
-      stationIds,
-      snapshotHash: hash,
-    },
-    ip: clientIp(req.headers),
-  });
-
-  return withCors(
-    req,
-    Response.json({
-      release,
-      ballotCount: tallies.ballotCount,
-      stationIds,
-      snapshotHash: hash,
-      data: snapshot,
-    }),
-  );
 }

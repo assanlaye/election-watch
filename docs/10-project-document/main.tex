@@ -1,0 +1,585 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=20mm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{listings}
+\usepackage{needspace}
+\usepackage{etoolbox}
+
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+\setstretch{1.12}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\pagestyle{plain}
+\captionsetup{font=small,labelfont=bf}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{3}
+
+\definecolor{EWnavy}{HTML}{1A2B4B}
+\definecolor{EWsoft}{HTML}{EEF2F7}
+\definecolor{EWhead}{HTML}{F4F7F5}
+\definecolor{EWline}{HTML}{C5CED6}
+\definecolor{EWaccent}{HTML}{1565C0}
+\definecolor{EWmute}{HTML}{5A6577}
+
+\titleformat{\section}{\sffamily\Large\bfseries\color{black}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{black}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{black}}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.25em}{0.7em}
+\pretocmd{\section}{\needspace{14\baselineskip}}{}{}
+\pretocmd{\subsection}{\needspace{5\baselineskip}}{}{}
+
+\arrayrulecolor{EWline}
+\setlength{\arrayrulewidth}{0.45pt}
+\renewcommand{\arraystretch}{1.16}
+
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=EWaccent,citecolor=black,pdfborder={0 0 0}}
+\DeclareRobustCommand{\src}[1]{\nolinkurl{#1}}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,rulecolor=\color{EWline},backgroundcolor=\color{EWhead},columns=fullflexible}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{4mm}
+\IfFileExists{figures/utg-logo.png}{\includegraphics[height=24mm]{figures/utg-logo.png}\\[4mm]}{}
+{\large University of The Gambia}\\[1mm]
+{\large School of Information Technology and Communication}\\[1mm]
+{\large Department of Computer Science}\\[14mm]
+{\sffamily\LARGE\bfseries Election Watch}\\[3mm]
+{\Large Technical Documentation}\\[2mm]
+{\large Software design, interfaces, data and runtime behaviour}\\[8mm]
+\vfill
+\begin{tabular}{@{}ll@{}}
+Prepared by & Alassan Saine \\[3pt]
+Matriculation number & 22226129 \\[3pt]
+Supervisor & Mr.\ Abdourahman Baldeh \\[3pt]
+Course & ICT 408 Final Project \\
+\end{tabular}
+\par\vspace{8mm}
+{\color{EWmute}December 2026}
+\vspace*{6mm}
+\end{titlepage}
+\setcounter{page}{1}
+
+\section{Document control}
+
+\begin{tabularx}{\textwidth}{|l|X|}
+\hline
+\rowcolor{EWhead}\textbf{Item} & \textbf{Value} \\
+\hline
+Title & Election Watch technical documentation \\
+\hline
+Date & December 2026 \\
+\hline
+Repository & \url{https://github.com/assanlaye/election-watch} \\
+\hline
+Audience & Developers, examiners and operators who need the implemented design \\
+\hline
+Basis & Source code, Prisma schema and environment examples \\
+\hline
+Out of scope & User-interface screenshots, marketing copy, and claims that are not present in the code \\
+\hline
+Structure & Overview, architecture, components, data, interfaces, behaviour, configuration, verification \\
+\hline
+\end{tabularx}
+
+The structure follows software design-description practice: identify the system, describe the architecture and data, then specify interfaces and component behaviour. Installation and verification are included so the documented system can be run and checked.
+
+\section{System overview}
+
+Election Watch is a campus election system. It stores one election record in PostgreSQL and exposes that record through a Next.js API. Three clients use the system:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item the Expo student client in \src{app/}, delivered as a progressive web application and as an Android build;
+  \item the IEC administration console in \src{backend/src/app/admin/};
+  \item the marketing site in \src{web/}.
+\end{itemize}
+
+The API and the administration console run in the same Next.js process. The marketing site is a separate Next.js application. Shared TypeScript modules in \src{shared/} define home associations, party rules and casting checks used by more than one package.
+
+A new election is created in \texttt{draft} with roster gating enabled. Voting is accepted only while the election is \texttt{open} and \texttt{closesAt} is still in the future. Official results are published only after the election is \texttt{closed}.
+
+\section{Architecture}
+
+\subsection{Runtime layout}
+
+\begin{table}[H]
+\centering
+\caption{Runtime components}
+\begin{tabularx}{\textwidth}{|l|l|X|}
+\hline
+\rowcolor{EWhead}\textbf{Component} & \textbf{Local port} & \textbf{Responsibility} \\
+\hline
+Student client & 8081 & Clerk sign-in, election display, ballot submission, result display \\
+\hline
+API and admin & 4000 & Authentication, election rules, persistence, IEC console \\
+\hline
+Marketing site & 3000 & Product pages, waitlist, Android download \\
+\hline
+PostgreSQL & --- & Election, ballot, roster and audit records \\
+\hline
+Clerk & --- & Student email one-time-code authentication \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw=EWnavy, fill=EWsoft, rounded corners=2pt, align=center, inner sep=5pt, minimum width=30mm, minimum height=11mm},
+  cloud/.style={draw=EWnavy, fill=white, rounded corners=2pt, align=center, inner sep=5pt, minimum width=26mm, minimum height=11mm},
+  db/.style={draw=EWnavy, fill=white, cylinder, shape border rotate=90, aspect=0.28, minimum height=12mm, minimum width=24mm, align=center},
+  arr/.style={-{Latex}, thick, EWnavy},
+  lbl/.style={font=\sffamily\scriptsize, text=EWnavy, fill=white, inner sep=1pt}
+]
+\node[box] (app) at (0,2.35) {Student client\\app/};
+\node[box] (admin) at (4.4,2.35) {Admin console\\/admin};
+\node[box] (web) at (8.8,2.35) {Marketing site\\web/};
+\node[cloud] (clerk) at (0,0.55) {Clerk};
+\node[box] (api) at (4.4,0.55) {Next.js API};
+\node[db] (pg) at (4.4,-1.25) {PostgreSQL};
+\draw[arr] (app.south) -- node[lbl, left]{sign-in} (clerk.north);
+\draw[arr] (clerk.east) -- node[lbl, above]{verify} (api.west);
+\draw[arr] (app.south east) -- node[lbl, above right]{HTTPS} (api.north west);
+\draw[arr] (admin.south) -- node[lbl, right]{JWT} (api.north);
+\draw[arr] (api.south) -- (pg.north);
+\end{tikzpicture}
+\caption{Runtime architecture. The marketing site does not write election ballots.}
+\end{figure}
+
+The student client sends a Clerk session to the API. The API resolves a verified \texttt{@utg.edu.gm} address before voter routes proceed. The administration console sends an HS256 JSON Web Token. The API reads and writes PostgreSQL through Prisma.
+
+On the production student host, the progressive web application calls same-origin \texttt{/api}. Local Expo uses \texttt{EXPO\_PUBLIC\_API\_BASE\_URL}.
+
+\subsection{Repository layout}
+
+\begin{table}[H]
+\centering
+\caption{Source layout}
+\begin{tabularx}{\textwidth}{|l|X|}
+\hline
+\rowcolor{EWhead}\textbf{Path} & \textbf{Contents} \\
+\hline
+\src{app/} & Expo Router student client, Zustand public store, Clerk provider \\
+\hline
+\src{backend/src/app/api/} & HTTP route handlers \\
+\hline
+\src{backend/src/app/admin/} & IEC console pages \\
+\hline
+\src{backend/src/lib/} & Authentication, voter identity, publication, cache, roster parsing \\
+\hline
+\src{backend/prisma/schema.prisma} & Persistent model \\
+\hline
+\src{shared/} & Home associations, positions, party rules, casting window \\
+\hline
+\src{web/} & Marketing site, waitlist API, APK download \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Component design}
+
+\subsection{Student client}
+
+The student client is Expo 57 with Expo Router. Public election data is loaded into \src{app/src/store/publicStore.ts} and refreshed by \src{app/src/hooks/usePublicAppData.ts}. The main routes are sign-in, onboarding, home, candidates, parties, results, announcements and the vote flow.
+
+The vote flow collects a home association, and for ITCA a programme, then presents contested seats. \src{app/src/app/vote/ballot.tsx} omits candidates marked \texttt{unopposed}. Ballot submission posts selections to \texttt{POST /api/voter/ballots}. The client does not decide eligibility.
+
+\subsection{API and administration console}
+
+Route handlers live under \src{backend/src/app/api/}. Mutating handlers validate input with Zod, apply CORS, and return JSON errors. Administration pages use the same process and call the admin API with the officer token.
+
+Console pages cover the dashboard, elections, launch review, candidates, parties, stations, announcements, live results, publication and audit. \src{backend/src/app/admin/submissions/page.tsx} remains in the tree, but the submission API returns HTTP 410.
+
+\subsection{Marketing site}
+
+\src{web/} is a separate Next.js 15 application. \texttt{POST /api/waitlist} stores a waitlist entry. \texttt{/download} serves the Android package from Cloudflare R2 when the \texttt{R2\_*} variables are set. The marketing site is not the ballot store.
+
+\subsection{Shared rules}
+
+\begin{table}[H]
+\centering
+\caption{Shared modules}
+\begin{tabularx}{\textwidth}{|l|X|}
+\hline
+\rowcolor{EWhead}\textbf{Module} & \textbf{Rule} \\
+\hline
+\src{shared/access.ts} & A student may vote in UTGSU and in the confirmed home association. Voting is open only when status is \texttt{open} and \texttt{closesAt} is in the future. \\
+\hline
+\src{shared/homeAssociations.ts} & Maps a home association to a UTGSU campus station. ITCA maps to \texttt{SITC}. \\
+\hline
+\src{shared/positions.ts} & Canonical seat names and the seats allowed for each union. \\
+\hline
+\src{shared/partyRules.ts} & Default parties by election family. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Data design}
+
+\subsection{Entities}
+
+The Prisma schema uses PostgreSQL. The election record owns candidates, parties, stations, ballots, eligible voters, announcements and result releases.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  ent/.style={draw=EWnavy, fill=EWsoft, rounded corners=2pt, align=center, inner sep=4pt, minimum width=32mm, minimum height=10mm},
+  link/.style={-{Latex}, EWnavy, thick}
+]
+\node[ent] (org) at (0,3.05) {\textbf{Organisation unit}};
+\node[ent] (asg) at (0,1.75) {\textbf{Officer assignment}};
+\node[ent] (admin) at (0,0.45) {\textbf{Officer account}};
+\node[ent] (el) at (0,-1.05) {\textbf{Election}\\draft, open, closed};
+\node[ent] (ev) at (5.4,1.4) {\textbf{Eligible voter}};
+\node[ent] (camp) at (5.4,0.15) {\textbf{Party}};
+\node[ent] (cand) at (5.4,-1.1) {\textbf{Candidate}};
+\node[ent] (st) at (5.4,-2.35) {\textbf{Polling station}};
+\node[ent] (rel) at (5.4,-3.6) {\textbf{Published result}};
+\node[ent] (bal) at (9.8,-2.35) {\textbf{Ballot}};
+\draw[link] (org.south) -- (asg.north);
+\draw[link] (admin.north) -- (asg.south);
+\draw[link] (org.west) -- ++(-0.7,0) |- (el.west);
+\draw[link] (el.east) -- ++(0.55,0) coordinate (spine);
+\draw[EWnavy, thick] (spine |- ev.west) -- (spine |- rel.west);
+\draw[link] (spine |- ev.west) -- (ev.west);
+\draw[link] (spine |- camp.west) -- (camp.west);
+\draw[link] (spine |- cand.west) -- (cand.west);
+\draw[link] (spine |- st.west) -- (st.west);
+\draw[link] (spine |- rel.west) -- (rel.west);
+\draw[link] (st.east) -- (bal.west);
+\draw[link] (spine |- rel.west) -- ++(0,-0.55) -| (bal.south);
+\end{tikzpicture}
+\caption{Principal relationships in \src{backend/prisma/schema.prisma}.}
+\end{figure}
+
+An officer assignment binds an officer account to an organisation unit. It does not point at an election. Election access is decided by matching the election unit to the officer's assigned unit codes.
+
+\subsection{Data dictionary}
+
+{\small
+\begin{longtable}{|p{62mm}|p{28mm}|p{62mm}|}
+\hline
+\rowcolor{EWhead}\textbf{Field} & \textbf{Type} & \textbf{Meaning} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{EWhead}\textbf{Field} & \textbf{Type} & \textbf{Meaning} \\
+\hline
+\endhead
+\src{OrganizationUnit.code} & String, unique & Unit code such as UTGSU or ITCA \\
+\hline
+\src{AdminUser.passwordHash} & String & bcrypt hash of the officer password \\
+\hline
+\src{AdminAssignment} & Relation & Active unit scope for an officer \\
+\hline
+\src{Election.status} & draft, open, closed & Voting lifecycle \\
+\hline
+\src{Election.closesAt} & DateTime & Voting end time \\
+\hline
+\src{Election.requiresEligibleVoters} & Boolean & Roster gate. The schema default is false. The create route sets true. \\
+\hline
+\src{Election.showLiveResultsToPublic} & Boolean & Allows student tallies before publication \\
+\hline
+\src{Election.resultsPublishedAt} & DateTime & Set when official results are released \\
+\hline
+\src{Election.resultsSnapshotHash} & String & SHA-256 of the published snapshot \\
+\hline
+\src{EligibleVoter.matNumber} & String & Eight-digit matriculation number \\
+\hline
+\src{Candidate.unopposed} & Boolean & Directory flag. The student ballot screen skips these candidates. \\
+\hline
+\src{Ballot.voterKeyHash} & String & SHA-256 of the verified voter key \\
+\hline
+\src{Ballot.selectionsJson} & String & Map of position to candidate identifier \\
+\hline
+\src{ResultsRelease.stationIdsJson} & String & Stations included in a release \\
+\hline
+\src{AuditLog} & Record & Actor, action, entity, summary, optional before and after JSON \\
+\hline
+\end{longtable}
+}
+
+Constraints that the application relies on:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \texttt{Election} is unique on \texttt{title} and \texttt{year}.
+  \item \texttt{EligibleVoter} is unique on \texttt{electionId} and \texttt{matNumber}.
+  \item \texttt{Ballot} is unique on \texttt{electionId} and \texttt{voterKeyHash}.
+  \item \texttt{PollingStation} is unique on \texttt{electionId} and \texttt{name}.
+\end{itemize}
+
+\section{Authentication and access control}
+
+\subsection{Student identity}
+
+Voter routes call \src{requireVerifiedVoter} in \src{backend/src/lib/voterIdentity.ts}. The function verifies the Clerk session, then loads the Clerk user and requires a verified \texttt{@utg.edu.gm} address. The matriculation number is taken from that address when it matches the UTG pattern. Client-supplied matriculation numbers and voter keys are ignored.
+
+The stored voter key is \texttt{mat:} followed by the matriculation number when that number is present, otherwise \texttt{email:} followed by the address. The ballot row stores the SHA-256 hash of that key. Duplicate detection also checks hashes of the Clerk user identifier and the matriculation key, so an earlier ballot remains blocking after the identity bind.
+
+\subsection{Officer identity}
+
+\texttt{POST /api/auth/login} accepts a username and password. The password is compared with bcrypt. A successful login returns an HS256 JWT with a twelve-hour expiry. The token carries the officer identifier, username and role.
+
+Admin routes call \src{requireAdminContext}. The token is verified, the account is reloaded, and active assignments are loaded. An officer with no active assignment receives HTTP 403. \src{isUniversityAdmin} always returns false, so a chairman role does not grant cross-unit election access.
+
+\subsection{Request controls}
+
+CORS allows the configured origins and a fixed set of local and production student origins. Login is limited to 20 attempts per IP per minute. Ballot submission is limited to 30 attempts per IP per minute. The limiter stores counters in process memory.
+
+\section{Election processing}
+
+\subsection{Lifecycle}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  st/.style={draw=EWnavy, fill=EWsoft, rounded corners=3pt, align=center, minimum width=24mm, minimum height=9mm},
+  arr/.style={-{Latex}, thick, EWnavy}
+]
+\node[st] (d) {draft};
+\node[st, right=18mm of d] (o) {open};
+\node[st, right=18mm of o] (c) {closed};
+\node[st, right=18mm of c] (p) {published};
+\draw[arr] (d) -- node[above, font=\scriptsize]{start} (o);
+\draw[arr] (o) -- node[above, font=\scriptsize]{close} (c);
+\draw[arr] (c) -- node[above, font=\scriptsize]{publish} (p);
+\draw[arr] (c.south) -- ++(0,-8mm) -| node[pos=0.25, below, font=\scriptsize]{reopen if end time remains} (o.south);
+\end{tikzpicture}
+\caption{Status transitions implemented by \src{assertElectionStatusTransition} and the publication routes.}
+\end{figure}
+
+Allowed status changes are draft to open, open to closed, and closed to open. A published election cannot return to draft or open. A draft cannot move directly to closed. Reopening also requires a future \texttt{closesAt}.
+
+\subsection{Draft setup}
+
+\texttt{POST /api/admin/elections} creates a draft, sets \texttt{requiresEligibleVoters} to true, creates a default station named after the election type, and creates the default party camps for that family.
+
+Roster upload accepts matriculation numbers from JSON, CSV, or a workbook. The parser looks for a \texttt{MAT} column and keeps eight-digit values. Upload replaces the previous roster and is refused after the election leaves draft. Candidate, party and end-time changes use the same draft lock.
+
+Start requires at least one candidate, a stored end time in the future, and a non-empty roster when gating is required.
+
+\subsection{Ballot acceptance}
+
+\texttt{POST /api/voter/ballots} applies the following checks in order:
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item rate limit and request schema;
+  \item verified student identity;
+  \item election exists and status is \texttt{open};
+  \item results are not already published;
+  \item the election has candidates;
+  \item \src{canCastForElectionType} accepts the election type for the supplied home association;
+  \item \texttt{closesAt} has not passed;
+  \item roster membership, when the election requires eligible voters;
+  \item no existing ballot for the verified identity;
+  \item station resolution;
+  \item every required seat has a valid candidate selection.
+\end{enumerate}
+
+Station resolution is type-specific. A UTGSU ballot requires a home association and stores the mapped campus station. An ITCA ballot requires a programme station. Other association ballots use the union station.
+
+The insert runs in a transaction and rechecks for an existing ballot. The unique constraint on election and voter-key hash is the final duplicate guard. A second cast returns HTTP 409.
+
+\texttt{GET /api/voter/ballots} returns a participation receipt. It does not return selections.
+
+\subsection{Result visibility and publication}
+
+\texttt{shouldRevealVotesToPublic} returns true when \texttt{resultsPublishedAt} is set. It also returns true when live public counts are enabled and the election is open or closed. Otherwise the public projection withholds vote totals.
+
+Officers read live tallies from the admin live-results route. Students read the public app-data route. That route caches the public bundle for eight seconds, supports ETag, and returns HTTP 304 when the validator matches. Concurrent cache misses for the same key share one loader.
+
+Publication calls \src{publishOfficialResults}. The election must be closed. The function locks the election row, writes a \texttt{ResultsRelease}, stores the snapshot and hash, and sets \texttt{resultsPublishedAt}. A later publish may add stations that were not in the previous release. It cannot overwrite a completed release. \texttt{POST /api/admin/results/unpublish} returns HTTP 403. A published election cannot be deleted.
+
+\section{Interface specification}
+
+Local API base: \texttt{http://localhost:4000}. Admin routes require a bearer token unless noted.
+
+{\small
+\begin{longtable}{|p{78mm}|p{28mm}|p{46mm}|}
+\hline
+\rowcolor{EWhead}\textbf{Route} & \textbf{Auth} & \textbf{Purpose} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{EWhead}\textbf{Route} & \textbf{Auth} & \textbf{Purpose} \\
+\hline
+\endhead
+\texttt{POST /api/auth/login} & Password & Issue an officer JWT \\
+\hline
+\texttt{GET /api/auth/me} & JWT & Return the officer session \\
+\hline
+\texttt{GET /api/public/app-data} & None & Student election bundle and permitted results \\
+\hline
+\texttt{GET /api/public/elections} & None & Public election list \\
+\hline
+\texttt{GET /api/public/eligible-elections} & None & Open elections for a supplied \texttt{homeUnit} \\
+\hline
+\texttt{GET /api/public/voter-eligibility} & Clerk & Roster check for the signed-in student \\
+\hline
+\texttt{POST /api/voter/ballots} & Clerk & Cast one ballot \\
+\hline
+\texttt{GET /api/voter/ballots} & Clerk & Participation receipt \\
+\hline
+\texttt{GET/POST /api/admin/elections} & JWT & List or create elections \\
+\hline
+\texttt{GET/PATCH/DELETE /api/admin/elections/:id} & JWT & Read, update or delete a draft election \\
+\hline
+\texttt{GET/POST /api/admin/elections/:id/voters} & JWT & Read or replace a draft roster \\
+\hline
+\texttt{PATCH /api/admin/elections/:id/status} & JWT & Start, close or reopen \\
+\hline
+\texttt{GET/POST /api/admin/candidates} & JWT & List or create candidates \\
+\hline
+\texttt{GET/POST /api/admin/camps} & JWT & List or create parties \\
+\hline
+\texttt{GET /api/admin/results/live} & JWT & IEC live tallies \\
+\hline
+\texttt{POST /api/admin/results/publish} & JWT & Publish closed results \\
+\hline
+\texttt{POST /api/admin/elections/:id/publish} & JWT & Publish closed results for one election \\
+\hline
+\texttt{POST /api/admin/results/unpublish} & JWT & Refused with HTTP 403 \\
+\hline
+\texttt{GET /api/admin/audit-logs} & JWT & Audit history \\
+\hline
+\texttt{/api/admin/submissions*} & --- & Retired; HTTP 410 \\
+\hline
+\end{longtable}
+}
+
+Media routes serve candidate photographs, banners, manifestos and party logos separately from the main public bundle.
+
+\needspace{14\baselineskip}
+Common ballot responses:
+
+\begin{table}[H]
+\centering
+\caption{Selected ballot outcomes}
+\begin{tabularx}{\textwidth}{|l|X|}
+\hline
+\rowcolor{EWhead}\textbf{Status} & \textbf{Condition} \\
+\hline
+400 & Invalid body, incomplete ballot, or missing home association or ITCA programme \\
+\hline
+401 & Missing or invalid Clerk session \\
+\hline
+403 & Unverified UTG email, roster failure, closed race, expired window, or wrong unit \\
+\hline
+409 & A ballot already exists for this voter and election \\
+\hline
+429 & Rate limit exceeded \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Configuration and local operation}
+
+\subsection{Prerequisites}
+
+Node.js 20 or later, PostgreSQL, and a Clerk project for student sign-in.
+
+\subsection{API and administration console}
+
+Copy \src{backend/.env.example} to \src{backend/.env}. Set \texttt{DATABASE\_URL}, \texttt{JWT\_SECRET}, \texttt{CLERK\_SECRET\_KEY}, and the seed officer credentials. Then install, apply the schema, and start the server on port 4000.
+
+\begin{lstlisting}
+cd backend
+npm install
+npx prisma db push
+npm run db:seed
+npm run dev
+\end{lstlisting}
+
+\texttt{JWT\_SECRET} must be present, at least 32 bytes, and not a known default. The seed deletes election rows in the target database and is for a disposable local database only. Officer accounts can be created or rotated with \texttt{npm run admin:provision}. A non-local write requires \texttt{ALLOW\_REMOTE\_DB\_WRITE=1}.
+
+\subsection{Student client}
+
+Set \texttt{EXPO\_PUBLIC\_API\_BASE\_URL} and \texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY}, then start Expo. A physical device must use a reachable LAN address.
+
+\subsection{Marketing site}
+
+Copy \src{web/.env.example} to \src{web/.env.local} and start the site on port 3000. Waitlist storage needs \texttt{DATABASE\_URL}. APK download needs the R2 variables.
+
+\begin{table}[H]
+\centering
+\caption{Principal environment variables}
+\begin{tabularx}{\textwidth}{|l|l|X|}
+\hline
+\rowcolor{EWhead}\textbf{Variable} & \textbf{Package} & \textbf{Purpose} \\
+\hline
+\texttt{DATABASE\_URL} & backend, web & PostgreSQL connection \\
+\hline
+\texttt{JWT\_SECRET} & backend & Officer token signing \\
+\hline
+\texttt{CLERK\_SECRET\_KEY} & backend & Student session verification \\
+\hline
+\texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY} & app & Clerk client \\
+\hline
+\texttt{EXPO\_PUBLIC\_API\_BASE\_URL} & app & API origin \\
+\hline
+\texttt{CORS\_ORIGINS} & backend & Additional browser origins \\
+\hline
+\texttt{VAPID\_*} & backend & Web Push for the student PWA \\
+\hline
+\texttt{R2\_*} & web & Android package storage \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Verification}
+
+From \src{backend/}, \texttt{npm run typecheck} checks the backend TypeScript build. The local start procedure in Section 9 runs the API, the student client and the marketing site.
+
+\section{Implementation notes}
+
+The following points are part of the current source and affect how the system should be read:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item The schema comment on \texttt{requiresEligibleVoters} still describes a default of false. New elections are created with the flag set to true.
+  \item Rows created before that create-route rule may still have roster gating off.
+  \item The ballot request sends \texttt{homeUnit} from the client. The server checks that value against the election type. It does not load the home association from a stored student profile.
+  \item The student ballot screen skips unopposed candidates. The ballot route builds required seats from candidate positions and does not read the \texttt{unopposed} field.
+  \item A ballot row stores the selections and a SHA-256 hash of the voter key.
+  \item Rate limiting and the public-data cache keep their state in the running API process.
+  \item An officer session is an HS256 JWT with a twelve-hour expiry.
+\end{itemize}
+
+\section{References}
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item \url{https://github.com/assanlaye/election-watch}, source repository.
+  \item \src{README.md}, repository overview and local start procedure.
+  \item \src{backend/prisma/schema.prisma}, persistent model.
+  \item \src{backend/src/app/api/}, HTTP interfaces.
+  \item Identity, unit scope and publication: \src{backend/src/lib/voterIdentity.ts}, \src{backend/src/lib/orgAccess.ts}, \src{backend/src/lib/publishResults.ts}.
+  \item \src{shared/access.ts} and \src{shared/homeAssociations.ts}, casting and station mapping.
+  \item IEEE Std 1016-2009, software design description content: architecture, data, interfaces and component behaviour.
+  \item Write the Docs, ``How to write software documentation'', documentation organised around system purpose, setup and reference rather than narrative commentary.
+\end{enumerate}
+
+\end{document}

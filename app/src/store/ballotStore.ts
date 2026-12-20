@@ -14,6 +14,7 @@ import { canCastForElectionType } from "@/lib/electionAccess";
 import { getIsOnline } from "@/lib/network";
 import { syncPushHomeUnit } from "@/lib/push";
 import {
+  bindBallotStorageAccount,
   clearBallotCast,
   clearBallotDraft,
   clearCastFlags,
@@ -85,7 +86,10 @@ type BallotStore = {
   submitting: boolean;
   submitError: string | null;
   /** Optional Clerk homeUnit restores association when device cache is empty. */
-  hydrate: (clerkHome?: string | null) => Promise<void>;
+  hydrate: (
+    clerkHome?: string | null,
+    clerkUserId?: string | null,
+  ) => Promise<void>;
   reset: () => void;
   setTargetElectionType: (type: string | null) => void;
   setStation: (station: string, homeUnit: string) => void;
@@ -135,7 +139,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   submitting: false,
   submitError: null,
 
-  hydrate: async (clerkHome?: string | null) => {
+  hydrate: async (clerkHome?: string | null, clerkUserId?: string | null) => {
+    bindBallotStorageAccount(clerkUserId);
     const [cast, localHome, selections, draft, localProgram] =
       await Promise.all([
         getBallotCast(),
@@ -182,7 +187,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     });
   },
 
-  reset: () =>
+  reset: () => {
+    bindBallotStorageAccount(null);
     set({
       ...initial,
       // Association is permanent — never wipe it when resetting a ballot draft.
@@ -193,7 +199,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       targetElectionType: get().targetElectionType,
       phase: "ballot",
       submitError: null,
-    }),
+    });
+  },
 
   setTargetElectionType: (type) => {
     const next = type?.trim() ? type.trim() : null;
@@ -363,7 +370,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   backToBallot: () => set({ phase: "ballot" }),
 
-  submit: async (voterKey, stationNameOverride?: string, opts) => {
+  submit: async (voterKey, stationNameOverride, opts) => {
     if (get().cast) {
       set({
         submitError: "You have already cast a ballot for this election.",
@@ -414,10 +421,11 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
             electionType ||
             get().pollingStation ||
             homeUnit;
-    if (!voterKey) {
+    if (!opts?.accessToken) {
       set({ submitError: "Sign in is required to cast a ballot." });
       return;
     }
+    void voterKey;
 
     const online = await getIsOnline();
     if (!online) {
@@ -472,15 +480,15 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     matNumber,
     accessToken,
   }) => {
-    if (!electionId || !voterKey) return;
+    if (!electionId || !accessToken) return;
+    void voterKey;
+    void matNumber;
     try {
       const online = await getIsOnline();
       if (!online) return;
 
       const mine = await fetchMyBallot({
         electionId,
-        voterKey,
-        matNumber,
         accessToken,
       });
 
@@ -501,11 +509,18 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         return;
       }
 
-      await setBallotSelections(mine.selections);
+      const localSelections = await getBallotSelections();
+      const restored =
+        Object.keys(localSelections).length > 0
+          ? localSelections
+          : get().selections;
+      if (Object.keys(restored).length > 0) {
+        await setBallotSelections(restored);
+      }
       await setBallotCast();
       set({
         cast: true,
-        selections: mine.selections,
+        selections: restored,
         phase: "done",
       });
     } catch {

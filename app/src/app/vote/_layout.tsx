@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useAuth } from "@clerk/expo";
+import { bindBallotStorageAccount } from "@/lib/storage";
 
 import { BrandColors } from "@/constants/themeColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
@@ -10,7 +11,7 @@ import { useBallotStore } from "@/store/ballotStore";
 
 export default function VoteLayout() {
   const { colors } = useThemeColors();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const router = useRouter();
   const segments = useSegments();
   const isOnline = useIsOnline();
@@ -18,12 +19,15 @@ export default function VoteLayout() {
   const hydrated = useBallotStore((s) => s.hydrated);
 
   /** Association setup after onboarding is public; casting still requires sign-in. */
+  const routeSegments: readonly string[] = segments;
   const onBallot =
-    segments.includes("ballot") || segments.includes("program");
+    routeSegments.includes("ballot") || routeSegments.includes("program");
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    if (!isLoaded) return;
+    bindBallotStorageAccount(isSignedIn ? userId : null);
+    void hydrate(null, isSignedIn ? userId : null);
+  }, [hydrate, isLoaded, isSignedIn, userId]);
 
   useEffect(() => {
     if (isLoaded && !isSignedIn && onBallot) {

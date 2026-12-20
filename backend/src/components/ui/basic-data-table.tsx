@@ -77,6 +77,9 @@ export function DataTable<T extends Record<string, unknown>>({
     direction: "asc" | "desc";
   }>({ key: null, direction: "asc" });
   const [currentPage, setCurrentPage] = useState(1);
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
+    {},
+  );
   const [internalSelection, setInternalSelection] = useState<Set<string>>(
     () => new Set(),
   );
@@ -111,8 +114,21 @@ export function DataTable<T extends Record<string, unknown>>({
       );
     }
 
+    const activeFilters = Object.entries(columnFilters).filter(
+      ([, value]) => value.trim().length > 0,
+    );
+    if (activeFilters.length > 0) {
+      filtered = filtered.filter((row) =>
+        activeFilters.every(([key, value]) =>
+          String(row[key] ?? "")
+            .toLowerCase()
+            .includes(value.trim().toLowerCase()),
+        ),
+      );
+    }
+
     return filtered;
-  }, [data, search, columns]);
+  }, [data, search, columns, columnFilters]);
 
   const sortedData = useMemo(() => {
     if (!sortConfig.key) return filteredData;

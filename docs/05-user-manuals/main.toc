@@ -1,21 +1,30 @@
-\contentsline {section}{\numberline {1}What is Election Watch?}{2}{section.1}%
-\contentsline {section}{\numberline {2}For election officers}{2}{section.2}%
-\contentsline {subsection}{\numberline {2.1}Signing in}{2}{subsection.2.1}%
-\contentsline {subsection}{\numberline {2.2}Finding your way around}{3}{subsection.2.2}%
-\contentsline {subsection}{\numberline {2.3}Dashboard}{3}{subsection.2.3}%
-\contentsline {subsection}{\numberline {2.4}Setting up an election}{3}{subsection.2.4}%
-\contentsline {subsection}{\numberline {2.5}Adding parties}{4}{subsection.2.5}%
-\contentsline {subsection}{\numberline {2.6}Adding candidates}{4}{subsection.2.6}%
-\contentsline {subsection}{\numberline {2.7}Sending announcements}{4}{subsection.2.7}%
-\contentsline {subsection}{\numberline {2.8}Watching results during voting}{5}{subsection.2.8}%
-\contentsline {subsection}{\numberline {2.9}Publishing results to students}{5}{subsection.2.9}%
-\contentsline {subsection}{\numberline {2.10}Checklist for election day}{5}{subsection.2.10}%
-\contentsline {subsection}{\numberline {2.11}Note about paper ballots}{6}{subsection.2.11}%
-\contentsline {section}{\numberline {3}For students}{6}{section.3}%
-\contentsline {subsection}{\numberline {3.1}Opening the app}{6}{subsection.3.1}%
-\contentsline {subsection}{\numberline {3.2}Signing in}{6}{subsection.3.2}%
-\contentsline {subsection}{\numberline {3.3}Choosing your home association}{6}{subsection.3.3}%
-\contentsline {subsection}{\numberline {3.4}Browsing the app}{7}{subsection.3.4}%
-\contentsline {subsection}{\numberline {3.5}How to vote}{11}{subsection.3.5}%
-\contentsline {subsection}{\numberline {3.6}After you vote}{13}{subsection.3.6}%
-\contentsline {subsection}{\numberline {3.7}If something goes wrong}{13}{subsection.3.7}%
+\contentsline {section}{\numberline {1}What this system is}{3}{section.1}%
+\contentsline {section}{\numberline {2}For the IEC}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Signing in}{3}{subsection.2.1}%
+\contentsline {subsubsection}{\numberline {2.1.1}IEC accounts}{4}{subsubsection.2.1.1}%
+\contentsline {subsection}{\numberline {2.2}The left menu}{4}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Create an election}{5}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Parties}{5}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Candidates}{6}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Launching an election}{7}{subsection.2.6}%
+\contentsline {subsubsection}{\numberline {2.6.1}Roster}{8}{subsubsection.2.6.1}%
+\contentsline {subsubsection}{\numberline {2.6.2}Confirm}{8}{subsubsection.2.6.2}%
+\contentsline {subsubsection}{\numberline {2.6.3}Review}{8}{subsubsection.2.6.3}%
+\contentsline {subsubsection}{\numberline {2.6.4}Start}{9}{subsubsection.2.6.4}%
+\contentsline {subsection}{\numberline {2.7}Announcements}{9}{subsection.2.7}%
+\contentsline {subsection}{\numberline {2.8}Audit logs}{10}{subsection.2.8}%
+\contentsline {subsection}{\numberline {2.9}Results for the IEC}{11}{subsection.2.9}%
+\contentsline {subsection}{\numberline {2.10}Publishing results to students}{11}{subsection.2.10}%
+\contentsline {subsection}{\numberline {2.11}Election-day checklist}{12}{subsection.2.11}%
+\contentsline {subsection}{\numberline {2.12}Paper ballots}{12}{subsection.2.12}%
+\contentsline {section}{\numberline {3}For students}{13}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Opening the app}{13}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Signing in}{13}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Your profile}{14}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Home}{15}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Candidates}{17}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}Parties}{18}{subsection.3.6}%
+\contentsline {subsection}{\numberline {3.7}Home association}{19}{subsection.3.7}%
+\contentsline {subsection}{\numberline {3.8}How to vote}{21}{subsection.3.8}%
+\contentsline {subsection}{\numberline {3.9}Results}{23}{subsection.3.9}%
+\contentsline {subsection}{\numberline {3.10}After you vote}{24}{subsection.3.10}%

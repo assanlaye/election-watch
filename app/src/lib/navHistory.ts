@@ -1,4 +1,7 @@
-import type { Href, Router } from "expo-router";
+import type { Href } from "expo-router";
+import type { useRouter } from "expo-router";
+
+type AppRouter = ReturnType<typeof useRouter>;
 
 /**
  * Tab screens that sit beside Home/People/Results/Parties and should return
@@ -34,7 +37,7 @@ export function getReturnPath(): string {
  * Leave a secondary screen (FAQ / About / Announcements).
  * Prefer the remembered primary path — Expo tab `back()` often jumps to Home.
  */
-export function leaveSecondaryScreen(router: Router, fallback: Href = "/home") {
+export function leaveSecondaryScreen(router: AppRouter, fallback: Href = "/home") {
   const target = (getReturnPath() || fallback) as Href;
   router.replace(target);
 }
@@ -43,6 +46,6 @@ export function leaveSecondaryScreen(router: Router, fallback: Href = "/home") {
  * One-level back with an explicit parent when history is unreliable
  * (nested tab routes on web).
  */
-export function goToParentOrBack(router: Router, parentHref: Href) {
+export function goToParentOrBack(router: AppRouter, parentHref: Href) {
   router.replace(parentHref);
 }

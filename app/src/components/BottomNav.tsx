@@ -181,7 +181,8 @@ export function BottomNav() {
   const [innerWidth, setInnerWidth] = useState(0);
 
   const isActive = (name: string, href: string) => {
-    if (segments.includes(name)) return true;
+    const routeSegments: readonly string[] = segments;
+    if (routeSegments.includes(name)) return true;
     if (pathname === href) return true;
     if (pathname.endsWith(`/${name}`)) return true;
     return false;

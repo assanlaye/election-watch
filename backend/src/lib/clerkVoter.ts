@@ -53,35 +53,29 @@ function clerkApi() {
 
 /**
  * Verified @utg.edu.gm address on the Clerk user.
- * Prefers the primary address. Falls back to an email claim on the session
- * token only when the Clerk user lookup fails.
+ * Prefers the primary address. Fails closed when Clerk lookup is unavailable
+ * or unsuccessful — session email claims and client input are not proof.
  */
 export async function resolveVerifiedUtgEmail(
   identity: ClerkVoterIdentity,
 ): Promise<string | null> {
   const client = clerkApi();
-  if (client) {
-    try {
-      const user = await client.users.getUser(identity.userId);
-      const verified = user.emailAddresses.filter(
-        (entry) =>
-          entry.verification?.status === "verified" &&
-          isUtgEmail(entry.emailAddress),
-      );
-      const primary =
-        verified.find((entry) => entry.id === user.primaryEmailAddressId) ??
-        verified[0];
-      if (primary) return primary.emailAddress.trim().toLowerCase();
-      return null;
-    } catch {
-      // Session claim below, if the token actually carries an email.
-    }
+  if (!client) return null;
+  try {
+    const user = await client.users.getUser(identity.userId);
+    const verified = user.emailAddresses.filter(
+      (entry) =>
+        entry.verification?.status === "verified" &&
+        isUtgEmail(entry.emailAddress),
+    );
+    const primary =
+      verified.find((entry) => entry.id === user.primaryEmailAddressId) ??
+      verified[0];
+    if (primary) return primary.emailAddress.trim().toLowerCase();
+    return null;
+  } catch {
+    return null;
   }
-
-  if (identity.email && isUtgEmail(identity.email)) {
-    return identity.email.trim().toLowerCase();
-  }
-  return null;
 }
 
 export type ClerkVoterIdentity = {
@@ -131,22 +125,6 @@ export async function requireClerkVoter(
     return Response.json({ error: "Invalid session" }, { status: 401 });
   }
 
-  const meta =
-    payload.unsafeMetadata &&
-    typeof payload.unsafeMetadata === "object" &&
-    !Array.isArray(payload.unsafeMetadata)
-      ? (payload.unsafeMetadata as Record<string, unknown>)
-      : payload.metadata &&
-          typeof payload.metadata === "object" &&
-          !Array.isArray(payload.metadata)
-        ? (payload.metadata as Record<string, unknown>)
-        : {};
-
-  let mat =
-    typeof meta.matNumber === "string"
-      ? normalizeMatNumber(meta.matNumber)
-      : "";
-
   const email =
     typeof payload.email === "string"
       ? payload.email
@@ -154,34 +132,25 @@ export async function requireClerkVoter(
         ? payload.primary_email_address
         : null;
 
-  if (!isValidMatNumber(mat) && email) {
-    mat = matFromUtgEmail(email) ?? "";
-  }
-
-  // Session JWT may omit custom metadata — accept mat from client only after
-  // verify; callers that need mat must pass it when JWT lacks it.
+  // Mat is never taken from client input or writable Clerk metadata.
+  // Callers must bind it from a Clerk-verified UTG email.
   return {
     userId,
-    matNumber: isValidMatNumber(mat) ? mat : "",
+    matNumber: "",
     email,
   };
 }
 
 /**
- * Resolve mat from verified Clerk identity, falling back to client-supplied mat
- * only when JWT lacked metadata (still requires valid session).
+ * Mat may only be derived from a server-verified UTG email.
+ * Client-supplied mat numbers are ignored even if a session is present.
  */
 export function resolveMatNumber(
   identity: ClerkVoterIdentity,
-  clientMat?: string | null,
+  _clientMat?: string | null,
 ): string | null {
-  if (isValidMatNumber(identity.matNumber)) return identity.matNumber;
-  if (clientMat && isValidMatNumber(clientMat)) {
-    return normalizeMatNumber(clientMat);
-  }
-  if (identity.email) {
-    const fromEmail = matFromUtgEmail(identity.email);
-    if (fromEmail) return fromEmail;
-  }
+  void identity;
+  void _clientMat;
+  // Mat binding happens only after Clerk Backend API email verification.
   return null;
 }

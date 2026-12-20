@@ -43,13 +43,13 @@ function Tile({
   style,
 }: {
   source: (typeof PHOTOS)[keyof typeof PHOTOS];
-  style: { width?: number | string; height: number; flex?: number };
+  style: { width?: number; height: number; flex?: number };
 }) {
   return (
     <View style={[styles.tile, style]}>
       <Image
         source={source}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         contentFit="cover"
         contentPosition="top"
         transition={0}
