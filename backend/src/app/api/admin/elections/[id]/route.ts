@@ -85,6 +85,15 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
     );
   }
+  if (parsed.data.showLiveResultsToPublic) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Live candidate totals cannot be shown while voting is active" },
+        { status: 400 },
+      ),
+    );
+  }
 
   // Admins cannot reassign an election to another organization.
   if (
@@ -191,6 +200,7 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
   const counts = await prisma.election.findUnique({
     where: { id },
     select: {
+      status: true,
       resultsPublishedAt: true,
       _count: {
         select: {
@@ -215,6 +225,18 @@ export async function DELETE(req: NextRequest, routeCtx: Ctx) {
             "Published elections cannot be deleted. Results remain permanent.",
         },
         { status: 403 },
+      ),
+    );
+  }
+  if (counts.status !== "draft" || counts._count.ballots > 0) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Only draft elections with no ballots or result releases can be deleted.",
+        },
+        { status: 409 },
       ),
     );
   }

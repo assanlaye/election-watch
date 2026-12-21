@@ -102,11 +102,41 @@ export default function PublishResultsPage() {
     [data],
   );
 
+  function confirmPublication(scope: string) {
+    if (!data) return null;
+    if (data.election.status.toLowerCase() !== "closed") {
+      setError("Close voting before publishing results.");
+      return null;
+    }
+    if (data.live.ballotCount < 1) {
+      setError("Cannot publish an empty result. No ballots have been cast.");
+      return null;
+    }
+    const label = `${data.election.title} ${data.election.year}`;
+    const confirmation = window.prompt(
+      `You are about to permanently publish ${scope}.\n\nType "${label}" to continue.`,
+    );
+    if (confirmation == null) return null;
+    if (confirmation.trim() !== label) {
+      setError("The confirmation text did not match. Nothing was published.");
+      return null;
+    }
+    return confirmation;
+  }
+
   async function publishStation(stationId: string) {
     if (!data) return;
+    const station = data.live.byStation.find((s) => s.id === stationId);
+    if (!station || station.liveBallots < 1) {
+      setError("Cannot publish a station with no ballots.");
+      return;
+    }
+    const confirmation = confirmPublication(
+      `results for ${station.name}`,
+    );
+    if (!confirmation) return;
     setBusyId(stationId);
     setError(null);
-    const station = data.live.byStation.find((s) => s.id === stationId);
     try {
       const res = await api<{ ballotCount: number }>(
         "/api/admin/results/publish",
@@ -115,6 +145,7 @@ export default function PublishResultsPage() {
           json: {
             electionId: data.election.id,
             stationId,
+            confirmation,
           },
         },
       );
@@ -146,6 +177,8 @@ export default function PublishResultsPage() {
 
   async function publishAll() {
     if (!data) return;
+    const confirmation = confirmPublication("results for all stations");
+    if (!confirmation) return;
     setBusyId("all");
     setError(null);
     try {
@@ -156,6 +189,7 @@ export default function PublishResultsPage() {
           json: {
             electionId: data.election.id,
             all: true,
+            confirmation,
           },
         },
       );
@@ -238,7 +272,12 @@ export default function PublishResultsPage() {
         {!allPublished ? (
           <button
             type="button"
-            disabled={busy || stationTotal === 0}
+            disabled={
+              busy ||
+              stationTotal === 0 ||
+              liveBallots === 0 ||
+              electionStatus !== "closed"
+            }
             onClick={() => void publishAll()}
             className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-election-navy px-4 text-sm font-medium text-white transition-colors hover:bg-election-navy/90 disabled:opacity-50"
           >
@@ -384,7 +423,11 @@ export default function PublishResultsPage() {
                     ) : (
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={
+                          busy ||
+                          s.liveBallots === 0 ||
+                          electionStatus !== "closed"
+                        }
                         onClick={() => void publishStation(s.id)}
                         className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-election-navy px-3 text-xs font-medium text-white transition-colors hover:bg-election-navy/90 disabled:opacity-50"
                       >

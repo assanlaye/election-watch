@@ -1,6 +1,6 @@
 /**
  * Recreate UTGSU 2027 after `npm run db:seed` wiped it.
- * Restores the last known slate (open, Alliance/Coalition, campus stations).
+ * Restores the last known slate as a draft (Alliance/Coalition, campus stations).
  * Does not restore ballots — those existed only in Postgres.
  *
  * Usage: npx tsx prisma/restore-utgsu-2027.ts
@@ -134,7 +134,7 @@ async function main() {
       year: "2027",
       type: "UTGSU",
       organizationUnitId: unit.id,
-      status: "open",
+      status: "draft",
       registeredVoters: 0,
       requiresEligibleVoters: false,
       closesAt,
@@ -179,19 +179,9 @@ async function main() {
     select: { id: true, status: true, closesAt: true },
   });
 
-  const closed = await prisma.election.updateMany({
-    where: {
-      id: { not: election.id },
-      status: "open",
-      OR: [{ type: "UTGSU" }, { title: "UTGSU" }],
-    },
-    data: { status: "closed" },
-  });
-
   const count = await prisma.candidate.count({ where: { electionId: election.id } });
   console.log(`Restored UTGSU 2027 (${election.id}) status=${election.status} candidates=${count}`);
   console.log(`Voting end (reset — original was wiped): ${election.closesAt?.toISOString()}`);
-  console.log(`Closed other open UTGSU elections: ${closed.count}`);
   console.log("Ballots were not restored. Vote totals start at zero.");
 }
 

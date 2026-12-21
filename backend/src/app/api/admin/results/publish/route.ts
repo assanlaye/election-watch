@@ -17,6 +17,7 @@ const schema = z
     /** Publish every station at once (all ballots, no caps). */
     all: z.boolean().optional(),
     note: z.string().optional(),
+    confirmation: z.string().trim().min(1),
   })
   .refine((v) => Boolean(v.stationId) || v.all === true, {
     message: "Provide stationId or all: true",
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
       mode: parsed.data.all ? "all" : "station",
       stationId: parsed.data.stationId,
       note: parsed.data.note,
+      confirmation: parsed.data.confirmation,
     });
 
     await writeAudit({

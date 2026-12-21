@@ -72,10 +72,7 @@ const createSchema = z.object({
   registeredVoters: z.number().int().nonnegative().optional(),
   /** ISO or local datetime string — when online voting must end. */
   closesAt: z.string().min(1),
-  /**
-   * When true, students see live tallies as votes are cast.
-   * When false (default), results stay withheld until published.
-   */
+  /** Legacy input retained for older clients. Live candidate totals are disabled. */
   showLiveResultsToPublic: z.boolean().optional().default(false),
 });
 
@@ -89,6 +86,15 @@ export async function POST(req: NextRequest) {
     return withCors(
       req,
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
+    );
+  }
+  if (parsed.data.showLiveResultsToPublic) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Live candidate totals cannot be shown while voting is active" },
+        { status: 400 },
+      ),
     );
   }
 
@@ -161,7 +167,7 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         registeredVoters: parsed.data.registeredVoters ?? 0,
-        showLiveResultsToPublic: parsed.data.showLiveResultsToPublic ?? false,
+        showLiveResultsToPublic: false,
         // IEC Excel roster required before open; Vote is gated on EligibleVoter.
         requiresEligibleVoters: true,
         closesAt,

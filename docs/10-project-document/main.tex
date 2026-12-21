@@ -302,7 +302,7 @@ An officer assignment binds an officer account to an organisation unit. It does 
 \hline
 \src{Election.requiresEligibleVoters} & Boolean & Roster gate. The schema default is false. The create route sets true. \\
 \hline
-\src{Election.showLiveResultsToPublic} & Boolean & Allows student tallies before publication \\
+\src{Election.showLiveResultsToPublic} & Boolean & Legacy compatibility field; public live candidate tallies are disabled \\
 \hline
 \src{Election.resultsPublishedAt} & DateTime & Set when official results are released \\
 \hline
@@ -409,11 +409,11 @@ The insert runs in a transaction and rechecks for an existing ballot. The unique
 
 \subsection{Result visibility and publication}
 
-\texttt{shouldRevealVotesToPublic} returns true when \texttt{resultsPublishedAt} is set. It also returns true when live public counts are enabled and the election is open or closed. Otherwise the public projection withholds vote totals.
+\texttt{shouldRevealVotesToPublic} returns true only when \texttt{resultsPublishedAt} is set. The public projection withholds candidate totals while voting is open, regardless of the legacy live-results field.
 
 Officers read live tallies from the admin live-results route. Students read the public app-data route. That route caches the public bundle for eight seconds, supports ETag, and returns HTTP 304 when the validator matches. Concurrent cache misses for the same key share one loader.
 
-Publication calls \src{publishOfficialResults}. The election must be closed. The function locks the election row, writes a \texttt{ResultsRelease}, stores the snapshot and hash, and sets \texttt{resultsPublishedAt}. A later publish may add stations that were not in the previous release. It cannot overwrite a completed release. \texttt{POST /api/admin/results/unpublish} returns HTTP 403. A published election cannot be deleted.
+Publication calls \src{publishOfficialResults}. The election must be closed, contain at least one ballot, and pass a typed election confirmation. The function locks the election row, reloads ballots inside the transaction, writes a \texttt{ResultsRelease}, stores the snapshot and hash, and sets \texttt{resultsPublishedAt}. A later publish may add non-empty stations that were not in the previous release. It cannot overwrite a completed release. \texttt{POST /api/admin/results/unpublish} returns HTTP 403. A published election cannot be deleted.
 
 \section{Interface specification}
 

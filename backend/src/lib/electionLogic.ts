@@ -70,7 +70,7 @@ export type UserAppData = {
   status?: "live" | "final";
   electionId?: string;
   resultsPublishedAt?: string | null;
-  /** Create-time setting: live tallies visible to students before publish. */
+  /** Legacy compatibility field. Public candidate totals stay publish-gated. */
   showLiveResultsToPublic?: boolean;
   /** When online voting ends (ISO). Null if unset. */
   closesAt?: string | null;
@@ -152,14 +152,11 @@ const electionInclude = {
  */
 /** Whether end users may see vote tallies for this election. */
 export function shouldRevealVotesToPublic(election: {
-  status: string;
   resultsPublishedAt?: Date | string | null;
-  showLiveResultsToPublic?: boolean | null;
 }): boolean {
-  if (election.resultsPublishedAt) return true;
-  if (!election.showLiveResultsToPublic) return false;
-  const status = (election.status || "").trim().toLowerCase();
-  return status === "open" || status === "closed";
+  // Candidate totals are never public while voting is active. A deliberate,
+  // immutable results release is the only visibility gate.
+  return Boolean(election.resultsPublishedAt);
 }
 
 const electionSelectPublic = {
@@ -312,7 +309,7 @@ export async function findElectionForPublic(params?: {
     recent: T[],
   ): T | null => {
     const now = new Date();
-    // Publishing results must not block voting — only status/closesAt matter.
+    // Prefer the active voting window. Published elections are closed by rule.
     const votingOpen = recent.find(
       (e) =>
         e.status === "open" &&
@@ -926,7 +923,9 @@ export function projectUserAppData(
     electionType: election.type || election.title,
     status: election.status === "open" ? "live" : "final",
     resultsPublishedAt: election.resultsPublishedAt?.toISOString() ?? null,
-    showLiveResultsToPublic: Boolean(election.showLiveResultsToPublic),
+    // Legacy response field retained for older clients; live candidate totals
+    // are permanently disabled.
+    showLiveResultsToPublic: false,
     closesAt: closesAtIso,
     votingOpen,
     candidates,

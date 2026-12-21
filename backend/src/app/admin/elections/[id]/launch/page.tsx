@@ -27,7 +27,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 import { ICON_STROKE } from "@/lib/iconography";
 import { api, getToken } from "@/lib/adminClient";
 import { adminToast } from "@/lib/adminToast";
@@ -277,57 +276,23 @@ export default function ElectionLaunchPage() {
     }
   }
 
-  async function saveLiveResults(next: boolean) {
-    if (!election || election.status !== "draft") return;
-    const previous = Boolean(election.showLiveResultsToPublic);
-    setElection((prev) =>
-      prev ? { ...prev, showLiveResultsToPublic: next } : prev,
-    );
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api<{ election: ElectionDetail }>(
-        `/api/admin/elections/${electionId}`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ showLiveResultsToPublic: next }),
-        },
-      );
-      setElection((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...res.election,
-              candidates: res.election.candidates ?? prev.candidates,
-            }
-          : res.election,
-      );
-      adminToast.success({
-        title: next ? "Live results on" : "Live results off",
-        description: next
-          ? "Students will see vote counts while voting is open"
-          : "Results stay hidden until you publish them",
-      });
-    } catch (e) {
-      setElection((prev) =>
-        prev ? { ...prev, showLiveResultsToPublic: previous } : prev,
-      );
-      setError(
-        e instanceof Error ? e.message : "Could not update live results",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function startElection() {
-    if (!canStart) return;
+    if (!canStart || !election) return;
+    const label = `${election.title} ${election.year}`;
+    const confirmation = window.prompt(
+      `Type "${label}" to confirm that voting should start now.`,
+    );
+    if (confirmation == null) return;
+    if (confirmation.trim() !== label) {
+      setError("The confirmation text did not match. Voting was not started.");
+      return;
+    }
     setStarting(true);
     setError(null);
     try {
       await api(`/api/admin/elections/${electionId}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ status: "open" }),
+        body: JSON.stringify({ status: "open", confirmation }),
       });
       adminToast.success({
         title: "Election open",
@@ -634,37 +599,12 @@ export default function ElectionLaunchPage() {
               value={rosterCount.toLocaleString()}
             />
             <ReviewCard label="Candidates" value={String(candidateCount)} />
-            {!isDraft ? (
-              <ReviewCard
-                label="Live results"
-                value={
-                  election.showLiveResultsToPublic
-                    ? "Visible to students"
-                    : "Withheld until publish"
-                }
-              />
-            ) : null}
+            <ReviewCard label="Candidate totals" value="Withheld until publish" />
           </dl>
 
-          {isDraft ? (
-            <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-[#F7F8FA] px-4 py-3.5">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-election-navy">
-                  Show live vote counts to students
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  When off, results stay hidden until you publish them.
-                </p>
-              </div>
-              <Switch
-                checked={Boolean(election.showLiveResultsToPublic)}
-                onCheckedChange={(checked) => void saveLiveResults(checked)}
-                disabled={busy || starting}
-                aria-label="Show live vote counts to students"
-                className="data-[state=checked]:bg-election-navy"
-              />
-            </div>
-          ) : null}
+          <p className="rounded-xl border border-border bg-[#F7F8FA] px-4 py-3.5 text-sm text-muted-foreground">
+            Candidate totals remain hidden while voting is open. Results can only be published after voting closes.
+          </p>
 
           <div className="flex justify-between gap-3">
             {isDraft ? (

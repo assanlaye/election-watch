@@ -23,7 +23,7 @@ Election Watch is an implemented system with four code areas:
 - `web/`: marketing and APK download site
 - `shared/`: shared access and election rules
 
-Students authenticate with Clerk and cast ballots through `POST /api/voter/ballots` after `requireVerifiedVoter`. IEC users authenticate with a password and JWT. Elections move through draft, open, and closed. Publication is separate, requires closed status, writes a snapshot and hash, and cannot be undone through the unpublish route. New elections are created with roster gating enabled, even though the schema default remains false. Public results stay hidden unless the election is published or live counts have been enabled.
+Students authenticate with Clerk and cast ballots through `POST /api/voter/ballots` after `requireVerifiedVoter`. IEC users authenticate with a password and JWT. Elections move through draft, open, and closed. Publication is separate, requires closed status and at least one ballot, writes a snapshot and hash, and cannot be undone through the unpublish route. New elections are created with roster gating enabled, even though the schema default remains false. Public candidate totals stay hidden until results are deliberately published.
 
 The current code is ahead of several existing documents. `docs/API.md`, the December documentation set, and parts of `docs/10-project-document/main.tex` still describe earlier behaviour. The comprehensive report must be written from the code and the later audit reports.
 

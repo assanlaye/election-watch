@@ -62,7 +62,7 @@ Models present: `OrganizationUnit`, `AdminAssignment`, `AdminUser`, `Election`, 
 | Publication requires closed status | `backend/src/lib/publishResults.ts` | Verified |
 | A published election rejects further ballot casts | `backend/src/app/api/voter/ballots/route.ts` | Verified |
 | Unpublish is denied | `backend/src/app/api/admin/results/unpublish/route.ts` | Verified by earlier remediation work and catalogue pass |
-| Public vote reveal depends on publication or the live-results flag | `shouldRevealVotesToPublic` in `backend/src/lib/electionLogic.ts` | Verified by catalogue pass |
+| Public vote reveal depends only on a deliberate publication | `shouldRevealVotesToPublic` in `backend/src/lib/electionLogic.ts` | Verified |
 | Live updates use polling, not sockets | `LiveTotalsPoller` in `app/src/app/(tabs)/_layout.tsx` | Verified by catalogue pass |
 | Officer submission and officer management APIs return 410 | `backend/src/app/api/admin/submissions/route.ts`, `backend/src/app/api/admin/officers/route.ts` | Verified by catalogue pass |
 | Home unit on ballot submission is client supplied | `homeUnit` in `backend/src/app/api/voter/ballots/route.ts` | Verified |
@@ -105,7 +105,7 @@ Public hostnames stated in project documents include `https://electionwatch.live
 
 | Older source | Older claim | Current evidence |
 |--------------|-------------|------------------|
-| `docs/API.md` | Public live tallies while an election is open | Public reveal is gated by publication or `showLiveResultsToPublic` |
+| `docs/API.md` | Public live tallies while an election is open | Corrected: public candidate tallies are publish-gated |
 | `docs/API.md` | Expo vote screen is a local practice ballot | Student client posts to `/api/voter/ballots` |
 | `docs/API.md` | Officer submissions are an active admin API | Routes return 410 |
 | `docs/DOCUMENTATION_PROGRESS.md` | No automated tests; roster default false | The phase test files were later removed; new elections are created with roster gating enabled |

@@ -37,6 +37,10 @@ BEGIN
     RETURN OLD;
   END IF;
 
+  IF NEW."resultsPublishedAt" IS NOT NULL AND NEW.status <> 'closed' THEN
+    RAISE EXCEPTION 'Results can only be published for a closed election';
+  END IF;
+
   IF OLD."resultsPublishedAt" IS NOT NULL AND NEW."resultsPublishedAt" IS NULL THEN
     RAISE EXCEPTION 'Published results markers cannot be cleared';
   END IF;
@@ -101,9 +105,28 @@ EXECUTE FUNCTION ew_prevent_published_election_tamper();
 
 CREATE OR REPLACE FUNCTION ew_ballot_publish_guard()
 RETURNS trigger AS $$
+DECLARE
+  election_status text;
+  closes_at timestamp;
+  published_at timestamp;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    IF ew_election_is_published(NEW."electionId") THEN
+    SELECT status::text, "closesAt", "resultsPublishedAt"
+      INTO election_status, closes_at, published_at
+    FROM "Election"
+    WHERE id = NEW."electionId"
+    FOR UPDATE;
+
+    IF election_status IS NULL THEN
+      RAISE EXCEPTION 'Election does not exist';
+    END IF;
+    IF election_status <> 'open' THEN
+      RAISE EXCEPTION 'Election is not open for voting';
+    END IF;
+    IF closes_at IS NULL OR closes_at <= clock_timestamp() THEN
+      RAISE EXCEPTION 'Voting period has ended';
+    END IF;
+    IF published_at IS NOT NULL THEN
       RAISE EXCEPTION 'Published election ballots cannot be inserted';
     END IF;
     RETURN NEW;
@@ -135,6 +158,7 @@ CREATE OR REPLACE FUNCTION ew_release_publish_guard()
 RETURNS trigger AS $$
 DECLARE
   published_at timestamp;
+  election_status text;
   prior_ids text[];
   next_ids text[];
 BEGIN
@@ -149,9 +173,17 @@ BEGIN
     RAISE EXCEPTION 'Result release records cannot be modified';
   END IF;
 
-  SELECT "resultsPublishedAt" INTO published_at
+  SELECT "resultsPublishedAt", status::text
+    INTO published_at, election_status
   FROM "Election"
   WHERE id = NEW."electionId";
+
+  IF election_status IS NULL THEN
+    RAISE EXCEPTION 'Election does not exist';
+  END IF;
+  IF election_status <> 'closed' THEN
+    RAISE EXCEPTION 'Results can only be released after voting is closed';
+  END IF;
 
   IF published_at IS NOT NULL THEN
     SELECT ew_json_text_array(r."stationIdsJson")

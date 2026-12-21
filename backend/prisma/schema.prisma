@@ -87,8 +87,8 @@ model Election {
   resultsSnapshotJson String?
   resultsSnapshotHash String?
   registeredVoters    Int            @default(0)
-  /// When true, students see live vote counts while the race is open/closed.
-  /// When false, tallies stay withheld until results are published.
+  /// Legacy compatibility field. Public candidate totals are now always
+  /// withheld until results are deliberately published.
   showLiveResultsToPublic Boolean    @default(false)
   /// Legacy: when true, cast requires mat on EligibleVoter list. New elections
   /// stay false (ITCA-style) — app sign-ins bump registeredVoters.

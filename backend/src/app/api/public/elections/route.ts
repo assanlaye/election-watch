@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
 
   const elections = rows.map((e) => {
     const type = (e.type || e.title || "").trim();
-    // Results publish freezes the public snapshot; voting stays open until status/closesAt.
+    // Voting availability is derived from lifecycle status and closing time.
     const votingOpen = isVotingWindowOpen(e.status, e.closesAt, now.getTime());
     return {
       id: e.id,

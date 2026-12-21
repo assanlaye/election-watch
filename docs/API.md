@@ -6,7 +6,7 @@ Base URL (dev): `http://localhost:4000`
 
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
-| GET | `/api/public/app-data?year=&electionId=` | none | `UserAppData` projection; live tallies while `status=open`, frozen release tallies after publish; drafts stay at **0** |
+| GET | `/api/public/app-data?year=&electionId=` | none | `UserAppData` projection; candidate tallies stay at **0** until a frozen release is published |
 
 ## Auth (IEC)
 
@@ -22,8 +22,8 @@ Base URL (dev): `http://localhost:4000`
 | GET | `/api/admin/dashboard` | any |
 | GET/POST | `/api/admin/elections` | GET any / POST chairman |
 | PATCH/DELETE | `/api/admin/elections/:id` | chairman |
-| PATCH | `/api/admin/elections/:id/status` | chairman |
-| POST | `/api/admin/elections/:id/publish` | chairman `{ publish: boolean }` — stores snapshot + SHA-256 |
+| PATCH | `/api/admin/elections/:id/status` | chairman; typed election confirmation required; early close also requires a reason |
+| POST | `/api/admin/elections/:id/publish` | chairman `{ publish: true, confirmation }`; closed election with at least one ballot only |
 | GET/POST | `/api/admin/candidates` | GET any / POST chairman |
 | PATCH/DELETE | `/api/admin/candidates/:id` | chairman |
 | GET/POST | `/api/admin/announcements` | any (officers create pending) |
@@ -37,7 +37,7 @@ Base URL (dev): `http://localhost:4000`
 
 ## Transparency rules
 
-1. Public tallies: live while election is `open`; frozen to the published release after `resultsPublishedAt`; hidden for drafts.
+1. Public candidate tallies remain hidden until voting is closed and a result release is deliberately published.
 2. Publish freezes `resultsSnapshotJson` + `resultsSnapshotHash`.
 3. Mutating admin actions append `AuditLog` rows.
-4. Expo `/vote` is a local practice ballot — it must not write server tallies.
+4. Expo `/vote` writes authenticated ballots only while the server confirms the election is open and inside its voting window.

@@ -1,5 +1,5 @@
 /**
- * Apply Phase A.2 integrity triggers to the isolated local database only.
+ * Apply Phase A.2 integrity triggers. Remote writes require an explicit opt-in.
  *
  *   $env:DATABASE_URL="postgresql://ewphasea@127.0.0.1:55434/election_watch_phase_a?sslmode=disable"
  *   npx tsx prisma/apply-phase-a2-sql.ts
@@ -20,9 +20,13 @@ function assertIsolatedDatabaseUrl(url = process.env.DATABASE_URL ?? "") {
   const port = parsed.port || "5432";
   const db = parsed.pathname.replace(/^\//, "").split("?")[0];
   const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
-  if (!local || port !== "55434" || db !== "election_watch_phase_a") {
+  const explicitlyAllowedRemote = process.env.ALLOW_REMOTE_DB_WRITE === "1";
+  if (
+    !explicitlyAllowedRemote &&
+    (!local || port !== "55434" || db !== "election_watch_phase_a")
+  ) {
     throw new Error(
-      "Refusing database operation: DATABASE_URL is not the isolated Phase A cluster",
+      "Refusing remote database operation without ALLOW_REMOTE_DB_WRITE=1",
     );
   }
 }
@@ -71,11 +75,14 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     const statements = splitSqlStatements(sql);
-    await prisma.$transaction(async (tx) => {
-      for (const statement of statements) {
-        await tx.$executeRawUnsafe(statement);
-      }
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        for (const statement of statements) {
+          await tx.$executeRawUnsafe(statement);
+        }
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
     const triggers = await prisma.$queryRawUnsafe<
       Array<{ tgname: string; table_name: string }>
     >(

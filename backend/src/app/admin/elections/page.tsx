@@ -19,7 +19,6 @@ import { AdminPageLoading } from "@/components/AdminPageLoading";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
@@ -104,7 +103,6 @@ export default function ElectionsPage() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [type, setType] = useState("");
   const [closesAtLocal, setClosesAtLocal] = useState(defaultClosesLocal);
-  const [showLiveResults, setShowLiveResults] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -185,7 +183,6 @@ export default function ElectionsPage() {
           type,
           registeredVoters: 0,
           closesAt,
-          showLiveResultsToPublic: showLiveResults,
         },
       });
       adminToast.success({
@@ -210,14 +207,44 @@ export default function ElectionsPage() {
   }
 
   async function setStatus(id: string, status: string) {
+    const el = elections.find((e) => e.id === id);
+    const label = el ? `${el.title} ${el.year}` : "Election";
+    const confirmation = window.prompt(
+      `Type "${label}" to confirm this status change.`,
+    );
+    if (confirmation == null) return;
+    if (confirmation.trim() !== label) {
+      adminToast.error({
+        title: "Status change cancelled",
+        description: "The confirmation text did not match.",
+      });
+      return;
+    }
+    let reason: string | undefined;
+    if (
+      status === "closed" &&
+      el?.closesAt &&
+      new Date(el.closesAt).getTime() > Date.now()
+    ) {
+      const entered = window.prompt(
+        "Voting is being closed early. Enter the reason for the audit log.",
+      );
+      if (entered == null) return;
+      reason = entered.trim();
+      if (!reason) {
+        adminToast.error({
+          title: "Status change cancelled",
+          description: "An early-close reason is required.",
+        });
+        return;
+      }
+    }
     setError(null);
     setActionBusy(`${id}:${status}`);
-    const el = elections.find((e) => e.id === id);
-    const label = el ? `${el.type || el.title} ${el.year}` : "Election";
     try {
       await api(`/api/admin/elections/${id}/status`, {
         method: "PATCH",
-        json: { status },
+        json: { status, confirmation, reason },
       });
       setElections((prev) =>
         prev.map((row) => (row.id === id ? { ...row, status } : row)),
@@ -365,18 +392,9 @@ export default function ElectionsPage() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 px-4 py-3.5">
-            <p className="min-w-0 text-sm font-semibold text-foreground">
-              Show live vote counts to students
-            </p>
-            <Switch
-              checked={showLiveResults}
-              onCheckedChange={setShowLiveResults}
-              disabled={busy}
-              aria-label="Show live vote counts to students"
-              className="data-[state=checked]:bg-election-navy"
-            />
-          </div>
+          <p className="rounded-2xl border border-border bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
+            Candidate totals stay hidden until voting is closed and results are deliberately published.
+          </p>
 
           {error ? (
             <p className="text-sm font-semibold text-destructive">{error}</p>
@@ -421,9 +439,7 @@ export default function ElectionsPage() {
                         {el.type}
                         {el.resultsPublishedAt
                           ? " · results published"
-                          : el.showLiveResultsToPublic
-                            ? " · live results on"
-                            : " · results withheld"}
+                          : " · results withheld"}
                       </p>
                     </td>
                     <td className="px-3 py-3.5">

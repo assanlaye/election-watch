@@ -13,6 +13,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const schema = z.object({
   publish: z.boolean(),
+  confirmation: z.string().trim().min(1),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -34,7 +35,10 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
   if (!parsed.success) {
     return withCors(
       req,
-      Response.json({ error: "publish boolean required" }, { status: 400 }),
+      Response.json(
+        { error: "publish and typed confirmation are required" },
+        { status: 400 },
+      ),
     );
   }
 
@@ -57,6 +61,7 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
       publishedById: auth.userId,
       mode: "all",
       note: "Full publish via elections publish toggle",
+      confirmation: parsed.data.confirmation,
     });
 
     await writeAudit({

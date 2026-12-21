@@ -3,10 +3,13 @@ import { Prisma } from "@prisma/client";
 import {
   findElectionForPublic,
   hashSnapshot,
-  loadBallots,
   projectUserAppData,
   tallyBallots,
 } from "@/lib/electionLogic";
+import {
+  electionConfirmationLabel,
+  electionConfirmationMatches,
+} from "@/lib/electionIntegrity";
 import { prisma } from "@/lib/prisma";
 
 export class PublishRejected extends Error {
@@ -45,6 +48,7 @@ export async function publishOfficialResults(params: {
   mode: "all" | "station";
   stationId?: string;
   note?: string;
+  confirmation: string;
 }) {
   const election = await findElectionForPublic({
     electionId: params.electionId,
@@ -62,6 +66,12 @@ export async function publishOfficialResults(params: {
       403,
     );
   }
+  if (!electionConfirmationMatches(election, params.confirmation)) {
+    throw new PublishRejected(
+      `Type "${electionConfirmationLabel(election)}" to confirm publication`,
+      400,
+    );
+  }
 
   const allStationIds = election.stations.map((s) => s.id);
   if (params.mode === "station") {
@@ -70,8 +80,6 @@ export async function publishOfficialResults(params: {
       throw new PublishRejected("Unknown station id", 400);
     }
   }
-
-  const ballots = await loadBallots(election.id);
 
   const run = async () =>
     prisma.$transaction(
@@ -97,6 +105,12 @@ export async function publishOfficialResults(params: {
             403,
           );
         }
+
+        const ballots = await tx.ballot.findMany({
+          where: { electionId: locked.id },
+          include: { station: true },
+          orderBy: { castAt: "asc" },
+        });
 
         const latest = await tx.resultsRelease.findFirst({
           where: { electionId: locked.id },
@@ -139,6 +153,21 @@ export async function publishOfficialResults(params: {
           maxBallots: null,
           perStationCaps: null,
         });
+        if (tallies.ballotCount < 1) {
+          throw new PublishRejected(
+            "Cannot publish an empty result. No ballots have been cast.",
+            409,
+          );
+        }
+        if (
+          params.mode === "station" &&
+          !ballots.some((ballot) => ballot.stationId === params.stationId)
+        ) {
+          throw new PublishRejected(
+            "Cannot publish this station because it has no ballots.",
+            409,
+          );
+        }
         const snapshot = projectUserAppData(election, tallies, {
           published: true,
         });

@@ -11,6 +11,20 @@ export function publishedResultsLocked(election: {
   return Boolean(election.resultsPublishedAt);
 }
 
+export function electionConfirmationLabel(election: {
+  title: string;
+  year: string;
+}) {
+  return `${election.title.trim()} ${election.year.trim()}`.trim();
+}
+
+export function electionConfirmationMatches(
+  election: { title: string; year: string },
+  confirmation: string | null | undefined,
+) {
+  return confirmation?.trim() === electionConfirmationLabel(election);
+}
+
 export function assertElectionStatusTransition(params: {
   from: ElectionStatus | string;
   to: ElectionStatus | string;

@@ -3,7 +3,11 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
-import { assertElectionStatusTransition } from "@/lib/electionIntegrity";
+import {
+  assertElectionStatusTransition,
+  electionConfirmationLabel,
+  electionConfirmationMatches,
+} from "@/lib/electionIntegrity";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -11,6 +15,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const schema = z.object({
   status: z.enum(["draft", "open", "closed"]),
+  confirmation: z.string().trim().optional(),
+  reason: z.string().trim().max(500).optional(),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -54,6 +60,40 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     return withCors(
       req,
       Response.json({ error: transitionError }, { status: 403 }),
+    );
+  }
+
+  if (
+    before.status !== parsed.data.status &&
+    !electionConfirmationMatches(before, parsed.data.confirmation)
+  ) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: `Type "${electionConfirmationLabel(before)}" to confirm this status change`,
+          code: "confirmation_required",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  const closesEarly =
+    before.status === "open" &&
+    parsed.data.status === "closed" &&
+    before.closesAt != null &&
+    before.closesAt.getTime() > Date.now();
+  if (closesEarly && !parsed.data.reason) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: "Give a reason when closing voting before its scheduled end time",
+          code: "early_close_reason_required",
+        },
+        { status: 400 },
+      ),
     );
   }
 
@@ -137,7 +177,12 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     entityId: id,
     summary: `Set election status ${before.status} → ${election.status}`,
     before: { status: before.status, closesAt: before.closesAt },
-    after: { status: election.status, closesAt: election.closesAt },
+    after: {
+      status: election.status,
+      closesAt: election.closesAt,
+      reason: parsed.data.reason ?? null,
+      closedEarly: closesEarly,
+    },
     ip: clientIp(req.headers),
   });
 

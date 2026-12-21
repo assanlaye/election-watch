@@ -429,6 +429,36 @@ export async function POST(req: NextRequest) {
   try {
     const ballot = await prisma.$transaction(
       async (tx) => {
+        // Serialize ballot insertion with close/publish operations. The election
+        // may have changed after the earlier validation work completed.
+        await tx.$queryRaw`SELECT id FROM "Election" WHERE id = ${election.id} FOR UPDATE`;
+        const lockedElection = await tx.election.findUnique({
+          where: { id: election.id },
+          select: {
+            status: true,
+            closesAt: true,
+            resultsPublishedAt: true,
+          },
+        });
+        if (!lockedElection || lockedElection.status !== "open") {
+          throw Object.assign(new Error("election_not_open"), {
+            code: "ELECTION_NOT_OPEN",
+          });
+        }
+        if (lockedElection.resultsPublishedAt) {
+          throw Object.assign(new Error("results_published"), {
+            code: "RESULTS_PUBLISHED",
+          });
+        }
+        if (
+          !lockedElection.closesAt ||
+          lockedElection.closesAt.getTime() <= Date.now()
+        ) {
+          throw Object.assign(new Error("voting_ended"), {
+            code: "VOTING_ENDED",
+          });
+        }
+
         const existing = await tx.ballot.findFirst({
           where: {
             electionId: election.id,
@@ -504,6 +534,24 @@ export async function POST(req: NextRequest) {
     );
   } catch (err) {
     const code = (err as { code?: string }).code;
+    if (
+      code === "ELECTION_NOT_OPEN" ||
+      code === "RESULTS_PUBLISHED" ||
+      code === "VOTING_ENDED"
+    ) {
+      return withCors(
+        req,
+        Response.json(
+          {
+            error:
+              code === "VOTING_ENDED"
+                ? "Voting period has ended for this election"
+                : "Election is not open for voting",
+          },
+          { status: 403 },
+        ),
+      );
+    }
     if (code === "ALREADY_CAST" || code === "P2002" || code === "P2034") {
       return withCors(
         req,
