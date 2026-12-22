@@ -166,7 +166,7 @@ export default function HomeScreen() {
   const ballotHydrated = useBallotStore((s) => s.hydrated);
   const hydrateBallot = useBallotStore((s) => s.hydrate);
   const syncCastFromServer = useBallotStore((s) => s.syncCastFromServer);
-  const setTargetElectionType = useBallotStore((s) => s.setTargetElectionType);
+  const startBallot = useBallotStore((s) => s.startBallot);
   /** Vote only for UTGSU + confirmed home association; other unions are browse-only. */
   const canVoteByUnion = canCastForElectionType(
     selectedUnion || ELECTION_TITLE,
@@ -289,10 +289,10 @@ export default function HomeScreen() {
     const clerkHome = homeUnitFromClerkMetadata(
       user?.unsafeMetadata as Record<string, unknown> | undefined,
     );
-    void hydrateBallot(clerkHome).then(() => {
+    void hydrateBallot(clerkHome, userId).then(() => {
       if (user) void backfillHomeUnitToClerk(user);
     });
-  }, [hydrateBallot, user]);
+  }, [hydrateBallot, user, userId]);
 
   // One-vote rule follows the server: wipe unlocks Vote; a real ballot stays Voted.
   // Keep getToken out of effect deps — its identity churn was re-firing sync and
@@ -710,16 +710,16 @@ export default function HomeScreen() {
                       if (
                         !canVoteSelected ||
                         !isOnline ||
+                        !electionId ||
+                        !ballotHydrated ||
                         electionStatus === "final" ||
                         cast ||
                         votingOpen === false
                       ) {
                         return;
                       }
-                      // Ballot for the election currently filtered on Home — no chooser.
-                      setTargetElectionType(selectedUnion || ELECTION_TITLE);
-                      // Wait for hydrate so a known association isn't treated as missing.
-                      if (!ballotHydrated) return;
+                      const electionType = selectedUnion || ELECTION_TITLE;
+                      if (!startBallot(electionId, electionType)) return;
                       if (!homeUnitCode) {
                         router.push({
                           pathname: "/vote",
@@ -727,10 +727,8 @@ export default function HomeScreen() {
                         });
                         return;
                       }
-                      const target =
-                        (selectedUnion || ELECTION_TITLE || "").toUpperCase();
                       // ITCA: pick academic program before the ballot (virtual station).
-                      if (target === "ITCA" && !itcaProgram) {
+                      if (electionType.toUpperCase() === "ITCA" && !itcaProgram) {
                         router.push("/vote/program");
                         return;
                       }

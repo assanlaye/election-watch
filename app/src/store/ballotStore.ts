@@ -91,10 +91,10 @@ type BallotStore = {
     clerkUserId?: string | null,
   ) => Promise<void>;
   reset: () => void;
+  startBallot: (electionId: string, electionType: string) => boolean;
   setTargetElectionType: (type: string | null) => void;
   setStation: (station: string, homeUnit: string) => void;
   setItcaProgram: (code: string) => void;
-  setElectionId: (electionId: string) => void;
   loadEligibleElections: () => Promise<void>;
   selectCandidate: (position: string, candidateId: string) => void;
   setPositionIndex: (index: number) => void;
@@ -146,7 +146,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         getBallotCast(),
         getHomeUnit(),
         getBallotSelections(),
-        getBallotDraft(),
+        get().electionId ? null : getBallotDraft(),
         getItcaProgram(),
       ]);
     let homeUnit = localHome?.trim() ? localHome.trim().toUpperCase() : null;
@@ -159,28 +159,25 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       homeUnit = fromClerk;
     }
     const itcaProgram = normalizeItcaProgram(localProgram);
-    // Prefer cast receipt selections; else restore in-progress draft so a remount
-    // / election re-resolve cannot snap voters back to step 1 (~8%).
-    // Never reuse cast-receipt selections when the voter has not cast — that
-    // leftover map was wrongly treating abandoned drafts as complete ballots.
-    const draftSelections = draft?.selections ?? {};
+    const current = get();
+    // An active ballot owns its progress. A storage read can finish after
+    // the student starts a new ballot from Home or moves to another position.
+    const savedDraft = current.electionId ? null : draft;
+    const receiptSelections = Object.keys(selections).length > 0
+      ? selections
+      : current.selections;
     const restoredSelections = cast
-      ? Object.keys(selections).length
-        ? selections
-        : get().selections
-      : Object.keys(draftSelections).length
-        ? draftSelections
-        : get().selections;
-    const restoredIndex = cast
-      ? get().positionIndex
-      : Math.max(draft?.positionIndex ?? 0, get().positionIndex);
+      ? receiptSelections
+      : savedDraft?.selections ?? current.selections;
     set({
       cast,
       homeUnitCode: homeUnit,
       pollingStation: homeUnit,
       itcaProgram,
       selections: restoredSelections,
-      positionIndex: restoredIndex,
+      positionIndex: cast
+        ? current.positionIndex
+        : savedDraft?.positionIndex ?? current.positionIndex,
       hydrated: true,
       // Leaving Vote mid-flow used to leave phase stuck on "review" in memory.
       phase: cast ? "done" : "ballot",
@@ -249,16 +246,21 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     set({ itcaProgram: program, submitError: null });
   },
 
-  setElectionId: (electionId) => {
-    if (electionId === get().electionId) return;
-    void clearBallotDraft();
+  startBallot: (electionId, electionType) => {
+    if (get().cast || get().submitting) return false;
+    void clearBallotDraft().catch(() => {
+      // The active ballot still starts clean if local storage is unavailable.
+    });
     set({
       electionId,
+      targetElectionType: electionType,
+      eligibleElections: [],
       selections: {},
       positionIndex: 0,
       phase: "ballot",
       submitError: null,
     });
+    return true;
   },
 
   loadEligibleElections: async () => {
