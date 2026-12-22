@@ -17,6 +17,7 @@ const TOUCH_RESPONSE_MS = 100;
 const CONFIRMATION_MS = 1000;
 const TRANSITION_MS = 250;
 const MIN_VISIBLE_CONFIRMATION_MS = 750;
+const SAVE_TIMEOUT_MS = 4000;
 
 type Destination = number | "review";
 
@@ -152,9 +153,21 @@ export function useBallotSelection({
     setFeedback({ candidateId: candidate.id, previousCandidateId });
 
     try {
-      const saved = await store.selectCandidate(position, candidate.id);
+      let saveTimeout: ReturnType<typeof setTimeout> | undefined;
+      const saveResult = await Promise.race([
+        store.selectCandidate(position, candidate.id).then((saved) => ({ saved, timedOut: false })),
+        new Promise<{ saved: false; timedOut: true }>((resolve) => {
+          saveTimeout = setTimeout(() => resolve({ saved: false, timedOut: true }), SAVE_TIMEOUT_MS);
+        }),
+      ]);
+      if (saveTimeout) clearTimeout(saveTimeout);
       if (pending.current !== attempt) return;
-      if (!saved || !isCurrentBallot(attempt, true)) {
+      if (saveResult.timedOut) {
+        cancelSelection();
+        setSelectionError("Couldn’t save your selection. Try again.");
+        return;
+      }
+      if (!saveResult.saved || !isCurrentBallot(attempt, true)) {
         cancelSelection();
         return;
       }
@@ -204,6 +217,9 @@ export function useBallotSelection({
         }, (finished) => {
           if (finished) scheduleOnRN(finishSelection, id, destination);
         }));
+        attempt.timer = setTimeout(() => {
+          finishSelection(id, destination);
+        }, TRANSITION_MS + 300);
       }, Math.max(MIN_VISIBLE_CONFIRMATION_MS, CONFIRMATION_MS - (performance.now() - startedAt)));
     }, Math.max(0, TOUCH_RESPONSE_MS - (performance.now() - startedAt)));
   };

@@ -364,7 +364,14 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     selections[position] = candidateId;
     set({ savingSelection: true });
     try {
-      await setBallotDraft({ selections, positionIndex: before.positionIndex });
+      let saveTimeout: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        setBallotDraft({ selections, positionIndex: before.positionIndex }),
+        new Promise<never>((_, reject) => {
+          saveTimeout = setTimeout(() => reject(new Error("Saving selection timed out.")), 4000);
+        }),
+      ]);
+      if (saveTimeout) clearTimeout(saveTimeout);
 
       const current = get();
       if (
