@@ -18,8 +18,7 @@ type Props = {
 };
 
 /**
- * Resolves bundled portraits first (by API path or name), then remote URLs,
- * so list/detail frames paint from disk instead of waiting on the network.
+ * Uses the supplied portrait and falls back to a bundled avatar on load errors.
  */
 export function CandidatePhoto({
   name,
@@ -29,14 +28,14 @@ export function CandidatePhoto({
   recyclingKey,
   contentPosition = "center",
 }: Props) {
-  const [failed, setFailed] = useState(false);
-
-  const source = useMemo(() => {
-    if (failed) {
-      return fallback === "box" ? images.unknownAvatarBox : images.unknownAvatar;
-    }
-    return resolveCandidatePhoto(photo, fallback, name);
-  }, [failed, fallback, name, photo]);
+  const [failedSource, setFailedSource] = useState<string | number | null>(null);
+  const source = useMemo(
+    () => resolveCandidatePhoto(photo, fallback, name),
+    [fallback, name, photo],
+  );
+  const sourceKey = typeof source === "number" ? source : source.uri;
+  const failed = failedSource === sourceKey;
+  const avatar = fallback === "box" ? images.unknownAvatarBox : images.unknownAvatar;
 
   return (
     <View
@@ -49,14 +48,14 @@ export function CandidatePhoto({
       ]}
     >
       <Image
-        source={source}
+        source={failed ? avatar : source}
         style={{ width: "100%", height: "100%" }}
         contentFit="cover"
         contentPosition={contentPosition}
         cachePolicy="memory-disk"
         recyclingKey={recyclingKey ?? name}
         transition={0}
-        onError={() => setFailed(true)}
+        onError={failed ? undefined : () => setFailedSource(sourceKey)}
       />
     </View>
   );

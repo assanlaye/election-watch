@@ -162,7 +162,6 @@ async function createElection({
       status: "open",
       showLiveResultsToPublic: true,
       requiresEligibleVoters: false,
-      registeredVoters: eligibleCount,
       closesAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
     },
   });

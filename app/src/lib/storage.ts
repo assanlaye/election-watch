@@ -127,6 +127,15 @@ export type BallotDraft = {
   positionIndex: number;
 };
 
+// Finish a pending selection write before moving positions or clearing a draft.
+let draftWrite = Promise.resolve();
+
+function queueBallotDraftWrite(write: () => Promise<void>) {
+  const pending = draftWrite.then(write);
+  draftWrite = pending.catch(() => {});
+  return pending;
+}
+
 /** Mid-vote draft — survives remount / election re-resolve races. */
 export async function getBallotDraft(): Promise<BallotDraft | null> {
   try {
@@ -154,14 +163,16 @@ export async function getBallotDraft(): Promise<BallotDraft | null> {
 
 export async function setBallotDraft(draft: BallotDraft): Promise<void> {
   const key = scopedBallotKey(STORAGE_KEYS.ballotDraft);
-  if (!key) return;
-  await AsyncStorage.setItem(key, JSON.stringify(draft));
+  if (!key) throw new Error("Ballot draft storage is unavailable.");
+  await queueBallotDraftWrite(() => AsyncStorage.setItem(key, JSON.stringify(draft)));
 }
 
 export async function clearBallotDraft(): Promise<void> {
   const key = scopedBallotKey(STORAGE_KEYS.ballotDraft);
-  if (key) await AsyncStorage.removeItem(key);
-  await AsyncStorage.removeItem(STORAGE_KEYS.ballotDraft);
+  await queueBallotDraftWrite(async () => {
+    if (key) await AsyncStorage.removeItem(key);
+    await AsyncStorage.removeItem(STORAGE_KEYS.ballotDraft);
+  });
 }
 
 export async function getHomeUnit(): Promise<string | null> {

@@ -1,23 +1,19 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   Share,
+  StyleSheet,
+  useWindowDimensions,
   View,
-  type LayoutChangeEvent,
 } from "react-native";
+import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { ICON_STROKE } from "@/constants/icons";
 import { useAuth, useUser } from "@clerk/expo";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowLeft, ChevronLeft, ShieldAlert } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,42 +25,42 @@ import { VoteCandidateCard } from "@/components/VoteCandidateCard";
 import { BrandColors } from "@/constants/themeColors";
 import { images, resolveCandidatePhoto } from "@/constants/images";
 import { type Candidate, type UserAppData } from "@/data/types";
-import {
-  fetchPublicAppData,
-  fetchVoterEligibility,
-  type VoterEligibility,
-} from "@/lib/api";
+import { fetchPublicAppData } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   canonicalizePosition,
   getPositionRank,
   isPositionAllowedForUnion,
-  positionsMatch,
 } from "@/lib/positions";
+import { useBallotSelection } from "@/hooks/useBallotSelection";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { useBallotStore } from "@/store/ballotStore";
+import { useVoterEligibility } from "@/hooks/useVoterEligibility";
+import { getSelectionForPosition, useBallotStore } from "@/store/ballotStore";
 import { usePublicStore } from "@/store/publicStore";
 
-function hasSelectionFor(
-  map: Record<string, string>,
-  position: string,
-) {
-  return (
-    Boolean(map[position]) ||
-    Object.keys(map).some((k) => positionsMatch(k, position))
+function matchesBallot(
+  data: UserAppData | null,
+  electionId: string | null,
+  targetType: string,
+): data is UserAppData {
+  return Boolean(
+    electionId &&
+      data?.electionId === electionId &&
+      (!targetType ||
+        data.electionType?.trim().toUpperCase() === targetType.toUpperCase()),
   );
 }
 
 export default function VoteBallotScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeColors();
+  const { colors, isDark } = useThemeColors();
+  const { height: windowHeight } = useWindowDimensions();
   const isOnline = useIsOnline();
   const { userId, getToken } = useAuth();
   const { user } = useUser();
 
-  const pollingStation = useBallotStore((s) => s.pollingStation);
   const homeUnitCode = useBallotStore((s) => s.homeUnitCode);
   const itcaProgram = useBallotStore((s) => s.itcaProgram);
   const electionId = useBallotStore((s) => s.electionId);
@@ -74,20 +70,38 @@ export default function VoteBallotScreen() {
   const positionIndex = useBallotStore((s) => s.positionIndex);
   const phase = useBallotStore((s) => s.phase);
   const cast = useBallotStore((s) => s.cast);
+  const savingSelection = useBallotStore((s) => s.savingSelection);
   const submitting = useBallotStore((s) => s.submitting);
   const submitError = useBallotStore((s) => s.submitError);
-  const selectCandidate = useBallotStore((s) => s.selectCandidate);
   const setPositionIndex = useBallotStore((s) => s.setPositionIndex);
-  const goReview = useBallotStore((s) => s.goReview);
   const backToBallot = useBallotStore((s) => s.backToBallot);
   const submit = useBallotStore((s) => s.submit);
   const selectedUnion = usePublicStore((s) => s.selectedUnion);
+  const ballotType = (targetElectionType || selectedUnion).trim();
 
-  const [ballotData, setBallotData] = useState<UserAppData | null>(null);
-  const [eligibility, setEligibility] = useState<VoterEligibility | null>(
-    null,
+  // Home has the slate before Vote is tapped. Keep it for this ballot so a
+  // Home refresh can't replace the first position with a loading screen.
+  const [loadedBallot, setBallotData] = useState<UserAppData | null>(() => {
+    const data = usePublicStore.getState().data;
+    return matchesBallot(data, electionId, ballotType) ? data : null;
+  });
+  const pinnedBallot = matchesBallot(loadedBallot, electionId, ballotType)
+    ? loadedBallot
+    : null;
+  const homeBallot = usePublicStore((store) =>
+    !pinnedBallot && matchesBallot(store.data, electionId, ballotType)
+      ? store.data
+      : null,
   );
-  const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  const ballotData = pinnedBallot ?? homeBallot;
+  const { eligibility, retry: retryEligibility } = useVoterEligibility({
+    electionId,
+    voterId: userId,
+    enabled: isOnline && !cast && phase !== "done",
+    getToken,
+  });
+  const canVote = eligibility.status === "eligible";
+  const checkingEligibility = eligibility.status === "checking";
   const candidates: Candidate[] = useMemo(
     () =>
       (ballotData?.candidates ?? []).filter((c) =>
@@ -108,107 +122,30 @@ export default function VoteBallotScreen() {
     "";
 
   useEffect(() => {
-    if (homeUnitCode) void loadEligibleElections();
-  }, [homeUnitCode, targetElectionType, loadEligibleElections]);
+    if (!electionId && !cast && homeUnitCode) void loadEligibleElections();
+  }, [electionId, ballotType, cast, homeUnitCode, loadEligibleElections]);
 
   useEffect(() => {
-    if (!electionId) {
-      setBallotData(null);
-      return;
-    }
-
-    const target =
-      targetElectionType ||
-      usePublicStore.getState().selectedUnion ||
-      null;
-
-    const accepts = (data: UserAppData | null | undefined) => {
-      if (!data?.electionId || data.electionId !== electionId) return false;
-      if (!target) return true;
-      return (
-        String(data.electionType || "").trim().toUpperCase() ===
-        target.trim().toUpperCase()
-      );
-    };
-
-    // Home already downloaded app-data (~19MB with photos). Reuse it so Vote
-    // doesn't sit on "Loading ballot…" while the same payload downloads again.
-    const cached = usePublicStore.getState().data;
-    if (accepts(cached)) {
-      setBallotData(cached);
-      return;
-    }
-
-    let cancelled = false;
+    if (!electionId || ballotData) return;
+    const controller = new AbortController();
     void fetchPublicAppData({
       electionId,
-      ...(target ? { type: target } : {}),
+      ...(ballotType ? { type: ballotType } : {}),
+      signal: controller.signal,
     })
       .then((res) => {
-        if (cancelled) return;
-        if (!accepts(res.data)) {
-          setBallotData(null);
-          return;
+        if (
+          !controller.signal.aborted &&
+          matchesBallot(res.data, electionId, ballotType)
+        ) {
+          setBallotData(res.data);
         }
-        setBallotData(res.data);
       })
       .catch(() => {
-        if (!cancelled) setBallotData(null);
+        // Keep waiting for a matching slate.
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [electionId, targetElectionType]);
-
-  // Clerk's getToken identity changes often — keep it out of effect deps or
-  // eligibilityLoading flickers and the Submit button stays disabled.
-  const checkEligibility = useEffectEvent(async (id: string) => {
-    const token = (await getToken()) || "";
-    return fetchVoterEligibility({
-      electionId: id,
-      accessToken: token,
-      matNumber: matNumber || undefined,
-    });
-  });
-
-  useEffect(() => {
-    if (!electionId || cast) {
-      setEligibility(null);
-      setEligibilityLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setEligibilityLoading(true);
-    void (async () => {
-      try {
-        const res = await checkEligibility(electionId);
-        if (!cancelled) setEligibility(res);
-      } catch (err) {
-        // Don't hard-block ungated races on a transient network error.
-        if (!cancelled) {
-          const message =
-            err instanceof Error
-              ? err.message
-              : "Could not verify voter registration";
-          if (/sign in|401|unauthorized|session/i.test(message)) {
-            setEligibility({
-              electionId,
-              required: true,
-              registered: false,
-              message: "Sign in is required to vote in this election.",
-            });
-          } else {
-            setEligibility(null);
-          }
-        }
-      } finally {
-        if (!cancelled) setEligibilityLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [electionId, cast, matNumber]);
+    return () => controller.abort();
+  }, [ballotData, ballotType, electionId]);
 
   // Already cast — stay on the receipt, never reopen Review/picker.
   useEffect(() => {
@@ -217,114 +154,38 @@ export default function VoteBallotScreen() {
     }
   }, [cast, phase]);
 
-  // Re-entering Vote must not dump an unfinished ballot onto Review.
-  useFocusEffect(
-    useCallback(() => {
-      const store = useBallotStore.getState();
-      if (!store.cast && store.phase === "review") {
-        store.backToBallot();
-      }
-    }, []),
-  );
-
-  const electionType = ballotData?.electionType ?? "";
   // Use the positions that actually exist on candidates (DB labels), not only
   // the hardcoded POSITIONS spelling — e.g. "Logistic" vs "Logistics".
-  const ballotPositions = useMemo(() => {
-    const byPosition = new Map<string, typeof candidates>();
-    for (const c of candidates) {
-      const pos = c.position?.trim();
-      if (!pos) continue;
-      if (!isPositionAllowedForUnion(electionType, pos)) continue;
-      const key = canonicalizePosition(pos).toLowerCase();
-      const list = byPosition.get(key) ?? [];
-      list.push(c);
-      byPosition.set(key, list);
+  const { ballotPositions, candidatesByPosition } = useMemo(() => {
+    const byPosition = new Map<string, Candidate[]>();
+    // Skip seats that only have unopposed candidates.
+    for (const candidate of candidates) {
+      const position = candidate.position?.trim();
+      if (!position || candidate.unopposed) continue;
+      const key = canonicalizePosition(position).toLowerCase();
+      const peers = byPosition.get(key) ?? [];
+      peers.push(candidate);
+      byPosition.set(key, peers);
     }
-    const fromCandidates: string[] = [];
+    const candidatesByPosition = new Map<string, Candidate[]>();
     for (const peers of byPosition.values()) {
-      // Skip seats that only have unopposed candidates — they are not voted.
-      const contested = peers.filter((c) => !c.unopposed);
-      if (contested.length === 0) continue;
-      const pos = contested[0]?.position?.trim();
-      if (pos) fromCandidates.push(pos);
+      const position = peers[0].position.trim();
+      peers.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+      candidatesByPosition.set(position, peers);
     }
-    return fromCandidates.sort(
-      (a, b) =>
-        getPositionRank(a) - getPositionRank(b) || a.localeCompare(b),
+    const ballotPositions = [...candidatesByPosition.keys()].sort(
+      (a, b) => getPositionRank(a) - getPositionRank(b) || a.localeCompare(b),
     );
-  }, [candidates, electionType]);
+    return { ballotPositions, candidatesByPosition };
+  }, [candidates]);
 
-  const currentPosition = ballotPositions[positionIndex];
-  const positionCandidates = useMemo(() => {
-    if (!currentPosition) return [];
-    return candidates
-      .filter(
-        (c) =>
-          positionsMatch(c.position, currentPosition) && !c.unopposed,
-      )
-      .sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-      );
-  }, [candidates, currentPosition]);
-
-  // Hooks must run unconditionally (before phase early returns).
-  const [listHeight, setListHeight] = useState(0);
-  const candidateCount = positionCandidates.length;
-  const LIST_PAD = 12;
-  const CARD_GAP = 10;
-  const listBottomPad = Math.max(insets.bottom, 10);
-
-  const cardHeight = useMemo(() => {
-    if (listHeight <= 0 || candidateCount === 0) return 260;
-    const gaps = CARD_GAP * Math.max(0, candidateCount - 1);
-    const available = listHeight - LIST_PAD * 2 - listBottomPad - gaps;
-    if (candidateCount <= 2) {
-      return Math.max(200, Math.floor(available / candidateCount));
-    }
-    return Math.min(300, Math.max(220, Math.floor(available / 2.05)));
-  }, [listHeight, candidateCount, listBottomPad]);
-
-  const fitsWithoutScroll = candidateCount > 0 && candidateCount <= 2;
-
-  const onListLayout = (e: LayoutChangeEvent) => {
-    const h = Math.floor(e.nativeEvent.layout.height);
-    setListHeight((prev) => (prev === h ? prev : h));
-  };
-
-  const onVoteFor = (candidateId: string) => {
-    // Always read fresh store state — stale closures were a source of
-    // skipped advances when the ballot remounted mid-vote.
-    const store = useBallotStore.getState();
-    if (store.cast) return;
-    const idx = store.positionIndex;
-    const position = ballotPositions[idx];
-    if (!position) return;
-
-    selectCandidate(position, candidateId);
-    const nextSelections = {
-      ...store.selections,
-      [position]: candidateId,
-    };
-    const allChosen =
-      ballotPositions.length > 0 &&
-      ballotPositions.every((pos) => hasSelectionFor(nextSelections, pos));
-    // Only open Review when every contested seat has a choice.
-    if (allChosen) {
-      goReview();
-      return;
-    }
-    const nextOpen = ballotPositions.findIndex(
-      (pos, i) => i > idx && !hasSelectionFor(nextSelections, pos),
-    );
-    if (nextOpen >= 0) {
-      setPositionIndex(nextOpen);
-      return;
-    }
-    if (idx < ballotPositions.length - 1) {
-      setPositionIndex(idx + 1);
-    }
-  };
+  const { cancelSelection, feedback, progress, reduceMotion, selectCandidate, selectionError } =
+    useBallotSelection({
+      canSelect: canVote && isOnline && !cast && phase === "ballot",
+      electionId,
+      positionIndex,
+      positions: ballotPositions,
+    });
 
   // One-shot recover from a remount that snapped to step 1 (~8%) while draft
   // selections still exist. Resume at the first unfinished seat — never jump
@@ -340,7 +201,7 @@ export default function VoteBallotScreen() {
     if (positionIndex !== 0) return;
     if (!Object.keys(selections).length) return;
     const firstOpen = ballotPositions.findIndex(
-      (pos) => !hasSelectionFor(selections, pos),
+      (pos) => !getSelectionForPosition(selections, pos),
     );
     if (firstOpen > 0) {
       setPositionIndex(firstOpen);
@@ -374,6 +235,7 @@ export default function VoteBallotScreen() {
   };
 
   const headerBack = () => {
+    cancelSelection();
     if (phase === "done") {
       router.replace("/home");
       return;
@@ -389,14 +251,6 @@ export default function VoteBallotScreen() {
     }
     if (router.canGoBack()) router.back();
     else router.replace("/home");
-  };
-
-  const selectionForPosition = (position: string) => {
-    if (selections[position]) return selections[position];
-    const hit = Object.entries(selections).find(([pos]) =>
-      positionsMatch(pos, position),
-    );
-    return hit?.[1];
   };
 
   const voteElectionType =
@@ -460,14 +314,13 @@ export default function VoteBallotScreen() {
     );
   }
 
-  const blockedAsUnregistered =
-    Boolean(electionId) &&
+  if (
+    electionId &&
     !cast &&
-    !eligibilityLoading &&
-    eligibility?.required === true &&
-    eligibility.registered === false;
-
-  if (blockedAsUnregistered) {
+    phase !== "done" &&
+    (eligibility.status === "denied" || eligibility.status === "unavailable")
+  ) {
+    const denialMessage = eligibility.status === "denied" ? eligibility.message : null;
     return (
       <View
         style={{
@@ -488,7 +341,9 @@ export default function VoteBallotScreen() {
             textAlign: "center",
           }}
         >
-          Can't vote with this account
+          {denialMessage
+            ? "Can't vote with this account"
+            : "Couldn’t verify voting eligibility"}
         </AppText>
         <AppText
           style={{
@@ -499,9 +354,15 @@ export default function VoteBallotScreen() {
             textAlign: "center",
           }}
         >
-          {eligibility?.message ||
-            "Sign in with your @utg.edu.gm email to vote."}
+          {denialMessage || "Try checking again with your verified student account."}
         </AppText>
+        {eligibility.status === "unavailable" && (
+          <Pressable onPress={retryEligibility} accessibilityRole="button">
+            <AppText style={{ fontFamily: "Manrope_700Bold", color: BrandColors.electionNavy }}>
+              Retry eligibility check
+            </AppText>
+          </Pressable>
+        )}
         <Pressable
           onPress={() => router.replace("/home")}
           style={{ marginTop: 8 }}
@@ -695,10 +556,10 @@ export default function VoteBallotScreen() {
   }
 
   // Pre-submit review only — cast ballots never reopen this screen.
-  if (phase === "review") {
+  const renderReview = () => {
     const rows = ballotPositions
       .map((position) => {
-        const id = selectionForPosition(position);
+        const id = getSelectionForPosition(selections, position);
         const candidate = id
           ? candidates.find((c) => c.id === id)
           : undefined;
@@ -962,15 +823,12 @@ export default function VoteBallotScreen() {
                   }
                   backgroundColor={BrandColors.electionNavy}
                   labelColor="#ffffff"
-                  disabled={submitting || !isOnline}
+                  disabled={submitting || !isOnline || !canVote}
                   onPress={() => {
-                    if (!isOnline || submitting) return;
-                    const missing = ballotPositions.filter((pos) => {
-                      if (selections[pos]) return false;
-                      return !Object.keys(selections).some((k) =>
-                        positionsMatch(k, pos),
-                      );
-                    });
+                    if (useBallotStore.getState().phase !== "review" || !isOnline || submitting || !canVote) return;
+                    const missing = ballotPositions.filter(
+                      (position) => !getSelectionForPosition(selections, position),
+                    );
                     if (missing.length) {
                       Alert.alert(
                         "Ballot incomplete",
@@ -1002,10 +860,11 @@ export default function VoteBallotScreen() {
         </View>
       </LinearGradient>
     );
-  }
+  };
 
   // Election comes from Home (union/year). No second chooser screen.
-  if (!currentPosition) {
+  const reviewActive = phase === "review" && Boolean(ballotData);
+  if (!reviewActive && !ballotPositions[positionIndex]) {
     return (
       <View
         style={{
@@ -1032,49 +891,149 @@ export default function VoteBallotScreen() {
     );
   }
 
-  const step = positionIndex + 1;
-  const totalSteps = ballotPositions.length;
-  const percentComplete =
-    totalSteps > 0 ? Math.round((step / totalSteps) * 100) : 0;
+  const renderBallot = (index: number) => {
+    const position = ballotPositions[index];
+    const positionCandidates = candidatesByPosition.get(position) ?? [];
+    const activeFeedback = index === positionIndex ? feedback : null;
+    const selectedId = activeFeedback && !activeFeedback.announcement
+      ? activeFeedback.previousCandidateId
+      : getSelectionForPosition(selections, position);
+    const fillBallot = positionCandidates.length <= 2;
+    const cardHeight = positionCandidates.length === 1
+      ? 340
+      : Math.min(300, Math.max(220, Math.floor(windowHeight * 0.38)));
+    const step = positionIndex + 1;
+    const totalSteps = ballotPositions.length;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <BallotHeader
-        title={`Vote For ${currentPosition}`}
-        insetTop={insets.top}
-        onBack={headerBack}
-        step={step}
-        totalSteps={totalSteps}
-        percentComplete={percentComplete}
-      />
-      <View style={{ flex: 1 }} onLayout={onListLayout}>
+    return (
+      <>
+        <BallotHeader
+          title={`Vote For ${position}`}
+          insetTop={insets.top}
+          onBack={headerBack}
+          step={step}
+          totalSteps={totalSteps}
+          percentComplete={Math.round((step / totalSteps) * 100)}
+        />
+        {index === positionIndex && selectionError ? (
+          <AppText
+            accessibilityRole="alert"
+            style={[ballotStyles.selectionError, { color: isDark ? "#fca5a5" : "#b91c1c" }]}
+          >
+            {selectionError}
+          </AppText>
+        ) : null}
         <ScrollView
           style={{ flex: 1 }}
-          scrollEnabled={!fitsWithoutScroll}
-          showsVerticalScrollIndicator={!fitsWithoutScroll}
+          showsVerticalScrollIndicator={!fillBallot}
           contentContainerStyle={{
-            paddingHorizontal: LIST_PAD,
-            paddingTop: LIST_PAD,
-            paddingBottom: listBottomPad,
-            gap: CARD_GAP,
-            flexGrow: fitsWithoutScroll ? 1 : undefined,
+            paddingHorizontal: 12,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 10),
+            gap: 10,
+            flexGrow: fillBallot ? 1 : undefined,
           }}
         >
           {positionCandidates.map((candidate) => (
             <VoteCandidateCard
               key={candidate.id}
               candidate={candidate}
-              peers={positionCandidates}
               height={cardHeight}
-              onVote={() => onVoteFor(candidate.id)}
-              onView={() => router.push(`/candidates/${candidate.id}`)}
+              fill={fillBallot}
+              onVote={canVote ? () => {
+                allowSnapRecoverRef.current = false;
+                void selectCandidate(candidate);
+              } : undefined}
+              votePending={checkingEligibility}
+              selected={selectedId === candidate.id}
+              voteLocked={savingSelection || Boolean(activeFeedback)}
+              animateSelection={Boolean(activeFeedback?.announcement) && activeFeedback?.candidateId === candidate.id}
+              reduceMotion={reduceMotion}
+              onView={() => {
+                cancelSelection();
+                router.push(`/candidates/${candidate.id}`);
+              }}
             />
           ))}
         </ScrollView>
-      </View>
+      </>
+    );
+  };
+
+  const activePanel = reviewActive ? "review" : positionIndex;
+  const previewPanel = reduceMotion ? undefined : feedback?.destination;
+  const panels: (number | "review")[] = previewPanel !== undefined && previewPanel !== activePanel
+    ? [activePanel, previewPanel]
+    : [activePanel];
+
+  return (
+    <View style={{ flex: 1, overflow: "hidden", backgroundColor: colors.background }}>
+      {panels.map((panel) => (
+        <BallotPane
+          key={panel}
+          placement={panel !== activePanel ? "incoming" : panels.length > 1 ? "outgoing" : "center"}
+          progress={progress}
+          backgroundColor={colors.background}
+        >
+          {panel === "review" ? renderReview() : renderBallot(panel)}
+        </BallotPane>
+      ))}
+      {Platform.OS === "web" ? (
+        <AppText accessibilityLiveRegion="polite" style={ballotStyles.announcement}>
+          {feedback?.announcement ?? ""}
+        </AppText>
+      ) : null}
     </View>
   );
 }
+
+function BallotPane({
+  placement,
+  progress,
+  backgroundColor,
+  children,
+}: {
+  placement: "incoming" | "outgoing" | "center";
+  progress: SharedValue<number>;
+  backgroundColor: string;
+  children: ReactNode;
+}) {
+  const preview = placement === "incoming";
+  const slide = useAnimatedStyle(() => {
+    if (placement === "center") return { transform: [{ translateX: "0%" }] };
+    const offset = placement === "incoming" ? 1 : 0;
+    return { transform: [{ translateX: `${100 * (offset - progress.get())}%` }] };
+  });
+
+  return (
+    <Animated.View
+      ref={Platform.OS === "web" ? (node: unknown) => {
+        if (node instanceof HTMLElement) node.inert = preview;
+      } : undefined}
+      aria-hidden={preview}
+      accessibilityElementsHidden={preview}
+      importantForAccessibility={preview ? "no-hide-descendants" : "auto"}
+      pointerEvents={preview ? "none" : "auto"}
+      style={[StyleSheet.absoluteFill, { backgroundColor }, slide]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const ballotStyles = StyleSheet.create({
+  selectionError: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    fontSize: 13,
+  },
+  announcement: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+  },
+});
 
 const PROGRESS_ACTIVE = "#E85A3C";
 /** Six dashes for twelve ballot steps — each dash fills half, then full. */

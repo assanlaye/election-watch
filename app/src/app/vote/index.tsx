@@ -32,7 +32,6 @@ import { PillArrowButton } from "@/components/PillArrowButton";
 import { HOME_ASSOCIATIONS } from "@/constants/homeAssociations";
 import { images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
-import { recordAppSignupWithTokenRetry } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   homeUnitFromClerkMetadata,
@@ -93,7 +92,7 @@ export default function VoteStationScreen() {
   const reset = useBallotStore((s) => s.reset);
   const setStation = useBallotStore((s) => s.setStation);
   const hydrate = useBallotStore((s) => s.hydrate);
-  const { isSignedIn, getToken } = useAuth();
+  const { isSignedIn } = useAuth();
   const { user } = useUser();
   const targetElectionType = useBallotStore((s) => s.targetElectionType);
 
@@ -231,16 +230,6 @@ export default function VoteStationScreen() {
         // Persist once on device + Clerk profile — never ask again.
         await saveHomeUnit(station, user);
         setStation(station, station);
-        if (isSignedIn) {
-          try {
-            await recordAppSignupWithTokenRetry({
-              getToken,
-              homeUnit: station,
-            });
-          } catch {
-            // Non-blocking — association still saved on the user.
-          }
-        }
         // From Vote without association → ballot only if this home may cast that race.
         if (purpose === "vote" || targetElectionType) {
           const target = targetElectionType || "UTGSU";

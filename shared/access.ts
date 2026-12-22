@@ -11,14 +11,26 @@ export function canCastForElectionType(
   return type === home;
 }
 
-/** Voting stays open until status changes or the stored end time passes. */
+function deadlineMs(closesAt: Date | string | null | undefined): number {
+  return closesAt instanceof Date ? closesAt.getTime() : Date.parse(closesAt ?? "");
+}
+
+/** A started election is closed once its saved deadline is reached. */
+export function effectiveElectionStatus<T extends string>(
+  status: T,
+  closesAt: Date | string | null | undefined,
+  nowMs = Date.now(),
+): T | "closed" {
+  return status === "open" && deadlineMs(closesAt) <= nowMs ? "closed" : status;
+}
+
+/** Voting requires an open election and a valid future deadline. */
 export function isVotingWindowOpen(
   status: string | null | undefined,
   closesAt: Date | string | null | undefined,
   nowMs = Date.now(),
 ): boolean {
   if ((status || "").trim().toLowerCase() !== "open" || !closesAt) return false;
-  const end =
-    closesAt instanceof Date ? closesAt.getTime() : Date.parse(String(closesAt));
+  const end = deadlineMs(closesAt);
   return Number.isFinite(end) && end > nowMs;
 }

@@ -98,7 +98,6 @@ export type ElectionAccessRecord = {
   resultsPublishedAt: Date | null;
   resultsSnapshotHash: string | null;
   showLiveResultsToPublic: boolean;
-  registeredVoters: number;
   requiresEligibleVoters: boolean;
   closesAt: Date | null;
   createdAt: Date;
@@ -116,7 +115,6 @@ const electionAccessSelect = {
   resultsPublishedAt: true,
   resultsSnapshotHash: true,
   showLiveResultsToPublic: true,
-  registeredVoters: true,
   requiresEligibleVoters: true,
   closesAt: true,
   createdAt: true,

@@ -1022,8 +1022,6 @@ const Admin = () => {
     date: new Date().toISOString().slice(0, 10),
     type: "info",
   });
-  const [pendingElectionStatus, setPendingElectionStatus] =
-    useState<ElectionStatus | null>(null);
 
   const isAuthenticated = !!authSession;
   const isSuperadmin = authSession?.role === "superadmin";
@@ -1107,10 +1105,6 @@ const Admin = () => {
     () => state.elections.find((item) => item.id === state.activeElectionId),
     [state.elections, state.activeElectionId],
   );
-
-  useEffect(() => {
-    setPendingElectionStatus(null);
-  }, [state.activeElectionId, activeElection?.status]);
 
   const isElectionEnded =
     activeElection?.status === "closed" ||
@@ -2692,65 +2686,6 @@ const Admin = () => {
       "Submission approved",
       "Approved station votes were added to the main results.",
     );
-  };
-
-  const updateElectionStatus = (status: ElectionStatus) => {
-    if (!isSuperadmin) return;
-
-    if (!activeElection) {
-      notifyError("No active election", "Select an election first.");
-      return;
-    }
-
-    if (activeElection.status === status) return;
-
-    updateState(
-      (current) => ({
-        ...current,
-        elections: current.elections.map((item) =>
-          item.id === current.activeElectionId ? { ...item, status } : item,
-        ),
-      }),
-      {
-        action: "election.status",
-        summary: `Election status → ${statusLabel[status]} (${activeElection.title})`,
-        meta: { electionId: activeElection.id, status },
-      },
-    );
-
-    notifySuccess(
-      "Election status updated",
-      `${activeElection.title} is now ${statusLabel[status]}.`,
-    );
-  };
-
-  const handleElectionStatusSelection = (status: ElectionStatus) => {
-    if (!isSuperadmin) return;
-    if (!activeElection) {
-      notifyError("No active election", "Select an election first.");
-      return;
-    }
-
-    if (status === "closed" && activeElection.status !== "closed") {
-      setPendingElectionStatus("closed");
-      adminToast.warning({
-        title: "Confirm election closure",
-        description: "Click the confirmation button to close this election.",
-        durationMs: 8000,
-      });
-      return;
-    }
-
-    setPendingElectionStatus(null);
-    updateElectionStatus(status);
-  };
-
-  const confirmElectionClosure = () => {
-    if (!isSuperadmin) return;
-    if (pendingElectionStatus !== "closed") return;
-
-    updateElectionStatus("closed");
-    setPendingElectionStatus(null);
   };
 
   const savePollingStation = (event: React.FormEvent) => {
@@ -4850,39 +4785,18 @@ const Admin = () => {
 
                     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                       <h3 className="text-lg font-black text-foreground">
-                        Manage Election Status
+                        Election status
                       </h3>
                       <p className="mt-1 text-sm text-muted-foreground">
                         Active election:{" "}
                         {activeElection?.title ?? "None selected"}
                       </p>
 
-                      <select
-                        value={activeElection?.status ?? "draft"}
-                        onChange={(event) =>
-                          handleElectionStatusSelection(
-                            event.target.value as ElectionStatus,
-                          )
-                        }
-                        className="mt-3 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
-                      >
-                        <option value="open">Open</option>
-                        <option value="closed">Closed</option>
-                      </select>
-
-                      {pendingElectionStatus === "closed" && (
-                        <button
-                          type="button"
-                          onClick={confirmElectionClosure}
-                          className="mt-3 w-full rounded-xl bg-destructive px-4 py-2 text-sm font-semibold text-white"
-                        >
-                          Confirm Close Election
-                        </button>
-                      )}
-
+                      <p className="mt-3 text-sm font-semibold text-foreground">
+                        {statusLabel[activeElection?.status ?? "draft"]}
+                      </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Ending election locks polling officers from updating
-                        election data.
+                        Voting ends automatically at the scheduled deadline.
                       </p>
                     </section>
                   </div>

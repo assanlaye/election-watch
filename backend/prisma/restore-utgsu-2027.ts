@@ -135,7 +135,6 @@ async function main() {
       type: "UTGSU",
       organizationUnitId: unit.id,
       status: "draft",
-      registeredVoters: 0,
       requiresEligibleVoters: false,
       closesAt,
       partyCamps: {

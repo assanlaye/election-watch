@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import { getIsOnline } from "@/lib/network";
+import { positionsMatch } from "@/lib/positions";
 import { syncPushHomeUnit } from "@/lib/push";
 import {
   bindBallotStorageAccount,
@@ -34,6 +35,15 @@ import { syncWebPushHomeUnit } from "@/lib/webPush";
 import { usePublicStore } from "@/store/publicStore";
 
 export type BallotPhase = "ballot" | "review" | "done";
+
+export function getSelectionForPosition(
+  selections: Record<string, string>,
+  position: string,
+) {
+  return selections[position] || Object.entries(selections).find(
+    ([key]) => positionsMatch(key, position),
+  )?.[1];
+}
 
 function sameElectionType(a: string, b: string) {
   return a.trim().toUpperCase() === b.trim().toUpperCase();
@@ -83,6 +93,7 @@ type BallotStore = {
   phase: BallotPhase;
   cast: boolean;
   hydrated: boolean;
+  savingSelection: boolean;
   submitting: boolean;
   submitError: string | null;
   /** Optional Clerk homeUnit restores association when device cache is empty. */
@@ -96,7 +107,7 @@ type BallotStore = {
   setStation: (station: string, homeUnit: string) => void;
   setItcaProgram: (code: string) => void;
   loadEligibleElections: () => Promise<void>;
-  selectCandidate: (position: string, candidateId: string) => void;
+  selectCandidate: (position: string, candidateId: string) => Promise<boolean>;
   setPositionIndex: (index: number) => void;
   goReview: () => void;
   backToBallot: () => void;
@@ -136,6 +147,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   ...initial,
   cast: false,
   hydrated: false,
+  savingSelection: false,
   submitting: false,
   submitError: null,
 
@@ -169,6 +181,9 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const restoredSelections = cast
       ? receiptSelections
       : savedDraft?.selections ?? current.selections;
+    const draftPhase = current.electionId && current.phase === "review"
+      ? "review"
+      : "ballot";
     set({
       cast,
       homeUnitCode: homeUnit,
@@ -179,8 +194,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         ? current.positionIndex
         : savedDraft?.positionIndex ?? current.positionIndex,
       hydrated: true,
-      // Leaving Vote mid-flow used to leave phase stuck on "review" in memory.
-      phase: cast ? "done" : "ballot",
+      phase: cast ? "done" : draftPhase,
     });
   },
 
@@ -207,7 +221,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     // Only wipe a draft when switching TO another race — never when clearing
     // targetElectionType(null), which used to snap mid-vote progress to 0.
     if (changed && next && get().electionId) {
-      void clearBallotDraft();
+      void clearBallotDraft().catch(() => {});
       set({
         targetElectionType: next,
         electionId: null,
@@ -226,7 +240,7 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     void persistHomeUnit(homeUnit);
     void syncPushHomeUnit(homeUnit);
     void syncWebPushHomeUnit(homeUnit);
-    void clearBallotDraft();
+    void clearBallotDraft().catch(() => {});
     set({
       pollingStation: station,
       homeUnitCode: homeUnit,
@@ -338,18 +352,35 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     }
   },
 
-  selectCandidate: (position, candidateId) => {
-    // Never alter a cast ballot — votes are final.
-    if (get().cast) return;
-    const selections = {
-      ...get().selections,
-      [position]: candidateId,
-    };
-    set({ selections });
-    void setBallotDraft({
-      selections,
-      positionIndex: get().positionIndex,
-    });
+  selectCandidate: async (position, candidateId) => {
+    const before = get();
+    if (before.cast || before.savingSelection || before.phase !== "ballot" || !before.electionId) {
+      return false;
+    }
+
+    const selections = Object.fromEntries(
+      Object.entries(before.selections).filter(([key]) => !positionsMatch(key, position)),
+    );
+    selections[position] = candidateId;
+    set({ savingSelection: true });
+    try {
+      await setBallotDraft({ selections, positionIndex: before.positionIndex });
+
+      const current = get();
+      if (
+        current.cast ||
+        current.phase !== "ballot" ||
+        current.electionId !== before.electionId ||
+        current.positionIndex !== before.positionIndex ||
+        current.selections !== before.selections
+      ) {
+        return false;
+      }
+      set({ selections });
+      return true;
+    } finally {
+      set({ savingSelection: false });
+    }
   },
 
   setSelections: (selections) =>
@@ -364,6 +395,8 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       void setBallotDraft({
         selections: get().selections,
         positionIndex,
+      }).catch(() => {
+        // The selections were saved before changing positions.
       });
     }
   },

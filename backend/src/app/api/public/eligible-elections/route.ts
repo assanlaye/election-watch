@@ -4,6 +4,7 @@ import { clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { findEligibleOpenElections } from "@/lib/electionLogic";
 import { rateLimit } from "@/lib/rateLimit";
+import { isVotingWindowOpen } from "../../../../../../shared/access";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -28,18 +29,17 @@ export async function GET(req: NextRequest) {
 
   const homeUnit = new URL(req.url).searchParams.get("homeUnit");
   const elections = await findEligibleOpenElections(homeUnit);
+  const now = Date.now();
   const res = Response.json({
     homeUnit: homeUnit || null,
-    elections: elections.map((e) => ({
+    elections: elections.filter((e) => isVotingWindowOpen(e.status, e.closesAt, now)).map((e) => ({
       id: e.id,
       title: e.title,
       year: e.year,
       type: e.type,
       status: e.status,
       closesAt: e.closesAt,
-      votingOpen:
-        e.status === "open" &&
-        (!e.closesAt || e.closesAt.getTime() > Date.now()),
+      votingOpen: true,
     })),
   });
   res.headers.set(

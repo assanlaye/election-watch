@@ -132,10 +132,10 @@ UTGSU ballots are stored against a campus station derived from the student's hom
 
 1. An IEC officer creates a **draft** and uploads the eligible-voter roster as `.xlsx`, `.xls`, or CSV with a `MAT` column of 8-digit numbers.
 2. Officers add parties and candidates, set the voting end time, then start the election from launch review.
-3. Start requires at least one candidate, a future end time, and a roster on gated elections. After start, the roster, candidates, and end time lock.
+3. Start requires at least one candidate, a future end time, and a roster on gated elections. After start, the roster, candidates, and end time lock. Voting ends automatically at that deadline.
 4. A signed-in student whose mat number is on the roster casts one ballot. The API stores a hashed voter identity and the selections.
 5. Officers watch live turnout in admin. Students see live counts only when **Show live vote counts to students** is on.
-6. Officers publish results by station or for every station. Public clients then show the released tallies.
+6. After voting ends, officers can publish official results by station or for every station. Public clients then show the released tallies.
 
 ```text
 Draft + roster  →  students see the slate

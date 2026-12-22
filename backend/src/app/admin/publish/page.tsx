@@ -15,6 +15,7 @@ import {
   writeAdminViewCache,
 } from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
+import { effectiveElectionStatus } from "@/lib/electionIntegrity";
 import { cn } from "@/lib/utils";
 
 type StationRow = {
@@ -31,6 +32,7 @@ type LiveResponse = {
     title: string;
     year: string;
     status: string;
+    closesAt: string | null;
     resultsPublishedAt: string | null;
     resultsSnapshotHash: string | null;
   };
@@ -63,6 +65,9 @@ export default function PublishResultsPage() {
   );
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const votingDeadline = Date.parse(data?.election.closesAt ?? "");
+  const storedStatus = data?.election.status;
 
   async function load() {
     const res = await api<LiveResponse>("/api/admin/results/live");
@@ -92,6 +97,17 @@ export default function PublishResultsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (storedStatus !== "open" || !Number.isFinite(votingDeadline) || votingDeadline <= now) {
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(Math.max(0, votingDeadline - Date.now()), 2_147_483_647),
+    );
+    return () => window.clearTimeout(timer);
+  }, [now, storedStatus, votingDeadline]);
+
   const publishedStationCount = useMemo(
     () => data?.live.byStation.filter((s) => s.isPublished).length ?? 0,
     [data],
@@ -104,8 +120,8 @@ export default function PublishResultsPage() {
 
   function confirmPublication(scope: string) {
     if (!data) return null;
-    if (data.election.status.toLowerCase() !== "closed") {
-      setError("Close voting before publishing results.");
+    if (effectiveElectionStatus(data.election.status, data.election.closesAt) !== "closed") {
+      setError("Results can be published after the scheduled voting deadline.");
       return null;
     }
     if (data.live.ballotCount < 1) {
@@ -243,7 +259,11 @@ export default function PublishResultsPage() {
         ? 100
         : 0;
   const lastPublished = formatWhen(data.published?.createdAt);
-  const electionStatus = (data.election.status || "").toLowerCase();
+  const electionStatus = effectiveElectionStatus(
+    data.election.status,
+    data.election.closesAt,
+    now,
+  );
 
   return (
     <div className="space-y-6">
@@ -256,7 +276,7 @@ export default function PublishResultsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {electionStatus === "open"
-              ? "Voting open"
+              ? `Voting ends ${formatWhen(data.election.closesAt) ?? "at the scheduled time"}`
               : electionStatus === "closed"
                 ? "Voting closed"
                 : "Draft"}

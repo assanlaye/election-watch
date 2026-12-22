@@ -7,8 +7,10 @@ import {
   aggregateLiveTallies,
   findElectionForPublic,
   latestReleaseSnapshot,
+  loadBallots,
   projectUserAppData,
-  shouldRevealVotesToPublic,
+  publicResultsVisibility,
+  talliesFromRelease,
   type Tallies,
   type UserAppData,
 } from "@/lib/electionLogic";
@@ -21,22 +23,26 @@ import {
   perfTrace,
 } from "@/lib/perfInstrument";
 import { prisma } from "@/lib/prisma";
+import { parseStationIds } from "@/lib/publishResults";
 import { rateLimit } from "@/lib/rateLimit";
-import { cacheGetOrSet } from "@/lib/ttlCache";
+import { cacheDel, cacheGetOrSet } from "@/lib/ttlCache";
 
-/** Weak ETag from election + revealed tallies — enables 304 on unchanged polls. */
+/** Weak ETag from election, roster count, portraits and revealed tallies. */
 function appDataEtag(data: UserAppData): string {
-  const votes = (data.candidates ?? [])
-    .map((c) => `${c.id}:${c.votes ?? 0}`)
+  const candidates = (data.candidates ?? [])
+    .map((c) => JSON.stringify([c.id, c.votes ?? 0, c.photo]))
     .sort()
     .join("|");
   const raw = [
     data.electionId || "",
     data.electionYear || "",
     data.status || "",
+    data.resultsVisibility || "",
+    String(data.officialResultsScope?.publishedStations ?? ""),
+    String(data.registeredVoters),
     String(data.recordedTotalVotes ?? 0),
     String(data.votingOpen ? 1 : 0),
-    votes,
+    candidates,
   ].join(";");
   return `W/"${createHash("sha1").update(raw).digest("base64url")}"`;
 }
@@ -136,49 +142,58 @@ async function buildAppData(params: {
   });
   if (!election) return null;
 
-  const published = Boolean(election.resultsPublishedAt);
-  const revealVotes = shouldRevealVotesToPublic(election);
+  const visibility = publicResultsVisibility(election);
+  const published = visibility === "official";
 
   let tallies = emptyTallies();
   let recordedInvalidVotes = 0;
-  if (revealVotes) {
-    if (published) {
-      const snapRow = await prisma.election.findUnique({
+  let officialResultsScope: UserAppData["officialResultsScope"];
+  if (published) {
+    const [snapRow, release] = await Promise.all([
+      prisma.election.findUnique({
         where: { id: election.id },
         select: { resultsSnapshotJson: true },
-      });
-      const fromElection = talliesFromSnapshot(snapRow?.resultsSnapshotJson);
-      if (fromElection) {
-        tallies = fromElection.tallies;
-        recordedInvalidVotes = fromElection.recordedInvalidVotes;
-      } else {
-        const release = await latestReleaseSnapshot(election.id);
-        const fromRelease = talliesFromSnapshot(release?.snapshotJson);
-        if (fromRelease) {
-          tallies = fromRelease.tallies;
-          recordedInvalidVotes = fromRelease.recordedInvalidVotes;
-        } else {
-          tallies = await aggregateLiveTallies(election.id, {
-            bypassCache: params.fresh,
-          });
-        }
-      }
-      // Published public results must come from the official snapshot or
-      // release. Live ballots are used only when no official snapshot exists.
-    } else {
+      }),
+      latestReleaseSnapshot(election.id),
+    ]);
+    const snapshot = release
+      ? talliesFromSnapshot(release.snapshotJson)
+      : talliesFromSnapshot(snapRow?.resultsSnapshotJson);
+    const stationIds = parseStationIds(release?.stationIdsJson);
+    if (release && stationIds.length) {
+      officialResultsScope = {
+        publishedStations: election.stations.filter((s) => stationIds.includes(s.id)).length,
+        totalStations: election.stations.length,
+      };
+    }
+    if (snapshot && (!release || snapshot.tallies.ballotCount === release.ballotCount)) {
+      tallies = snapshot.tallies;
+      recordedInvalidVotes = snapshot.recordedInvalidVotes;
+    } else if (release && (stationIds.length || parseStationIds(release.includedBallotIdsJson).length)) {
+      // Rebuild older incomplete snapshots only from the ballots in that release.
+      tallies = talliesFromRelease(await loadBallots(election.id), release);
+    } else if (!release) {
+      // Imported history can have a publication marker but no release record.
       tallies = await aggregateLiveTallies(election.id, {
         bypassCache: params.fresh,
       });
     }
+  } else if (visibility !== "withheld") {
+    tallies = await aggregateLiveTallies(election.id, {
+      bypassCache: params.fresh,
+    });
   }
 
   return {
     published,
-    data: projectUserAppData(election, tallies, {
-      published,
-      revealVotes,
-      recordedInvalidVotes,
-    }),
+    data: {
+      ...projectUserAppData(election, tallies, {
+        revealVotes: visibility !== "withheld",
+        recordedInvalidVotes,
+      }),
+      resultsVisibility: visibility,
+      officialResultsScope,
+    },
   };
 }
 
@@ -209,17 +224,20 @@ export async function GET(req: NextRequest) {
   const fresh = searchParams.get("fresh") === "1";
   const ifNoneMatch = req.headers.get("if-none-match");
 
-  // v2: payload includes candidate.votesByStation + votesByCandidateByStation.
-  const cacheKey = `app-data:v2:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
+  const cacheKey = `app-data:v3:${electionId ?? ""}:${year ?? ""}:${(type ?? "").toUpperCase()}`;
   // Published history can cache longer; live races stay short.
   // fresh=1 is reserved for post-vote (or explicit) bypass — not interval polling.
   // NOTE (Phase 2B.1): ETag/304 is evaluated AFTER this build/cache step.
   const tBuild0 = performance.now();
-  const bundled = fresh
+  const loadCached = () =>
+    cacheGetOrSet(cacheKey, 8_000, () => buildAppData({ electionId, year, type }));
+  let bundled = fresh
     ? await buildAppData({ electionId, year, type, fresh: true })
-    : await cacheGetOrSet(cacheKey, 8_000, () =>
-        buildAppData({ electionId, year, type }),
-      );
+    : await loadCached();
+  if (!fresh && bundled?.data.votingOpen && Date.parse(bundled.data.closesAt ?? "") <= Date.now()) {
+    cacheDel(cacheKey);
+    bundled = await loadCached();
+  }
   const buildMs = performance.now() - tBuild0;
   if (perfEnabled()) perfAddMs("dbWork", buildMs);
 
@@ -236,14 +254,23 @@ export async function GET(req: NextRequest) {
   const etagMs = performance.now() - tEtag0;
   if (perfEnabled()) perfAddMs("etagCompute", etagMs);
 
+  const remainingSeconds = bundled.data.votingOpen
+    ? Math.max(0, Math.floor((Date.parse(bundled.data.closesAt ?? "") - Date.now()) / 1_000))
+    : null;
+  const cacheControl = fresh
+    ? "no-store"
+    : bundled.published
+      ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+      : remainingSeconds !== null
+        ? `public, max-age=${Math.min(3, remainingSeconds)}, s-maxage=${Math.min(5, remainingSeconds)}, must-revalidate`
+        : "public, max-age=3, s-maxage=5, stale-while-revalidate=15";
+
   if (!fresh && etagsMatch(ifNoneMatch, etag)) {
     const notModified = new Response(null, {
       status: 304,
       headers: {
         ETag: etag,
-        "Cache-Control": bundled.published
-          ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
-          : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
+        "Cache-Control": cacheControl,
       },
     });
     const totalMs = performance.now() - t0;
@@ -275,12 +302,7 @@ export async function GET(req: NextRequest) {
   const serializeMs = performance.now() - tSer0;
   if (perfEnabled()) perfAddMs("serialize", serializeMs);
   res.headers.set("ETag", etag);
-  res.headers.set(
-    "Cache-Control",
-    bundled.published
-      ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
-      : "public, max-age=3, s-maxage=5, stale-while-revalidate=15",
-  );
+  res.headers.set("Cache-Control", cacheControl);
   const totalMs = performance.now() - t0;
   if (perfEnabled()) {
     perfAddMs("request", totalMs);

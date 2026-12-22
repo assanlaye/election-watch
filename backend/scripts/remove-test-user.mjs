@@ -28,7 +28,6 @@ const result = {
   pushTokens: 0,
   auditLogs: 0,
   adminUsers: 0,
-  registeredVotersAdjusted: [],
 };
 
 const eligible = await prisma.eligibleVoter.deleteMany({
@@ -66,31 +65,8 @@ const signupLogs = await prisma.auditLog.findMany({
       { summary: { contains: EMAIL, mode: "insensitive" } },
     ],
   },
-  select: { id: true, entityId: true, afterJson: true },
+  select: { id: true },
 });
-
-for (const log of signupLogs) {
-  let electionId = null;
-  try {
-    const parsed = JSON.parse(log.afterJson || "{}");
-    electionId = parsed.electionId || log.entityId?.split(":")[0] || null;
-  } catch {
-    electionId = log.entityId?.split(":")[0] || null;
-  }
-  if (electionId) {
-    const el = await prisma.election.findUnique({
-      where: { id: electionId },
-      select: { registeredVoters: true },
-    });
-    if (el && el.registeredVoters > 0) {
-      await prisma.election.update({
-        where: { id: electionId },
-        data: { registeredVoters: { decrement: 1 } },
-      });
-      result.registeredVotersAdjusted.push(electionId);
-    }
-  }
-}
 
 if (signupLogs.length) {
   await prisma.auditLog.deleteMany({

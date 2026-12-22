@@ -1,8 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
-  type AppStateStatus,
   View,
 } from "react-native";
 import { Tabs, usePathname, useRouter } from "expo-router";
@@ -11,36 +10,69 @@ import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { streamLiveVoteTotals } from "@/lib/api";
 import { rememberNavPath } from "@/lib/navHistory";
 import { getOnboardingDone } from "@/lib/storage";
 import { usePublicStore } from "@/store/publicStore";
 
-/**
- * Keep Home and Results totals current while voting is open, without a loading flash.
- * Uses the shared server TTL (no fresh=1). Pauses while the app is backgrounded.
- */
-function LiveTotalsPoller() {
-  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+function LiveResultsUpdates() {
+  const electionId = usePublicStore((store) => store.data.electionId);
+  const visibility = usePublicStore((store) => store.data.resultsVisibility);
+  const hasPartialRelease = usePublicStore((store) => {
+    const scope = store.data.officialResultsScope;
+    return Boolean(scope && scope.publishedStations < scope.totalStations);
+  });
+  const [appState, setAppState] = useState(AppState.currentState);
 
   useEffect(() => {
-    const onChange = (next: AppStateStatus) => {
-      appStateRef.current = next;
-    };
-    const sub = AppState.addEventListener("change", onChange);
+    const sub = AppState.addEventListener("change", setAppState);
+    return () => sub.remove();
+  }, []);
 
-    const id = setInterval(() => {
-      if (appStateRef.current !== "active") return;
-      const { data, refreshLive } = usePublicStore.getState();
-      if (!data.votingOpen) return;
-      // Cached poll — post-vote path calls refreshLive({ fresh: true }) separately.
-      void refreshLive();
-    }, 6_000);
+  useEffect(() => {
+    if (!electionId || appState !== "active" || (visibility === "official" && !hasPartialRelease)) return;
+    const controller = new AbortController();
+    let connected = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const poll = () => {
+      if (!connected) void usePublicStore.getState().refreshLive();
+    };
+    const connect = async () => {
+      try {
+        await streamLiveVoteTotals(electionId, controller.signal, (totals) => {
+          if (controller.signal.aborted) return;
+          const store = usePublicStore.getState();
+          if (totals) {
+            connected = true;
+            store.applyLiveTotals(electionId, totals);
+          } else {
+            connected = false;
+            store.stopLiveTotals(electionId);
+            void store.refreshLive({ fresh: true });
+          }
+        });
+      } catch {
+        // The regular refresh continues until the stream reconnects.
+      } finally {
+        connected = false;
+        if (!controller.signal.aborted) {
+          usePublicStore.getState().stopLiveTotals(electionId);
+          retry = setTimeout(connect, 6_000 + Math.random() * 3_000);
+        }
+      }
+    };
+
+    poll();
+    if (visibility === "live") void connect();
+    const pollInterval = setInterval(poll, visibility === "live" ? 6_000 : 20_000);
 
     return () => {
-      clearInterval(id);
-      sub.remove();
+      controller.abort();
+      clearTimeout(retry);
+      clearInterval(pollInterval);
+      usePublicStore.getState().stopLiveTotals(electionId);
     };
-  }, []);
+  }, [appState, electionId, visibility, hasPartialRelease]);
   return null;
 }
 
@@ -84,7 +116,7 @@ export default function TabsLayout() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <LiveTotalsPoller />
+      <LiveResultsUpdates />
       <AppHeader />
 
       <View className="flex-1">

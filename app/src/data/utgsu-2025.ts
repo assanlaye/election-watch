@@ -586,6 +586,6 @@ export const utgsu2025Data: UserAppData = {
   partyCamps: camps2025,
   recordedTotalVotes: presidentVotesCast,
   recordedInvalidVotes: 0,
-  registeredVoters: Math.max(presidentVotesCast, 4500),
+  registeredVoters: 0,
   approvedStationVoteTotalsByName,
 };

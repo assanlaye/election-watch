@@ -1,5 +1,8 @@
 # Election Watch API contract
 
+`registeredVoters` is the number of unique students on the election's uploaded
+eligible-voter roster. Elections without a roster report zero.
+
 Base URL (dev): `http://localhost:4000`
 
 ## Public
@@ -22,7 +25,7 @@ Base URL (dev): `http://localhost:4000`
 | GET | `/api/admin/dashboard` | any |
 | GET/POST | `/api/admin/elections` | GET any / POST chairman |
 | PATCH/DELETE | `/api/admin/elections/:id` | chairman |
-| PATCH | `/api/admin/elections/:id/status` | chairman; typed election confirmation required; early close also requires a reason |
+| PATCH | `/api/admin/elections/:id/status` | Authorized admin starts a draft with typed election confirmation. Voting ends at the saved deadline. |
 | POST | `/api/admin/elections/:id/publish` | chairman `{ publish: true, confirmation }`; closed election with at least one ballot only |
 | GET/POST | `/api/admin/candidates` | GET any / POST chairman |
 | PATCH/DELETE | `/api/admin/candidates/:id` | chairman |

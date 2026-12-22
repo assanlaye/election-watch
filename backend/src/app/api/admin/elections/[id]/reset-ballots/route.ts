@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { notifyLiveResults } from "@/lib/livePublicResults";
+import { cacheDel } from "@/lib/ttlCache";
 
 import { clientIp, writeAudit } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
@@ -75,6 +77,9 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
   const ballots = await prisma.$transaction(async (tx) => {
     return tx.ballot.deleteMany({ where: { electionId: id } });
   });
+  cacheDel("app-data:");
+  cacheDel(`tallies:${id}:`);
+  notifyLiveResults(id);
 
   await writeAudit({
     actorId: ctx.userId,

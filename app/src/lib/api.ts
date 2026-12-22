@@ -1,4 +1,5 @@
-import type { UserAppData } from "@/data/types";
+import { fetch as streamingFetch } from "expo/fetch";
+import type { LiveVoteTotals, UserAppData } from "@/data/types";
 
 const DEFAULT_BASE = "http://localhost:4000";
 
@@ -38,6 +39,48 @@ export function apiBaseUrl() {
 function apiUrl(path: string, base = apiBaseUrl()) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   return new URL(normalized, `${base}/`).toString();
+}
+
+export async function streamLiveVoteTotals(
+  electionId: string,
+  signal: AbortSignal,
+  onTotals: (totals: LiveVoteTotals | null) => void,
+) {
+  const url = new URL(apiUrl("/api/public/results-stream"));
+  url.searchParams.set("electionId", electionId);
+  const response = await streamingFetch(url.toString(), {
+    headers: { Accept: "text/event-stream" },
+    signal,
+  });
+  if (response.status === 204) {
+    onTotals(null);
+    return;
+  }
+  if (!response.ok || !response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
+    return;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  try {
+    while (!signal.aborted) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+      // The server emits one JSON data line per event, plus comment heartbeats.
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const totals = JSON.parse(line.slice(6)) as LiveVoteTotals | null;
+        onTotals(totals);
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }
 
 export type PublicAppDataResponse = {
@@ -266,7 +309,7 @@ export type VoterEligibility = {
 export async function fetchVoterEligibility(params: {
   electionId: string;
   accessToken: string;
-  matNumber?: string;
+  signal?: AbortSignal;
 }): Promise<VoterEligibility> {
   const url = new URL(apiUrl("/api/public/voter-eligibility"));
   url.searchParams.set("electionId", params.electionId);
@@ -278,6 +321,7 @@ export async function fetchVoterEligibility(params: {
   const res = await fetch(url.toString(), {
     method: "GET",
     headers,
+    signal: params.signal,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -289,65 +333,19 @@ export async function fetchVoterEligibility(params: {
           : `Eligibility check failed (${res.status})`;
     throw new Error(message);
   }
-  return data as VoterEligibility;
-}
-
-/** Count a new Clerk signup toward registeredVoters for the home-unit election. */
-export async function recordAppSignup(params: {
-  accessToken: string;
-  homeUnit?: string | null;
-}) {
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${params.accessToken}`,
+  if (
+    data?.electionId !== params.electionId ||
+    typeof data.required !== "boolean" ||
+    typeof data.registered !== "boolean"
+  ) {
+    throw new Error("Invalid voter eligibility response");
+  }
+  return {
+    electionId: data.electionId,
+    required: data.required,
+    registered: data.registered,
+    message: typeof data.message === "string" ? data.message : undefined,
   };
-  const res = await fetch(apiUrl("/api/public/app-signup"), {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      homeUnit: params.homeUnit?.trim() || undefined,
-    }),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const message =
-      typeof data?.error === "string"
-        ? data.error
-        : `App signup failed (${res.status})`;
-    throw new Error(message);
-  }
-  return data as {
-    ok: true;
-    counted: number;
-    homeUnit: string | null;
-    elections: string[];
-    reason?: string;
-  };
-}
-
-/**
- * Wait for a Clerk session token, then count the account toward registeredVoters.
- * Retries briefly — right after OTP the first getToken() often returns null.
- */
-export async function recordAppSignupWithTokenRetry(params: {
-  getToken: () => Promise<string | null>;
-  homeUnit?: string | null;
-  attempts?: number;
-}) {
-  const attempts = params.attempts ?? 8;
-  let token: string | null = null;
-  for (let i = 0; i < attempts && !token; i++) {
-    token = await params.getToken();
-    if (!token) await new Promise((r) => setTimeout(r, 300));
-  }
-  if (!token) {
-    throw new Error("No session token for app signup count");
-  }
-  return recordAppSignup({
-    accessToken: token,
-    homeUnit: params.homeUnit,
-  });
 }
 
 export async function castBallot(payload: CastBallotPayload) {

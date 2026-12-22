@@ -33,6 +33,7 @@ type FileDropzoneProps = {
   error?: string | null;
   onFile: (file: File) => void;
   onClear?: () => void;
+  allowReplace?: boolean;
 };
 
 function formatBytes(bytes: number) {
@@ -62,6 +63,7 @@ export function FileDropzone({
   error: errorProp,
   onFile,
   onClear,
+  allowReplace = false,
 }: FileDropzoneProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = React.useState(false);
@@ -148,6 +150,18 @@ export function FileDropzone({
         ) : null}
       </div>
 
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        className="hidden"
+        disabled={disabled || resolvedStatus === "uploading"}
+        onChange={(e) => {
+          takeFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+
       {resolvedStatus === "success" && hasFile ? (
         <div className="rounded-lg border border-border bg-card">
           <div className="flex items-center gap-3 px-3 py-2.5">
@@ -164,6 +178,17 @@ export function FileDropzone({
                 Uploaded
               </p>
             </div>
+            {allowReplace ? (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => inputRef.current?.click()}
+                aria-label={`Replace ${label.toLowerCase()}`}
+                className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-election-navy transition hover:bg-muted"
+              >
+                Replace
+              </button>
+            ) : null}
             {onClear ? (
               <button
                 type="button"
@@ -211,18 +236,6 @@ export function FileDropzone({
             disabled && "pointer-events-none opacity-50",
           )}
         >
-          <input
-            ref={inputRef}
-            type="file"
-            accept={accept}
-            className="hidden"
-            disabled={disabled || resolvedStatus === "uploading"}
-            onChange={(e) => {
-              takeFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-
           {resolvedStatus === "uploading" ? (
             <div className="flex flex-col items-center gap-2 text-center">
               <Loader2

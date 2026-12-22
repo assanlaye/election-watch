@@ -1360,7 +1360,9 @@ export default function ResultsScreen() {
       positions,
       pollingStations: adminPollingStations,
       approvedStationVoteTotalsByName,
-      status: electionStatus,
+      resultsVisibility,
+      resultsPublishedAt,
+      officialResultsScope,
       electionYear,
       electionType,
     },
@@ -1696,10 +1698,13 @@ export default function ResultsScreen() {
     return { left, right };
   }, [campPair.left, campPair.right, filteredCandidates]);
 
-  const resultsTitle =
-    electionStatus === "final"
-      ? `${electionYear ?? selectedYear} Results`
-      : "Live Results";
+  const resultsMode = resultsVisibility ?? (resultsPublishedAt ? "official" : "withheld");
+  const showResults = !awaitingElection && resultsMode !== "withheld";
+  const isPartialRelease = officialResultsScope &&
+    officialResultsScope.publishedStations < officialResultsScope.totalStations;
+  const resultsTitle = resultsMode === "live"
+    ? "Live Results"
+    : resultsMode === "unofficial" ? "Unofficial Results" : `${electionYear ?? selectedYear} Results`;
 
   const seatsStanding = useMemo(
     () => computeSeatsStanding(candidates),
@@ -1719,8 +1724,7 @@ export default function ResultsScreen() {
       ? selectedSeatsParty
       : campPair.left;
 
-  const seatsLabel =
-    electionStatus === "final" ? "Positions won" : "Positions leading";
+  const seatsLabel = resultsMode === "official" && !isPartialRelease ? "Positions won" : "Positions leading";
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -1731,9 +1735,9 @@ export default function ResultsScreen() {
         <ContentShell>
           <PageHeader
             title={resultsTitle}
-            right={
+            right={showResults ? (
               <ChartViewToggle value={chartView} onChange={setChartView} />
-            }
+            ) : undefined}
           />
 
           <OfflineBanner
@@ -1754,7 +1758,22 @@ export default function ResultsScreen() {
                 Loading results…
               </AppText>
             ) : null}
-            {!awaitingElection && chartView !== "seats" ? (
+            {!awaitingElection && resultsMode === "withheld" ? (
+              <AppText className="py-4 text-base" style={{ color: colors.mutedForeground }}>
+                Vote counts will appear when official results are published.
+              </AppText>
+            ) : null}
+            {showResults && resultsMode === "live" ? (
+              <AppText className="text-sm" style={{ color: colors.mutedForeground }}>
+                Unofficial vote counts
+              </AppText>
+            ) : null}
+            {showResults && resultsMode === "official" && officialResultsScope && isPartialRelease ? (
+              <AppText className="text-sm" style={{ color: colors.mutedForeground }}>
+                Official results from {officialResultsScope.publishedStations} of {officialResultsScope.totalStations} polling stations.
+              </AppText>
+            ) : null}
+            {showResults && chartView !== "seats" ? (
               <View style={{ gap: 8 }}>
                 <SelectField
                   large
@@ -1779,7 +1798,7 @@ export default function ResultsScreen() {
               </View>
             ) : null}
 
-            {!awaitingElection && chartView === "bars" ? (
+            {showResults && chartView === "bars" ? (
               <RaceBarsView
                 visiblePositions={visiblePositions}
                 candidates={filteredCandidates}
@@ -1789,7 +1808,7 @@ export default function ResultsScreen() {
               />
             ) : null}
 
-            {!awaitingElection && chartView === "compare" ? (
+            {showResults && chartView === "compare" ? (
               <CompareView
                 compareData={compareData}
                 campPair={campPair}
@@ -1800,7 +1819,7 @@ export default function ResultsScreen() {
               />
             ) : null}
 
-            {!awaitingElection && chartView === "donut"
+            {showResults && chartView === "donut"
               ? donutSections.map((section) => (
                   <DonutView
                     key={`${animKey}-${section.position}`}
@@ -1812,7 +1831,7 @@ export default function ResultsScreen() {
                 ))
               : null}
 
-            {!awaitingElection && chartView === "seats" ? (
+            {showResults && chartView === "seats" ? (
               showSeatsView ? (
                 <SeatsView
                   label={seatsLabel}

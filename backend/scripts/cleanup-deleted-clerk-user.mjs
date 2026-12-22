@@ -7,7 +7,7 @@ const email = "as22226129@utg.edu.gm";
 
 const push = await prisma.devicePushToken.deleteMany({ where: { clerkUserId } });
 
-const signupLogs = await prisma.auditLog.findMany({
+const auditLogs = await prisma.auditLog.findMany({
   where: {
     OR: [
       { entityId: { contains: clerkUserId } },
@@ -16,35 +16,12 @@ const signupLogs = await prisma.auditLog.findMany({
       { afterJson: { contains: "22226129" } },
     ],
   },
-  select: { id: true, action: true, entityId: true, afterJson: true },
+  select: { id: true },
 });
 
-let decremented = 0;
-for (const log of signupLogs) {
-  if (log.action !== "voter.app_signup") continue;
-  let electionId = null;
-  try {
-    electionId = JSON.parse(log.afterJson || "{}").electionId;
-  } catch {
-    electionId = log.entityId?.split(":")[0] || null;
-  }
-  if (!electionId) continue;
-  const el = await prisma.election.findUnique({
-    where: { id: electionId },
-    select: { registeredVoters: true },
-  });
-  if (el?.registeredVoters > 0) {
-    await prisma.election.update({
-      where: { id: electionId },
-      data: { registeredVoters: { decrement: 1 } },
-    });
-    decremented += 1;
-  }
-}
-
-const audits = signupLogs.length
+const audits = auditLogs.length
   ? await prisma.auditLog.deleteMany({
-      where: { id: { in: signupLogs.map((l) => l.id) } },
+      where: { id: { in: auditLogs.map((l) => l.id) } },
     })
   : { count: 0 };
 
@@ -63,7 +40,6 @@ console.log(
       push: push.count,
       audits: audits.count,
       ballots: ballots.count,
-      registeredVotersDecremented: decremented,
     },
     null,
     2,

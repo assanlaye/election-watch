@@ -4,7 +4,7 @@ import { clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
-import { isVotingWindowOpen } from "../../../../../../shared/access";
+import { effectiveElectionStatus, isVotingWindowOpen } from "../../../../../../shared/access";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -30,7 +30,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const now = new Date();
   // Never list empty shells — students only see races with a candidate slate.
   const rows = await prisma.election.findMany({
     where: {
@@ -49,16 +48,17 @@ export async function GET(req: NextRequest) {
     },
   });
 
+  const now = Date.now();
   const elections = rows.map((e) => {
     const type = (e.type || e.title || "").trim();
     // Voting availability is derived from lifecycle status and closing time.
-    const votingOpen = isVotingWindowOpen(e.status, e.closesAt, now.getTime());
+    const votingOpen = isVotingWindowOpen(e.status, e.closesAt, now);
     return {
       id: e.id,
       title: e.title,
       year: e.year,
       type,
-      status: e.status,
+      status: effectiveElectionStatus(e.status, e.closesAt, now),
       closesAt: e.closesAt?.toISOString() ?? null,
       votingOpen,
     };

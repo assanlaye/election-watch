@@ -525,11 +525,12 @@ export default function DashboardPage() {
                   <p className="text-xs text-muted-foreground">Not cast yet</p>
                 </div>
                 <p className="text-base font-extrabold tabular-nums">
-                  {Math.max(
-                    0,
-                    data.metrics.registeredVoters -
-                      data.metrics.recordedTotalVotes,
-                  ).toLocaleString()}
+                  {data.metrics.registeredVoters > 0
+                    ? Math.max(
+                        0,
+                        data.metrics.registeredVoters - data.metrics.recordedTotalVotes,
+                      ).toLocaleString()
+                    : "—"}
                 </p>
               </div>
             </div>

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
 import { preflight, withCors } from "@/lib/cors";
+import { effectiveElectionStatus } from "@/lib/electionIntegrity";
 import {
   aggregateLiveTallies,
   findElectionForPublic,
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
   const publishedSet = new Set(publishedStationIds);
 
   const liveProjection = projectUserAppData(election, live, {
-    published: true,
+    revealVotes: true,
   });
 
   const byStation = election.stations.map((s) => ({
@@ -109,7 +110,8 @@ export async function GET(req: NextRequest) {
         title: election.title,
         year: election.year,
         type: election.type,
-        status: election.status,
+        status: effectiveElectionStatus(election.status, election.closesAt),
+        closesAt: election.closesAt,
         resultsPublishedAt: election.resultsPublishedAt,
         resultsSnapshotHash: election.resultsSnapshotHash,
       },

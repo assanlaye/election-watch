@@ -155,7 +155,6 @@ async function seedElection2026(
       type: "UTGSU",
       organizationUnitId,
       status: "open",
-      registeredVoters: 5200,
       // Past / seeded races stay ungated (IEC roster gate is for new elections only).
       requiresEligibleVoters: false,
       closesAt,
@@ -262,7 +261,6 @@ async function seedElection2025(
       type: "UTGSU",
       organizationUnitId,
       status: "closed",
-      registeredVoters: 4500,
       requiresEligibleVoters: false,
       closesAt: new Date("2025-05-01T18:00:00.000Z"),
     },

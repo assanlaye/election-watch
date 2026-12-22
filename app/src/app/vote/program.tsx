@@ -125,10 +125,6 @@ export default function VoteProgramScreen() {
 
           <View style={styles.heroCopy}>
             <AppText style={styles.heroHeadline}>Choose your program</AppText>
-            <AppText style={styles.heroSub}>
-              Tell us which program you study so results can be filtered by
-              Computer Science, Information Systems, or Telecommunications.
-            </AppText>
           </View>
         </View>
       </ImageBackground>
@@ -226,6 +222,7 @@ export default function VoteProgramScreen() {
           backgroundColor={BrandColors.electionNavy}
           onPress={onContinue}
           disabled={!pending}
+          centerLabel
         />
       </View>
     </View>
@@ -276,7 +273,6 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.92)",
   },
   heroCopy: {
-    gap: 10,
     paddingBottom: 4,
   },
   heroHeadline: {
@@ -284,13 +280,6 @@ const styles = StyleSheet.create({
     fontSize: 32,
     lineHeight: 38,
     color: "#ffffff",
-  },
-  heroSub: {
-    fontFamily: "Manrope_500Medium",
-    fontSize: 15,
-    lineHeight: 22,
-    color: "rgba(255,255,255,0.88)",
-    maxWidth: 340,
   },
   countBlock: {
     paddingHorizontal: GRID_PAD,

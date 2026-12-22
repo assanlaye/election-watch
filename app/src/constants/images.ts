@@ -223,7 +223,7 @@ function localAssetFromName(name: string | undefined): number | undefined {
 
 /**
  * Normalize local (`require`) and remote photo values for expo-image.
- * Bundled portraits win over network URLs so lists paint immediately.
+ * Known static portrait paths can resolve to their bundled assets.
  * On web, Metro often returns `{ uri: string }` (or a string URL) instead of a numeric asset id.
  * Pass `fallback: "box"` for rounded-rectangle portrait frames (Candidates tab).
  * Pass `name` so missing/unknown API photos can still use a local portrait.

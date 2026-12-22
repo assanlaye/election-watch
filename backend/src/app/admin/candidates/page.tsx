@@ -31,10 +31,7 @@ import {
   writeAdminViewCache,
 } from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
-import {
-  UNKNOWN_AVATAR,
-  resolveCandidatePhotoUrl,
-} from "@/lib/candidatePhotos";
+import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
 import {
   ASSOCIATION_PARTIES,
   associationConfigFor,
@@ -179,7 +176,12 @@ function CandidatesPageInner() {
   const [independentColor, setIndependentColor] = useState<string | null>(null);
   const [manifesto, setManifesto] = useState("");
   const [shortManifesto, setShortManifesto] = useState("");
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [existingPhoto, setExistingPhoto] = useState<string | null>(null);
+  const [photoChange, setPhotoChange] = useState<string | null>();
+  const [photoReading, setPhotoReading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoReadId = useRef(0);
+  const photoUrl = photoChange === undefined ? existingPhoto : photoChange;
   const [bannerImageUrl, setBannerImageUrl] = useState<string | null>(null);
   const [manifestoPdfDataUrl, setManifestoPdfDataUrl] = useState<string | null>(
     null,
@@ -506,7 +508,7 @@ function CandidatesPageInner() {
     setGender("");
     setManifesto("");
     setShortManifesto("");
-    setPhotoUrl(null);
+    resetPhoto();
     setBannerImageUrl(null);
     setManifestoPdfDataUrl(null);
     setManifestoPdfName(null);
@@ -593,7 +595,7 @@ function CandidatesPageInner() {
     setGender("");
     setManifesto("");
     setShortManifesto("");
-    setPhotoUrl(null);
+    resetPhoto();
     setBannerImageUrl(null);
     setManifestoPdfDataUrl(null);
     setManifestoPdfName(null);
@@ -627,6 +629,31 @@ function CandidatesPageInner() {
     setPosition(nextPosition);
   }
 
+  function resetPhoto(existing: string | null = null) {
+    photoReadId.current += 1;
+    setExistingPhoto(existing);
+    setPhotoChange(undefined);
+    setPhotoReading(false);
+    setPhotoError(null);
+  }
+
+  async function selectPhoto(file: File) {
+    const readId = ++photoReadId.current;
+    setPhotoReading(true);
+    setPhotoError(null);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      if (!dataUrl) throw new Error("Empty photo");
+      if (readId === photoReadId.current) setPhotoChange(dataUrl);
+    } catch {
+      if (readId === photoReadId.current) {
+        setPhotoError("Could not read the photo. Choose the file again.");
+      }
+    } finally {
+      if (readId === photoReadId.current) setPhotoReading(false);
+    }
+  }
+
   function startEdit(c: Candidate) {
     if (!canEditCandidates) {
       setError("Candidates can only be edited while the election is draft.");
@@ -647,7 +674,7 @@ function CandidatesPageInner() {
     if (lockedFaculty) setFaculty(lockedFaculty);
     setManifesto(c.manifesto || "");
     setShortManifesto(c.shortManifesto || "");
-    setPhotoUrl(resolveCandidatePhotoUrl(c.name, c.photoUrl));
+    resetPhoto(c.photoUrl);
     setBannerImageUrl(c.bannerImageUrl);
     setManifestoPdfName(c.manifestoPdfName);
     setManifestoPdfDataUrl(null);
@@ -672,6 +699,7 @@ function CandidatesPageInner() {
   }
 
   function goNextStep() {
+    if (photoReading) return;
     setError(null);
     if (formStep === 1) {
       if (!name.trim()) {
@@ -714,7 +742,7 @@ function CandidatesPageInner() {
 
   async function onSubmit(e?: FormEvent) {
     e?.preventDefault();
-    if (ignoreSubmitRef.current) return;
+    if (ignoreSubmitRef.current || photoReading || busy) return;
     if (formStep !== 3) {
       goNextStep();
       return;
@@ -773,7 +801,7 @@ function CandidatesPageInner() {
         yearLevel,
         manifesto,
         shortManifesto: shortManifesto || manifesto.slice(0, 180),
-        ...(photoUrl && !isMediaRoute(photoUrl) ? { photoUrl } : {}),
+        ...(photoChange !== undefined ? { photoUrl: photoChange } : {}),
         ...(bannerImageUrl && !isMediaRoute(bannerImageUrl)
           ? { bannerImageUrl }
           : {}),
@@ -1392,24 +1420,28 @@ function CandidatesPageInner() {
                     label="Candidate photo"
                     description="Square portrait for cards and lists"
                     accept="image/png,image/jpeg,image/webp"
-                    hint="PNG, JPG, or WEBP. Default silhouette if skipped"
+                    hint="PNG, JPG, or WEBP. Default portrait if skipped"
                     fileName={photoUrl ? "Photo selected" : null}
-                    onFile={(file) => {
-                      void readFileAsDataUrl(file).then(setPhotoUrl);
+                    allowReplace
+                    status={photoReading ? "uploading" : undefined}
+                    error={photoError}
+                    onFile={(file) => void selectPhoto(file)}
+                    onClear={() => {
+                      setPhotoChange(null);
+                      setPhotoError(null);
                     }}
-                    onClear={() => setPhotoUrl(null)}
                     preview={
                       <div className="flex items-center gap-3">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={photoUrl || UNKNOWN_AVATAR}
+                          src={resolveCandidatePhotoUrl(name, photoUrl)}
                           alt=""
                           className="h-11 w-11 rounded-md object-cover bg-[#d8d8d8]"
                         />
                         <span className="text-xs text-muted-foreground">
                           {photoUrl
                             ? "Photo ready"
-                            : "No upload — default avatar will be used"}
+                            : "Default portrait"}
                         </span>
                       </div>
                     }
@@ -1696,8 +1728,9 @@ function CandidatesPageInner() {
               <button
                 key="wizard-next"
                 type="button"
+                disabled={photoReading}
                 onClick={goNextStep}
-                className="inline-flex h-10 min-w-[7.5rem] items-center justify-center rounded-md bg-election-navy px-4 text-sm font-semibold text-white transition hover:bg-election-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2"
+                className="inline-flex h-10 min-w-[7.5rem] items-center justify-center rounded-md bg-election-navy px-4 text-sm font-semibold text-white transition hover:bg-election-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:opacity-70"
               >
                 Continue
               </button>
@@ -1705,7 +1738,7 @@ function CandidatesPageInner() {
               <button
                 key="wizard-save"
                 type="button"
-                disabled={busy}
+                disabled={busy || photoReading}
                 onClick={() => void onSubmit()}
                 className="inline-flex h-10 min-w-[9rem] items-center justify-center rounded-md bg-election-navy px-4 text-sm font-semibold text-white transition hover:bg-election-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-election-navy/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70"
               >

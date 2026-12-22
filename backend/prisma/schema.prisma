@@ -86,12 +86,11 @@ model Election {
   resultsPublishedAt  DateTime?
   resultsSnapshotJson String?
   resultsSnapshotHash String?
-  registeredVoters    Int            @default(0)
-  /// Legacy compatibility field. Public candidate totals are now always
-  /// withheld until results are deliberately published.
+  /// Retained for database compatibility. The eligibleVoters relation determines the count.
+  registeredVoters    Int            @default(0) @ignore
+  /// Opt in to public unofficial counts. Set before voting opens.
   showLiveResultsToPublic Boolean    @default(false)
-  /// Legacy: when true, cast requires mat on EligibleVoter list. New elections
-  /// stay false (ITCA-style) — app sign-ins bump registeredVoters.
+  /// Roster-gated elections match the verified student's mat to EligibleVoter.
   requiresEligibleVoters Boolean     @default(false)
   closesAt            DateTime?
   createdAt           DateTime       @default(now())

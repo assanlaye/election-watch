@@ -61,6 +61,15 @@ export type PollingStation = {
   location: string;
 };
 
+export type ResultsVisibility = "withheld" | "live" | "unofficial" | "official";
+
+export type LiveVoteTotals = {
+  ballotCount: number;
+  votesByCandidate: Record<string, number>;
+  votesByCandidateByStation: Record<string, Record<string, number>>;
+  totalsByStationName: Record<string, number>;
+};
+
 export type UserAppData = {
   candidates: Candidate[];
   positions: string[];
@@ -77,11 +86,12 @@ export type UserAppData = {
   electionYear?: string;
   /** Organization / union code (UTGSU, ITCA, …). */
   electionType?: string;
-  /** live = election status open (voting may continue even if results are published). */
+  /** Election lifecycle label. Use votingOpen for ballot availability. */
   status?: "live" | "final";
   electionId?: string;
-  /** Frozen public Results snapshot; new ballots stay unpublished until republish. */
   resultsPublishedAt?: string | null;
+  resultsVisibility?: ResultsVisibility;
+  officialResultsScope?: { publishedStations: number; totalStations: number };
   /** When online voting ends (ISO). */
   closesAt?: string | null;
   /** Whether students can cast ballots right now. */

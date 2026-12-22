@@ -16,7 +16,7 @@ const e = await prisma.election.findMany({
     status: true,
     closesAt: true,
     resultsPublishedAt: true,
-    registeredVoters: true,
+    _count: { select: { eligibleVoters: true } },
     updatedAt: true,
     _count: { select: { candidates: true, ballots: true, stations: true } },
   },

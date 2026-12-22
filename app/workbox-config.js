@@ -53,10 +53,10 @@ module.exports = {
     // at least one successful online load. Never cache ballot/voter APIs.
     {
       urlPattern: ({ url }) =>
-        url.pathname.includes("/api/public/app-data"),
+        url.pathname === "/api/public/app-data" && !url.searchParams.has("fresh"),
       handler: "NetworkFirst",
       options: {
-        cacheName: "election-app-data",
+        cacheName: "election-app-data-v2",
         networkTimeoutSeconds: 5,
         expiration: {
           maxEntries: 16,

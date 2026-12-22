@@ -2,18 +2,18 @@
 
 Captured from the NAPES e-voting comparison (2026) and Election Watch review.  
 **Goal:** keep the multi-org campus product, adopt stricter election invariants.  
-**Out of scope for now:** IEC eligible-voter roster CSV upload (see [Deferred](#deferred--production-only)).
 
 ---
 
-## Current product stance (until production push)
+## Voter registration
 
 | Race | Who may vote | How identity is proven |
 |------|----------------|-------------------------|
-| **UTGSU** | Signed-in students | Clerk session (`@utg.edu.gm`); app sign-in bumps `registeredVoters` |
-| **Associations** (ITCA, SoSHSA, …) | Signed-in students whose **home association** matches | Clerk + home unit on profile; cast only **UTGSU + that association** |
+| **UTGSU** | Signed-in students on the uploaded roster for roster-gated elections | Clerk identity and matching matriculation number |
+| **Associations** (ITCA, SoSHSA, …) | Signed-in students whose **home association** matches and who are on the roster for roster-gated elections | Clerk identity, home association and matching matriculation number |
 
-- No roster CSV required to open or cast.
+- New elections require a roster of eligible matriculation numbers before opening.
+- Registered Voters counts unique students on the election's uploaded roster.
 - Home association is chosen **once**, stored on Clerk (`unsafeMetadata.homeUnit`) + device cache; shown on profile; never re-prompt returning users.
 - Alliance / Coalition = UTGSU only; Team Red / Blue = associations only.
 
@@ -63,24 +63,6 @@ Server + client must enforce:
 
 ---
 
-## Deferred — production only
-
-### IEC eligible-voter roster upload
-
-**Do not implement / re-enable for the current phase.**
-
-When pushing for production:
-
-1. Reintroduce `requiresEligibleVoters` (or equivalent) **per election**, starting with UTGSU if IEC demands a mat list.
-2. Admin CSV upload of mat numbers (`EligibleVoter`).
-3. Cast path: Clerk JWT → resolve mat → must be on roster for that election.
-4. Opening voting may require a non-empty roster **only** for elections that opt into this mode.
-5. Associations can stay “login = registered” unless IEC later requires the same gate.
-
-Until then: treat newly signed-in users as registered voters (ITCA-style), with home association scoping casts.
-
----
-
 ## Explicitly keep (do not rip out)
 
 - Multi-org model: UTGSU + home association.
@@ -102,7 +84,6 @@ Until then: treat newly signed-in users as registered voters (ITCA-style), with 
 3. Harden election-family / empty-election / home-unit rules (finish any remaining leaks).  
 4. Live Clerk keys for production deploy.  
 5. Secrecy hardening (API + admin views).  
-6. **After production push:** roster mode for gated elections.
 
 ---
 

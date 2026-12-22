@@ -16,6 +16,7 @@ import {
   enableWebPushAlerts,
   getWebPushStatus,
   isWebPushSupported,
+  prepareWebPushAlerts,
 } from "@/lib/webPush";
 
 const DISMISS_DAYS = 7;
@@ -82,7 +83,10 @@ export function NotificationEnablePrompt() {
             }
           }
         }
-        if (!cancelled) setVisible(true);
+        if (!cancelled) {
+          if (Platform.OS === "web") prepareWebPushAlerts();
+          setVisible(true);
+        }
       } catch {
         /* ignore */
       }

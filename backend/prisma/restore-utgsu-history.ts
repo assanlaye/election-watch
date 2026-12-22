@@ -204,7 +204,6 @@ async function restore2026(electionId: string, chairmanUsername: string) {
       where: { id: electionId },
       data: {
         status: "closed",
-        registeredVoters: 5200,
         requiresEligibleVoters: false,
         resultsPublishedAt: null,
         resultsSnapshotJson: null,
@@ -369,7 +368,6 @@ async function restore2025(electionId: string, chairmanUsername: string) {
       where: { id: electionId },
       data: {
         status: "closed",
-        registeredVoters: 4500,
         requiresEligibleVoters: false,
         resultsPublishedAt: null,
         resultsSnapshotJson: null,

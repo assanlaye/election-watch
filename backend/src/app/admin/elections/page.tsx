@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { ICON_STROKE } from "@/lib/iconography";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   BarChart3,
   CircleCheck,
   CircleDashed,
   CircleMinus,
-  CircleStop,
   Loader2,
   PlayCircle,
   UsersRound,
 } from "lucide-react";
 
 import { AdminPageLoading } from "@/components/AdminPageLoading";
+import { ResultsVisibilitySwitch } from "@/components/admin/ResultsVisibilitySwitch";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { FloatingField } from "@/components/ui/floating-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -31,6 +31,7 @@ import {
   writeAdminViewCache,
 } from "@/lib/adminViewCache";
 import { adminToast } from "@/lib/adminToast";
+import { effectiveElectionStatus } from "@/lib/electionIntegrity";
 
 type Election = {
   id: string;
@@ -42,8 +43,7 @@ type Election = {
   resultsPublishedAt: string | null;
   resultsSnapshotHash: string | null;
   showLiveResultsToPublic?: boolean;
-  registeredVoters: number;
-  eligibleVoterCount?: number;
+  eligibleVoterCount: number;
   candidateCount?: number;
   requiresEligibleVoters?: boolean;
 };
@@ -103,12 +103,31 @@ export default function ElectionsPage() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [type, setType] = useState("");
   const [closesAtLocal, setClosesAtLocal] = useState(defaultClosesLocal);
+  const [showLiveResultsToPublic, setShowLiveResultsToPublic] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [listReady, setListReady] = useState(Boolean(cachedList));
 
-  const visibleElections = useMemo(() => elections, [elections]);
+  const [now, setNow] = useState(Date.now);
+  const visibleElections = elections.map((election) => ({
+    ...election,
+    status: effectiveElectionStatus(election.status, election.closesAt, now),
+  }));
+
+  useEffect(() => {
+    const nextDeadline = Math.min(
+      ...elections.flatMap((election) => {
+        const deadline = Date.parse(election.closesAt ?? "");
+        return election.status === "open" && deadline > now ? [deadline] : [];
+      }),
+    );
+    if (!Number.isFinite(nextDeadline)) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(Math.max(0, nextDeadline - Date.now()), 2_147_483_647),
+    );
+    return () => window.clearTimeout(timer);
+  }, [elections, now]);
 
   async function load() {
     const res = await api<{ elections: Election[]; types: string[] }>(
@@ -181,8 +200,8 @@ export default function ElectionsPage() {
           title,
           year,
           type,
-          registeredVoters: 0,
           closesAt,
+          showLiveResultsToPublic,
         },
       });
       adminToast.success({
@@ -206,65 +225,6 @@ export default function ElectionsPage() {
     return Number.isNaN(d.getTime()) || d.getTime() <= Date.now();
   }
 
-  async function setStatus(id: string, status: string) {
-    const el = elections.find((e) => e.id === id);
-    const label = el ? `${el.title} ${el.year}` : "Election";
-    const confirmation = window.prompt(
-      `Type "${label}" to confirm this status change.`,
-    );
-    if (confirmation == null) return;
-    if (confirmation.trim() !== label) {
-      adminToast.error({
-        title: "Status change cancelled",
-        description: "The confirmation text did not match.",
-      });
-      return;
-    }
-    let reason: string | undefined;
-    if (
-      status === "closed" &&
-      el?.closesAt &&
-      new Date(el.closesAt).getTime() > Date.now()
-    ) {
-      const entered = window.prompt(
-        "Voting is being closed early. Enter the reason for the audit log.",
-      );
-      if (entered == null) return;
-      reason = entered.trim();
-      if (!reason) {
-        adminToast.error({
-          title: "Status change cancelled",
-          description: "An early-close reason is required.",
-        });
-        return;
-      }
-    }
-    setError(null);
-    setActionBusy(`${id}:${status}`);
-    try {
-      await api(`/api/admin/elections/${id}/status`, {
-        method: "PATCH",
-        json: { status, confirmation, reason },
-      });
-      setElections((prev) =>
-        prev.map((row) => (row.id === id ? { ...row, status } : row)),
-      );
-      const statusLabel =
-        status === "open" ? "opened" : status === "closed" ? "closed" : "set to draft";
-      adminToast.success({
-        title: `Election ${statusLabel}`,
-        description: label,
-      });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Could not update status";
-      setError(msg);
-      adminToast.error({ title: "Status update failed", description: msg });
-    } finally {
-      setActionBusy(null);
-    }
-  }
-
   async function resetBallots(el: Election) {
     const label = `${el.type || el.title} ${el.year}`;
     const ok = window.confirm(
@@ -272,7 +232,6 @@ export default function ElectionsPage() {
     );
     if (!ok) return;
     setError(null);
-    setActionBusy(`${el.id}:reset`);
     try {
       const res = await api<{
         deletedBallots: number;
@@ -290,8 +249,6 @@ export default function ElectionsPage() {
         err instanceof Error ? err.message : "Could not reset ballots";
       setError(msg);
       adminToast.error({ title: "Reset failed", description: msg });
-    } finally {
-      setActionBusy(null);
     }
   }
 
@@ -302,7 +259,6 @@ export default function ElectionsPage() {
     if (!ok) return;
 
     setError(null);
-    setActionBusy(`${el.id}:delete`);
     try {
       await api(`/api/admin/elections/${el.id}`, { method: "DELETE" });
       setElections((prev) => prev.filter((row) => row.id !== el.id));
@@ -316,8 +272,6 @@ export default function ElectionsPage() {
       setError(msg);
       adminToast.error({ title: "Delete failed", description: msg });
       await load().catch(() => undefined);
-    } finally {
-      setActionBusy(null);
     }
   }
 
@@ -392,9 +346,13 @@ export default function ElectionsPage() {
             </button>
           </div>
 
-          <p className="rounded-2xl border border-border bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
-            Candidate totals stay hidden until voting is closed and results are deliberately published.
-          </p>
+          <div className="max-w-xl border-t border-border pt-4">
+            <ResultsVisibilitySwitch
+              showLive={showLiveResultsToPublic}
+              disabled={busy}
+              onChange={setShowLiveResultsToPublic}
+            />
+          </div>
 
           {error ? (
             <p className="text-sm font-semibold text-destructive">{error}</p>
@@ -439,7 +397,9 @@ export default function ElectionsPage() {
                         {el.type}
                         {el.resultsPublishedAt
                           ? " · results published"
-                          : " · results withheld"}
+                          : el.showLiveResultsToPublic
+                            ? " · live counts enabled"
+                            : " · results withheld"}
                       </p>
                     </td>
                     <td className="px-3 py-3.5">
@@ -459,9 +419,7 @@ export default function ElectionsPage() {
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
                       <span className="text-xs font-semibold text-foreground">
-                        {(el.eligibleVoterCount ?? 0) > 0
-                          ? `${(el.eligibleVoterCount ?? 0).toLocaleString()} on roster`
-                          : `${el.registeredVoters.toLocaleString()} registered`}
+                        {el.eligibleVoterCount.toLocaleString()} on roster
                       </span>
                     </td>
                     <td className="px-5 py-3.5 md:px-6">
@@ -493,26 +451,9 @@ export default function ElectionsPage() {
                                 </Link>
                               </TooltipTrigger>
                               <TooltipContent side="top" sideOffset={8}>
-                                {(el.eligibleVoterCount ?? 0) > 0
+                                {el.eligibleVoterCount > 0
                                   ? "Review & start"
                                   : "Continue setup"}
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : el.status === "open" ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  aria-label="Close voting"
-                                  disabled={actionBusy === `${el.id}:closed`}
-                                  onClick={() => void setStatus(el.id, "closed")}
-                                  className="grid h-9 w-9 place-content-center rounded-full border border-[rgba(22,43,90,0.12)] bg-[#EEF1F6] text-election-navy transition hover:bg-[#E4E8F0] disabled:opacity-50"
-                                >
-                                  <CircleStop size={17} strokeWidth={ICON_STROKE} />
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent side="top" sideOffset={8}>
-                                Close voting
                               </TooltipContent>
                             </Tooltip>
                           ) : null}

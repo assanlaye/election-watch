@@ -9,8 +9,10 @@ import {
 import {
   electionConfirmationLabel,
   electionConfirmationMatches,
+  effectiveElectionStatus,
 } from "@/lib/electionIntegrity";
 import { prisma } from "@/lib/prisma";
+import { cacheDel } from "@/lib/ttlCache";
 
 export class PublishRejected extends Error {
   status: number;
@@ -60,9 +62,9 @@ export async function publishOfficialResults(params: {
   if (election.candidates.length < 1) {
     throw new PublishRejected("Add candidates before publishing results", 400);
   }
-  if (election.status !== "closed") {
+  if (effectiveElectionStatus(election.status, election.closesAt) !== "closed") {
     throw new PublishRejected(
-      "Close voting before publishing official results",
+      "Official results can be published after the scheduled voting deadline.",
       403,
     );
   }
@@ -91,6 +93,7 @@ export async function publishOfficialResults(params: {
           select: {
             id: true,
             status: true,
+            closesAt: true,
             resultsPublishedAt: true,
             resultsSnapshotHash: true,
             resultsSnapshotJson: true,
@@ -99,9 +102,9 @@ export async function publishOfficialResults(params: {
         if (!locked) {
           throw new PublishRejected("Election not found", 404);
         }
-        if (locked.status !== "closed") {
+        if (effectiveElectionStatus(locked.status, locked.closesAt) !== "closed") {
           throw new PublishRejected(
-            "Close voting before publishing official results",
+            "Official results can be published after the scheduled voting deadline.",
             403,
           );
         }
@@ -168,9 +171,19 @@ export async function publishOfficialResults(params: {
             409,
           );
         }
-        const snapshot = projectUserAppData(election, tallies, {
-          published: true,
-        });
+        // Materialize the elapsed deadline before the database accepts a release.
+        // The status and release commit together under the election lock.
+        if (locked.status === "open") {
+          await tx.election.update({
+            where: { id: locked.id },
+            data: { status: "closed" },
+          });
+        }
+        const snapshot = projectUserAppData(
+          { ...election, status: "closed" },
+          tallies,
+          { revealVotes: true },
+        );
         const hash = hashSnapshot(snapshot);
         const note =
           params.note ??
@@ -219,7 +232,9 @@ export async function publishOfficialResults(params: {
     );
 
   try {
-    return await run();
+    const result = await run();
+    cacheDel("app-data:");
+    return result;
   } catch (err) {
     if (err instanceof PublishRejected) throw err;
     const code =

@@ -15,7 +15,7 @@ export function isValidMatNumber(matNumber: string): boolean {
 
 /**
  * Pull 8-digit mat from a UTG email.
- * Accepts Clerk dev test addresses: as222629+clerk_test@utg.edu.gm
+ * Accepts Clerk dev test addresses such as as12345678+clerk_test@utg.edu.gm.
  */
 export function matFromUtgEmail(email: string): string | null {
   const m = email

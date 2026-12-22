@@ -9,14 +9,16 @@ import {
   electionConfirmationMatches,
 } from "@/lib/electionIntegrity";
 import { requireElectionAccess } from "@/lib/orgAccess";
+import { notifyLiveResults } from "@/lib/livePublicResults";
 import { prisma } from "@/lib/prisma";
+import { cacheDel } from "@/lib/ttlCache";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 const schema = z.object({
   status: z.enum(["draft", "open", "closed"]),
   confirmation: z.string().trim().optional(),
-  reason: z.string().trim().max(500).optional(),
+  expectedShowLiveResultsToPublic: z.boolean().optional(),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -63,10 +65,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  if (
-    before.status !== parsed.data.status &&
-    !electionConfirmationMatches(before, parsed.data.confirmation)
-  ) {
+  if (!electionConfirmationMatches(before, parsed.data.confirmation)) {
     return withCors(
       req,
       Response.json(
@@ -79,95 +78,94 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  const closesEarly =
-    before.status === "open" &&
-    parsed.data.status === "closed" &&
-    before.closesAt != null &&
-    before.closesAt.getTime() > Date.now();
-  if (closesEarly && !parsed.data.reason) {
+  if (before._count.candidates < 1) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Add candidates before starting voting" },
+        { status: 400 },
+      ),
+    );
+  }
+  if (before.requiresEligibleVoters && before._count.eligibleVoters < 1) {
     return withCors(
       req,
       Response.json(
         {
-          error: "Give a reason when closing voting before its scheduled end time",
-          code: "early_close_reason_required",
+          error: "Upload the eligible voter roster before starting the election",
+          code: "roster_required",
         },
         { status: 400 },
       ),
     );
   }
-
-  if (parsed.data.status === "open") {
-    if (before._count.candidates < 1) {
-      return withCors(
-        req,
-        Response.json(
-          { error: "Add candidates before publishing the election for voting" },
-          { status: 400 },
-        ),
-      );
-    }
-    if (before.requiresEligibleVoters && before._count.eligibleVoters < 1) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error: "Upload the eligible voter roster before starting the election",
-            code: "roster_required",
-          },
-          { status: 400 },
-        ),
-      );
-    }
-    if (!before.closesAt) {
-      return withCors(
-        req,
-        Response.json(
-          { error: "Set a voting end time before starting the election" },
-          { status: 400 },
-        ),
-      );
-    }
-    if (before.closesAt.getTime() <= Date.now()) {
-      return withCors(
-        req,
-        Response.json(
-          {
-            error:
-              "Voting end time has passed. This election cannot be reopened.",
-            code: "closes_at_past",
-          },
-          { status: 400 },
-        ),
-      );
-    }
-    // Guarantee a campus station named after the union (ITCA, etc.).
-    const stationName = (before.type || before.title || "").trim();
-    if (stationName) {
-      const existing = await prisma.pollingStation.findFirst({
-        where: {
+  if (!before.closesAt) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "Set a voting end time before starting the election" },
+        { status: 400 },
+      ),
+    );
+  }
+  if (before.closesAt.getTime() <= Date.now()) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error:
+            "Set a future voting end time before starting the election.",
+          code: "closes_at_past",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+  // Guarantee a campus station named after the union (ITCA, etc.).
+  const stationName = (before.type || before.title || "").trim();
+  if (stationName) {
+    const existing = await prisma.pollingStation.findFirst({
+      where: {
+        electionId: id,
+        name: { equals: stationName, mode: "insensitive" },
+      },
+    });
+    if (!existing) {
+      await prisma.pollingStation.create({
+        data: {
           electionId: id,
-          name: { equals: stationName, mode: "insensitive" },
+          name: stationName,
+          location: stationName,
         },
       });
-      if (!existing) {
-        await prisma.pollingStation.create({
-          data: {
-            electionId: id,
-            name: stationName,
-            location: stationName,
-          },
-        });
-      }
     }
   }
 
-  const election = await prisma.election.update({
-    where: { id },
+  const [election] = await prisma.election.updateManyAndReturn({
+    where: {
+      id,
+      status: "draft",
+      closesAt: { equals: before.closesAt, gt: new Date() },
+      ...(parsed.data.expectedShowLiveResultsToPublic !== undefined
+        ? { showLiveResultsToPublic: parsed.data.expectedShowLiveResultsToPublic }
+        : {}),
+    },
     data: {
-      status: parsed.data.status,
+      status: "open",
     },
   });
+  if (!election) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "The election changed. Reload and review its settings before continuing." },
+        { status: 409 },
+      ),
+    );
+  }
+  cacheDel("app-data:");
+  cacheDel(`results-stream:${id}`);
+  notifyLiveResults(id);
 
   await writeAudit({
     actorId: ctx.userId,
@@ -180,11 +178,11 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     after: {
       status: election.status,
       closesAt: election.closesAt,
-      reason: parsed.data.reason ?? null,
-      closedEarly: closesEarly,
+      showLiveResultsToPublic: election.showLiveResultsToPublic,
     },
     ip: clientIp(req.headers),
   });
 
-  return withCors(req, Response.json({ election }));
+  const registeredVoters = await prisma.eligibleVoter.count({ where: { electionId: id } });
+  return withCors(req, Response.json({ election: { ...election, registeredVoters } }));
 }

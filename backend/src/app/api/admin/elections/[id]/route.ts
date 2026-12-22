@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
-import { publishedResultsLocked } from "@/lib/electionIntegrity";
+import { effectiveElectionStatus, publishedResultsLocked } from "@/lib/electionIntegrity";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 
@@ -51,6 +51,8 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
     Response.json({
       election: {
         ...election,
+        status: effectiveElectionStatus(election.status, election.closesAt),
+        registeredVoters: election._count.eligibleVoters,
         eligibleVoterCount: election._count.eligibleVoters,
       },
     }),
@@ -60,7 +62,6 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
 const patchSchema = z.object({
   title: z.string().min(1).optional(),
   type: z.string().optional(),
-  registeredVoters: z.number().int().nonnegative().optional(),
   showLiveResultsToPublic: z.boolean().optional(),
   /** Editable while draft; locked once the election is open or closed. */
   closesAt: z.string().datetime().nullable().optional(),
@@ -83,15 +84,6 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     return withCors(
       req,
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
-    );
-  }
-  if (parsed.data.showLiveResultsToPublic) {
-    return withCors(
-      req,
-      Response.json(
-        { error: "Live candidate totals cannot be shown while voting is active" },
-        { status: 400 },
-      ),
     );
   }
 
@@ -124,12 +116,18 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  if (
-    !isDraft &&
-    (parsed.data.title !== undefined ||
-      parsed.data.type !== undefined ||
-      parsed.data.showLiveResultsToPublic !== undefined)
-  ) {
+  const editsDraftDetails =
+    parsed.data.title !== undefined ||
+    parsed.data.type !== undefined ||
+    parsed.data.showLiveResultsToPublic !== undefined ||
+    parsed.data.closesAt !== undefined;
+  if (!editsDraftDetails) {
+    return withCors(
+      req,
+      Response.json({ error: "No editable election fields provided" }, { status: 400 }),
+    );
+  }
+  if (!isDraft) {
     return withCors(
       req,
       Response.json(
@@ -161,16 +159,24 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     }
   }
 
-  const election = await prisma.election.update({
-    where: { id },
+  const [election] = await prisma.election.updateManyAndReturn({
+    where: { id, status: "draft" },
     data: {
       title: parsed.data.title,
       type: parsed.data.type,
-      registeredVoters: parsed.data.registeredVoters,
       showLiveResultsToPublic: parsed.data.showLiveResultsToPublic,
       ...(closesAt !== undefined ? { closesAt } : {}),
     },
   });
+  if (!election) {
+    return withCors(
+      req,
+      Response.json(
+        { error: "The election changed while saving. Reload and try again." },
+        { status: 409 },
+      ),
+    );
+  }
 
   await writeAudit({
     actorId: ctx.userId,
@@ -184,7 +190,8 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     ip: clientIp(req.headers),
   });
 
-  return withCors(req, Response.json({ election }));
+  const registeredVoters = await prisma.eligibleVoter.count({ where: { electionId: id } });
+  return withCors(req, Response.json({ election: { ...election, registeredVoters } }));
 }
 
 export async function DELETE(req: NextRequest, routeCtx: Ctx) {

@@ -12,6 +12,7 @@ import {
   enableWebPushAlerts,
   getWebPushStatus,
   isWebPushSupported,
+  prepareWebPushAlerts,
 } from "@/lib/webPush";
 
 const DISMISS_DAYS = 7;
@@ -26,6 +27,7 @@ export function WebPushSoftPrompt() {
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [errorHint, setErrorHint] = useState<string | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
@@ -53,7 +55,10 @@ export function WebPushSoftPrompt() {
         }
 
         timer = setTimeout(() => {
-          if (!cancelled) setVisible(true);
+          if (!cancelled) {
+            prepareWebPushAlerts();
+            setVisible(true);
+          }
         }, SHOW_DELAY_MS);
       } catch {
         /* ignore */
@@ -83,6 +88,7 @@ export function WebPushSoftPrompt() {
   const enable = async () => {
     if (busy) return;
     setBusy(true);
+    setErrorHint(null);
     const result = await enableWebPushAlerts();
     setBusy(false);
     if (result.ok) {
@@ -93,7 +99,7 @@ export function WebPushSoftPrompt() {
         /* ignore */
       }
     } else {
-      await dismiss();
+      setErrorHint(result.reason);
     }
   };
 
@@ -127,7 +133,7 @@ export function WebPushSoftPrompt() {
             Get official alerts?
           </AppText>
           <AppText className="text-xs" style={{ color: colors.mutedForeground }}>
-            IEC announcements on this device
+            {errorHint ?? "IEC announcements on this device"}
           </AppText>
         </View>
         <Pressable

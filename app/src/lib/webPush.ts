@@ -29,7 +29,10 @@ function emitWebPushStatusChange() {
 
 function isIosWeb(): boolean {
   if (typeof navigator === "undefined") return false;
-  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
 }
 
 /** iOS Web Push only works from a Home Screen installed PWA (standalone). */
@@ -62,17 +65,30 @@ function decodeVapidPublicKey(input: string): Uint8Array {
   return bytes;
 }
 
-export function isWebPushSupported(): boolean {
-  if (Platform.OS !== "web") return false;
-  if (typeof window === "undefined") return false;
-  if (!window.isSecureContext && location.hostname !== "localhost") {
-    return false;
+export function getWebPushUnavailableReason(): string | null {
+  if (Platform.OS !== "web" || typeof window === "undefined") {
+    return "Web push alerts are available in a browser.";
   }
-  return (
-    "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window
-  );
+  if (!window.isSecureContext) {
+    return "Push alerts require HTTPS. Open Election Watch at an HTTPS address on this device.";
+  }
+  if (isIosWeb() && !isIosStandalonePwa()) {
+    return "On an iPhone or iPad, use Share → Add to Home Screen, then open Election Watch from its icon.";
+  }
+  if (
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window)
+  ) {
+    return isIosWeb()
+      ? "Push alerts need iOS or iPadOS 16.4 or newer."
+      : "This browser does not support push alerts.";
+  }
+  return null;
+}
+
+export function isWebPushSupported(): boolean {
+  return getWebPushUnavailableReason() === null;
 }
 
 function friendlySwError(err: unknown): string {
@@ -84,18 +100,11 @@ function friendlySwError(err: unknown): string {
       message,
     )
   ) {
-    if (isIosWeb() && !isIosStandalonePwa()) {
-      return "On iPhone, add Election Watch to your Home Screen first, then open it from there and turn alerts on.";
-    }
-    return "This browser can’t reach the push service. Try Chrome or Edge, or reinstall the app from the Home Screen.";
-  }
-
-  if (isIosWeb() && !isIosStandalonePwa() && /abort|not allowed|denied/i.test(lower)) {
-    return "On iPhone, Share → Add to Home Screen, open the icon, then enable alerts.";
+    return "This device couldn’t reach its push service. Try switching between Wi-Fi and mobile data, then turn alerts on again.";
   }
 
   if (/securityerror|insecure|secure context/i.test(lower)) {
-    return "Push requires HTTPS (or localhost). Open electionwatch.live directly.";
+    return "Push alerts require a trusted HTTPS connection on this device.";
   }
 
   if (/simulator|expo.*web|disabled by host/i.test(lower)) {
@@ -109,8 +118,12 @@ function friendlySwError(err: unknown): string {
     return "Push key setup failed. Refresh the page and try again.";
   }
 
+  if (/user gesture/i.test(lower)) {
+    return "Tap the alerts control again to turn on notifications.";
+  }
+
   if (/failed to save|subscription \(\d+\)/i.test(lower)) {
-    return "Couldn’t save this browser’s subscription. Check your connection and retry.";
+    return "Election Watch couldn’t save your alert subscription. Check your connection and try again.";
   }
 
   return message || "Web Push setup failed";
@@ -153,7 +166,11 @@ async function fetchVapidPublicKey(): Promise<string> {
   const res = await fetchJsonSameOriginAware(
     "/api/public/web-push-vapid-public-key",
     { headers: { Accept: "application/json" } },
-  );
+  ).catch((err: unknown) => {
+    throw new Error("Couldn’t connect to Election Watch to set up alerts.", {
+      cause: err,
+    });
+  });
   if (!res.ok) {
     throw new Error(`VAPID public key unavailable (${res.status})`);
   }
@@ -204,6 +221,42 @@ async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
   throw lastError instanceof Error
     ? lastError
     : new Error("Service worker registration failed");
+}
+
+type WebPushSetup = {
+  manager: PushManager;
+  key: Uint8Array;
+};
+
+let setup: WebPushSetup | undefined;
+let preparing: Promise<void> | undefined;
+let unsavedEndpoint: string | undefined;
+
+function preparePushSetup(): Promise<void> {
+  if (setup) return Promise.resolve();
+  preparing ??= Promise.all([getPushRegistration(), fetchVapidPublicKey()])
+    .then(([registration, publicKey]) => {
+      if (!registration.pushManager) {
+        throw new Error("This browser does not support push alerts.");
+      }
+      setup = {
+        manager: registration.pushManager,
+        key: decodeVapidPublicKey(publicKey),
+      };
+    })
+    .finally(() => {
+      preparing = undefined;
+    });
+  return preparing;
+}
+
+/** Prepare without prompting, so subscribe can start directly on the tap. */
+export function prepareWebPushAlerts() {
+  if (isWebPushSupported() && Notification.permission !== "denied") {
+    void preparePushSetup().catch(() => {
+      // The enable action retries preparation and can show the failure.
+    });
+  }
 }
 
 async function saveSubscription(
@@ -269,38 +322,24 @@ function applicationServerKeysMatch(
 }
 
 async function subscribeWithVapid(
-  registration: ServiceWorkerRegistration,
-  publicKey: string,
+  { manager, key }: WebPushSetup,
 ): Promise<PushSubscription> {
-  if (!registration.pushManager) {
-    throw new Error(
-      "PushManager missing on this service worker (open in Chrome/Edge, not a simulator preview)",
-    );
-  }
-
-  const keyBytes = decodeVapidPublicKey(publicKey);
-  const existing = await registration.pushManager.getSubscription();
-  if (existing && applicationServerKeysMatch(existing, keyBytes)) {
-    return existing;
-  }
-  if (existing) {
-    await existing.unsubscribe().catch(() => undefined);
-  }
-
+  const options: PushSubscriptionOptionsInit = {
+    userVisibleOnly: true,
+    applicationServerKey: key as BufferSource,
+  };
   try {
-    return await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: keyBytes as BufferSource,
-    });
+    return await manager.subscribe(options);
   } catch (err) {
-    const raced = await registration.pushManager.getSubscription();
-    if (raced && applicationServerKeysMatch(raced, keyBytes)) return raced;
-    if (raced) await raced.unsubscribe().catch(() => undefined);
+    if (!(err instanceof DOMException) || err.name !== "InvalidStateError") {
+      throw err;
+    }
 
-    return registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: keyBytes as BufferSource,
-    });
+    const existing = await manager.getSubscription();
+    if (!existing) throw err;
+    if (applicationServerKeysMatch(existing, key)) return existing;
+    await existing.unsubscribe();
+    return manager.subscribe(options);
   }
 }
 
@@ -311,9 +350,8 @@ export async function getWebPushStatus(): Promise<WebPushStatus> {
 
   try {
     const reg = await navigator.serviceWorker.getRegistration();
-    const ready = reg ? await navigator.serviceWorker.ready : null;
-    const sub = await (ready ?? reg)?.pushManager?.getSubscription();
-    if (sub) return "subscribed";
+    const sub = reg?.active ? await reg.pushManager?.getSubscription() : null;
+    if (sub && sub.endpoint !== unsavedEndpoint) return "subscribed";
   } catch {
     /* ignore */
   }
@@ -330,43 +368,28 @@ export async function enableWebPushAlerts(opts?: {
   homeUnit?: string | null;
   clerkUserId?: string | null;
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
-  if (!isWebPushSupported()) {
-    if (isIosWeb() && !isIosStandalonePwa()) {
-      return {
-        ok: false,
-        reason:
-          "On iPhone, add Election Watch to your Home Screen, open it from there, then enable alerts.",
-      };
-    }
-    return {
-      ok: false,
-      reason:
-        "Web Push needs Chrome/Edge on the live PWA. Not available in Expo’s web simulator.",
-    };
-  }
-
-  if (isIosWeb() && !isIosStandalonePwa()) {
-    return {
-      ok: false,
-      reason:
-        "On iPhone, Share → Add to Home Screen, open the icon, then turn alerts on.",
-    };
-  }
+  const unavailable = getWebPushUnavailableReason();
+  if (unavailable) return { ok: false, reason: unavailable };
 
   try {
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") {
-      return { ok: false, reason: "Notification permission was not granted" };
+    if (!setup) {
+      await preparePushSetup();
+      return { ok: false, reason: "Alerts are ready. Tap again to turn them on." };
     }
-
-    const publicKey = await fetchVapidPublicKey();
-    const registration = await getPushRegistration();
-    const subscription = await subscribeWithVapid(registration, publicKey);
-    await saveSubscription(subscription, opts);
+    const subscription = await subscribeWithVapid(setup);
+    unsavedEndpoint = subscription.endpoint;
+    await saveSubscription(subscription, opts).catch((err: unknown) => {
+      throw new Error("Failed to save Web Push subscription", { cause: err });
+    });
+    unsavedEndpoint = undefined;
     emitWebPushStatusChange();
     return { ok: true };
   } catch (err) {
-    const message = friendlySwError(err);
+    const message =
+      err instanceof DOMException && err.name === "NotAllowedError" &&
+      Notification.permission !== "granted"
+        ? "Notification permission was not granted. Check notification settings for Election Watch."
+        : friendlySwError(err);
     console.warn("[web-push]", err);
     emitWebPushStatusChange();
     return { ok: false, reason: message };

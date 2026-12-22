@@ -449,6 +449,6 @@ export const dummyUserAppData: UserAppData = {
   partyCamps: dummyCamps,
   recordedTotalVotes: presidentVotesCast,
   recordedInvalidVotes: presidentInvalid,
-  registeredVoters: 5200,
+  registeredVoters: 0,
   approvedStationVoteTotalsByName,
 };

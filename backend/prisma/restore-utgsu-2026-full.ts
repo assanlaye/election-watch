@@ -274,7 +274,6 @@ async function main() {
       where: { id: electionId },
       data: {
         status: "closed",
-        registeredVoters: 5200,
         requiresEligibleVoters: false,
         closesAt: new Date("2026-05-01T18:00:00.000Z"),
         resultsPublishedAt: release.createdAt,

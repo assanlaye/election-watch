@@ -2,10 +2,9 @@ import { NextRequest } from "next/server";
 
 import { clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
-import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
-import { requireVerifiedVoter } from "@/lib/voterIdentity";
+import { requireVerifiedVoter, voterRosterEligibility } from "@/lib/voterIdentity";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -54,49 +53,13 @@ export async function GET(req: NextRequest) {
   const voter = await requireVerifiedVoter(req);
   if (voter instanceof Response) return withCors(req, voter);
 
-  if (!electionRequiresEligibleVoters(election)) {
-    return withCors(
-      req,
-      Response.json({
-        electionId,
-        required: false,
-        registered: true,
-      }),
-    );
-  }
-
-  if (!voter.matNumber) {
-    return withCors(
-      req,
-      Response.json({
-        electionId,
-        required: true,
-        registered: false,
-        error: "not_registered",
-        message: "Could not resolve your mat number from your verified sign-in",
-      }),
-    );
-  }
-
-  const row = await prisma.eligibleVoter.findUnique({
-    where: {
-      electionId_matNumber: { electionId, matNumber: voter.matNumber },
-    },
-  });
-
+  const eligibility = await voterRosterEligibility(election, voter);
   return withCors(
     req,
     Response.json({
       electionId,
-      required: true,
-      registered: Boolean(row),
-      ...(row
-        ? {}
-        : {
-            error: "not_registered",
-            message:
-              "You are signed in but not on the IEC registered voter list for this election",
-          }),
-    }),
+      ...eligibility,
+      ...(!eligibility.registered && { error: "not_registered" }),
+    }, { headers: { "Cache-Control": "private, no-store" } }),
   );
 }

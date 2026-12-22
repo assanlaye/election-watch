@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
+import { candidatePhotoApiPath } from "@/lib/candidatePhotos";
 import { preflight, withCors } from "@/lib/cors";
 import { electionAllowsCandidateMutations } from "@/lib/eligibleVoterPolicy";
 import {
@@ -118,7 +119,7 @@ export async function GET(req: NextRequest) {
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
         photoUrl: c.hasPhoto
-          ? `/api/public/candidates/${c.id}/photo`
+          ? candidatePhotoApiPath(c.id, c.updatedAt)
           : null,
         bannerImageUrl: c.hasBanner
           ? `/api/public/candidates/${c.id}/banner`

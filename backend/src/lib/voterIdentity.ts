@@ -73,20 +73,20 @@ export async function requireVerifiedVoter(
   return identityFromVerifiedEmail({ userId: identity.userId, email });
 }
 
-export async function eligibilityFailure(
+export async function voterRosterEligibility(
   election: { id: string; requiresEligibleVoters: boolean },
   voter: VerifiedVoter,
-): Promise<Response | null> {
-  if (!electionRequiresEligibleVoters(election)) return null;
+): Promise<{ required: boolean; registered: boolean; message?: string }> {
+  if (!electionRequiresEligibleVoters(election)) {
+    return { required: false, registered: true };
+  }
 
   if (!voter.matNumber) {
-    return Response.json(
-      {
-        error: "not_registered",
-        message: "Could not resolve your mat number from your verified sign-in",
-      },
-      { status: 403 },
-    );
+    return {
+      required: true,
+      registered: false,
+      message: "Could not find a matriculation number on your verified student account.",
+    };
   }
 
   const onList = await prisma.eligibleVoter.findUnique({
@@ -96,18 +96,28 @@ export async function eligibilityFailure(
         matNumber: voter.matNumber,
       },
     },
+    select: { id: true },
   });
-  if (!onList) {
-    return Response.json(
-      {
-        error: "not_registered",
-        message:
-          "You are signed in but not on the IEC registered voter list for this election",
-      },
-      { status: 403 },
+  return onList
+    ? { required: true, registered: true }
+    : {
+        required: true,
+        registered: false,
+        message: "Your matriculation number is not on the voter roster for this election.",
+      };
+}
+
+export async function eligibilityFailure(
+  election: { id: string; requiresEligibleVoters: boolean },
+  voter: VerifiedVoter,
+): Promise<Response | null> {
+  const eligibility = await voterRosterEligibility(election, voter);
+  return eligibility.registered
+    ? null
+    : Response.json(
+        { error: "not_registered", message: eligibility.message },
+        { status: 403 },
     );
-  }
-  return null;
 }
 
 export async function findBallotForVoter(

@@ -312,7 +312,6 @@ async function main() {
           type: "ITCA",
           organizationUnitId: unit.id,
           status: "closed",
-          registeredVoters: 0,
           requiresEligibleVoters: false,
           closesAt: new Date("2026-05-01T18:00:00.000Z"),
         },
@@ -531,14 +530,11 @@ async function main() {
     }),
   );
 
-  // Historic published turnout (valid + invalid). Live elections you create
-  // still use AppSignup counts — this seed is archive data only.
   await withRetry("publish", () =>
     prisma.election.update({
       where: { id: electionId },
       data: {
         status: "closed",
-        registeredVoters: TOTAL_CAST,
         requiresEligibleVoters: false,
         closesAt: new Date("2026-05-01T18:00:00.000Z"),
         resultsPublishedAt: release.createdAt,
@@ -570,7 +566,6 @@ async function main() {
   console.log("  ballots", ballotRows.length);
   console.log("  valid (max seat)", recordedTotalVotes);
   console.log("  invalid (headline)", recordedInvalidVotes);
-  console.log("  registeredVoters (historic turnout)", TOTAL_CAST);
   console.log(
     "  President:",
     snapCandidates.filter((c) => c.position === "President"),

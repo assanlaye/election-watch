@@ -40,7 +40,6 @@ import {
   toProductionEmail,
   UTG_EMAIL_DOMAIN,
 } from "@/lib/auth";
-import { recordAppSignupWithTokenRetry } from "@/lib/api";
 import {
   backfillHomeUnitToClerk,
   homeUnitFromClerkMetadata,
@@ -59,7 +58,7 @@ export default function SignInScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
-  const { isSignedIn, isLoaded, getToken } = useAuth();
+  const { isSignedIn, isLoaded } = useAuth();
   const { user: clerkUser } = useClerk();
   const { signIn, errors: signInErrors, fetchStatus: signInStatus } = useSignIn();
   const { signUp, errors: signUpErrors, fetchStatus: signUpStatus } = useSignUp();
@@ -167,16 +166,6 @@ export default function SignInScreen() {
         navigate: async ({ session }) => {
           if (session?.currentTask) return;
           await syncProfile();
-          try {
-            const home = await getHomeUnit();
-            await recordAppSignupWithTokenRetry({
-              getToken,
-              homeUnit: home,
-            });
-          } catch {
-            // Don't block entering the app if the count request fails.
-            // Home catch-up will retry once the session is ready.
-          }
           navigateAfterAuth();
         },
       });
@@ -185,7 +174,6 @@ export default function SignInScreen() {
     clerkUser,
     code,
     fullName,
-    getToken,
     matNumber,
     mode,
     navigateAfterAuth,

@@ -98,11 +98,8 @@ export function LiveElectionCard({
   voted = false,
   /** Ballot casting requires a network connection. */
   offline = false,
-  /**
-   * When false, hide Vote entirely (other association — browse/results only).
-   * Defaults true so onboarding preview keeps the demo button.
-   */
-  canVote = true,
+  /** The real election card shows Vote only after eligibility is confirmed. */
+  canVote = false,
   /** Onboarding / demo: freeze LED + lighter chrome so the slide stays smooth. */
   preview = false,
 }: {
@@ -266,7 +263,7 @@ export function LiveElectionCard({
           </AppText>
         </View>
 
-        {!isFinal && canVote ? (
+        {!isFinal && (preview || canVote) ? (
           <Pressable
             onPress={voteClosed ? undefined : onVote}
             disabled={voteClosed}

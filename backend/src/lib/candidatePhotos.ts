@@ -248,15 +248,14 @@ export function resolveCandidatePhotoUrl(
   const raw = photoUrl?.trim() || "";
   if (!raw) return byName ?? UNKNOWN_AVATAR;
 
-  // Media routes are fine when the API confirmed bytes exist; never treat a
-  // bare "/api/..." placeholder as better than a known portrait / avatar.
-  if (raw.startsWith("/api/")) {
-    return raw;
-  }
-
   // Migrate old /candidates/... seed paths to the fuller profiles set.
-  if (byName) return byName;
+  if (raw.startsWith("/candidates/") && byName) return byName;
   return raw;
+}
+
+/** A saved replacement gets a new URL in browser and native image caches. */
+export function candidatePhotoApiPath(id: string, updatedAt: Date) {
+  return `/api/public/candidates/${encodeURIComponent(id)}/photo?v=${updatedAt.getTime()}`;
 }
 
 export function seedPhotoFor(name: string) {

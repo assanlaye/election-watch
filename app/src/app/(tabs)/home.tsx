@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Landmark,
+  LockKeyhole,
   Search,
   X,
 } from "lucide-react-native";
@@ -38,16 +39,12 @@ import { SelectField } from "@/components/SelectField";
 import { ALL_FACULTIES, normalizeFacultyName } from "@/constants/faculties";
 import { resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
-import { ELECTION_TITLE, ELECTION_YEAR } from "@/data/types";
+import { ELECTION_TITLE } from "@/data/types";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import {
-  fetchVoterEligibility,
-  recordAppSignupWithTokenRetry,
-  type VoterEligibility,
-} from "@/lib/api";
+import { useVoterEligibility } from "@/hooks/useVoterEligibility";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   backfillHomeUnitToClerk,
@@ -134,6 +131,7 @@ export default function HomeScreen() {
   // Stat glyphs: brand accent so they don't look disabled in dark.
   const statIconColor = isDark ? "#ffffff" : BrandColors.electionNavy;
   const miniNavColor = isDark ? "#ffffff" : accent;
+  const eligibilityAccent = isDark ? "#F87171" : "#B91C1C";
   const navClearance = useFloatingNavClearance();
   const {
     data: {
@@ -147,6 +145,9 @@ export default function HomeScreen() {
       closesAt,
       votingOpen,
       electionId,
+      resultsVisibility,
+      resultsPublishedAt,
+      officialResultsScope,
     },
     selectedYear,
     selectedUnion,
@@ -174,9 +175,6 @@ export default function HomeScreen() {
   );
   const { isSignedIn, getToken, userId } = useAuth();
   const { user } = useUser();
-  /** Last homeUnit we successfully reported to app-signup (null = not yet). */
-  const signupCountedForRef = useRef<string | null>(null);
-  const [eligibility, setEligibility] = useState<VoterEligibility | null>(null);
 
   const matNumber =
     typeof user?.unsafeMetadata?.matNumber === "string"
@@ -188,10 +186,14 @@ export default function HomeScreen() {
     user?.primaryEmailAddress?.emailAddress ||
     "";
 
-  /** Roster-gated elections: Vote stays off until mat is on EligibleVoter. */
-  const canVoteSelected =
-    canVoteByUnion &&
-    !(eligibility?.required === true && eligibility.registered === false);
+  const { eligibility, retry: retryEligibility } = useVoterEligibility({
+    electionId,
+    voterId: userId,
+    enabled: canVoteByUnion && isSignedIn === true && isOnline &&
+      votingOpen === true && !awaitingElection,
+    getToken,
+  });
+  const canVoteSelected = eligibility.status === "eligible";
 
   useFocusEffect(
     useCallback(() => {
@@ -199,43 +201,9 @@ export default function HomeScreen() {
     }, []),
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    async function checkEligibility() {
-      if (!electionId || !isSignedIn || !isOnline || !votingOpen) {
-        setEligibility(null);
-        return;
-      }
-      try {
-        const token = await getToken();
-        if (!token || cancelled) return;
-        const result = await fetchVoterEligibility({
-          electionId,
-          accessToken: token,
-          matNumber: matNumber || undefined,
-        });
-        if (!cancelled) setEligibility(result);
-      } catch {
-        if (!cancelled) setEligibility(null);
-      }
-    }
-    void checkEligibility();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    electionId,
-    isSignedIn,
-    isOnline,
-    votingOpen,
-    matNumber,
-    getToken,
-    selectedUnion,
-    selectedYear,
-  ]);
-
   const pullRefresh = useCallback(async () => {
     await refresh();
+    retryEligibility();
     if (!isOnline || !electionId || !isSignedIn) return;
     try {
       const token = await getToken();
@@ -250,6 +218,7 @@ export default function HomeScreen() {
     }
   }, [
     refresh,
+    retryEligibility,
     isOnline,
     electionId,
     isSignedIn,
@@ -316,34 +285,6 @@ export default function HomeScreen() {
     void syncCast();
   }, [isOnline, electionId, isSignedIn, voterKey, matNumber, syncCastFromServer]);
 
-  // Count this account toward registeredVoters (open UTGSU + home association).
-  // Re-run when homeUnit arrives — counting with null home only hits UTGSU and
-  // used to permanently skip the association race.
-  useEffect(() => {
-    if (!isSignedIn) return;
-    const homeKey = (homeUnitCode || "").trim().toUpperCase();
-    // Wait for association when possible so ITCA/etc. open races get the +1.
-    if (!homeKey && !ballotHydrated) return;
-    if (signupCountedForRef.current === (homeKey || "UTGSU")) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        await recordAppSignupWithTokenRetry({
-          getToken,
-          homeUnit: homeKey || null,
-        });
-        if (!cancelled) {
-          signupCountedForRef.current = homeKey || "UTGSU";
-        }
-      } catch {
-        // Retry on next effect (e.g. after token ready).
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [ballotHydrated, getToken, homeUnitCode, isSignedIn]);
-
   const leaderboardPositions = useMemo(() => {
     const seen = new Set<string>();
     const fromCandidates: string[] = [];
@@ -384,9 +325,7 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, [autoPlay, activeTab, nextPosition]);
 
-  const totalVotes =
-    recordedTotalVotes ||
-    candidates.reduce((sum, candidate) => sum + candidate.votes, 0);
+  const resultsMode = resultsVisibility ?? (resultsPublishedAt ? "official" : "withheld");
 
   const stats = [
     {
@@ -395,12 +334,12 @@ export default function HomeScreen() {
       label: "Registered Voters",
       plainIcon: true,
     },
-    {
+    ...(resultsMode === "withheld" ? [] : [{
       icon: TotalVotesIcon,
-      value: totalVotes.toLocaleString(),
-      label: "Total Votes",
+      value: recordedTotalVotes.toLocaleString(),
+      label: resultsMode === "official" ? "Published Ballots" : "Ballots Cast",
       plainIcon: true,
-    },
+    }]),
   ];
 
   const previewCandidates = [...candidates]
@@ -629,9 +568,9 @@ export default function HomeScreen() {
                   >
                     {tab === "overview"
                       ? "Overview"
-                      : electionStatus === "final"
-                        ? "Results"
-                        : "Live Results"}
+                      : resultsMode === "live"
+                        ? "Live Results"
+                        : "Results"}
                   </AppText>
                   {active ? (
                     <View
@@ -709,12 +648,10 @@ export default function HomeScreen() {
                     onVote={() => {
                       if (
                         !canVoteSelected ||
-                        !isOnline ||
                         !electionId ||
                         !ballotHydrated ||
                         electionStatus === "final" ||
-                        cast ||
-                        votingOpen === false
+                        cast
                       ) {
                         return;
                       }
@@ -736,6 +673,45 @@ export default function HomeScreen() {
                     }}
                   />
                 )}
+
+                {eligibility.status === "denied" ? (
+                  <View style={{ gap: 4 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <LockKeyhole
+                        size={14}
+                        strokeWidth={1.5}
+                        color={eligibilityAccent}
+                        aria-hidden
+                      />
+                      <AppText
+                        style={{
+                          flexShrink: 1,
+                          fontSize: 13,
+                          fontFamily: "Manrope_500Medium",
+                          color: eligibilityAccent,
+                        }}
+                      >
+                        You have view-only access.
+                      </AppText>
+                    </View>
+                    <AppText
+                      style={{
+                        marginLeft: 22,
+                        fontSize: 12,
+                        fontFamily: "Manrope_400Regular",
+                        color: isDark ? colors.mutedForeground : "#666666",
+                      }}
+                    >
+                      Your matriculation number is not on the voter roster.
+                    </AppText>
+                  </View>
+                ) : eligibility.status === "unavailable" ? (
+                  <Pressable onPress={retryEligibility} accessibilityRole="button">
+                    <AppText className="text-sm" style={{ color: colors.mutedForeground }}>
+                      Couldn’t verify voting eligibility. Tap to retry.
+                    </AppText>
+                  </Pressable>
+                ) : null}
 
                 <View className="flex-row" style={{ gap: 12 }}>
                   {stats.map((stat) => {
@@ -886,6 +862,17 @@ export default function HomeScreen() {
               </Pressable>
             </View>
           </>
+        ) : resultsMode === "withheld" ? (
+          <View className="mt-6 px-4">
+            <OfflineBanner
+              showingCachedResults={source === "cache"}
+              loadError={loadError}
+              onRetry={() => void refresh()}
+            />
+            <AppText className="py-4 text-base" style={{ color: colors.mutedForeground }}>
+              {awaitingElection ? "Loading results…" : "Vote counts will appear when official results are published."}
+            </AppText>
+          </View>
         ) : (
           <>
             <View className="mt-6">
@@ -895,6 +882,15 @@ export default function HomeScreen() {
                 onRetry={() => void refresh()}
               />
               <View className="px-4">
+              {resultsMode !== "official" ? (
+                <AppText className="mb-3 text-sm" style={{ color: colors.mutedForeground }}>
+                  Unofficial vote counts
+                </AppText>
+              ) : officialResultsScope && officialResultsScope.publishedStations < officialResultsScope.totalStations ? (
+                <AppText className="mb-3 text-sm" style={{ color: colors.mutedForeground }}>
+                  Official results from {officialResultsScope.publishedStations} of {officialResultsScope.totalStations} polling stations.
+                </AppText>
+              ) : null}
               <AppText
                 className="mb-3 text-xl"
                 style={{
@@ -1082,9 +1078,7 @@ export default function HomeScreen() {
                   color: colors.foreground,
                 }}
               >
-                {electionStatus === "final"
-                  ? `${selectedYear} results`
-                  : "Real-time results"}
+                {resultsMode === "official" ? `${selectedYear} results` : "Unofficial results"}
               </AppText>
 
               <View

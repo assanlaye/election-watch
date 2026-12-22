@@ -12,7 +12,7 @@ import {
 } from "@prisma/client";
 
 import {
-  UNKNOWN_AVATAR,
+  candidatePhotoApiPath,
   resolveCandidatePhotoUrl,
 } from "@/lib/candidatePhotos";
 import {
@@ -70,8 +70,9 @@ export type UserAppData = {
   status?: "live" | "final";
   electionId?: string;
   resultsPublishedAt?: string | null;
-  /** Legacy compatibility field. Public candidate totals stay publish-gated. */
   showLiveResultsToPublic?: boolean;
+  resultsVisibility?: PublicResultsVisibility;
+  officialResultsScope?: { publishedStations: number; totalStations: number };
   /** When online voting ends (ISO). Null if unset. */
   closesAt?: string | null;
   /** Whether students can cast ballots right now. */
@@ -138,6 +139,7 @@ export type Tallies = {
 
 /** Full include — admin / publish paths that need PDF blobs. */
 const electionInclude = {
+  _count: { select: { eligibleVoters: true } },
   candidates: {
     orderBy: [{ position: "asc" as const }, { name: "asc" as const }],
   },
@@ -150,13 +152,20 @@ const electionInclude = {
  * Public app-data select — never load PDF/logo blobs, full manifesto text,
  * or resultsSnapshotJson (those are fetched only when a route needs them).
  */
-/** Whether end users may see vote tallies for this election. */
-export function shouldRevealVotesToPublic(election: {
-  resultsPublishedAt?: Date | string | null;
-}): boolean {
-  // Candidate totals are never public while voting is active. A deliberate,
-  // immutable results release is the only visibility gate.
-  return Boolean(election.resultsPublishedAt);
+export type PublicResultsVisibility = "withheld" | "live" | "unofficial" | "official";
+
+export function publicResultsVisibility(election: {
+  status: string;
+  closesAt: Date | string | null;
+  resultsPublishedAt: Date | string | null;
+  showLiveResultsToPublic: boolean;
+}): PublicResultsVisibility {
+  if (election.status === "draft") return "withheld";
+  if (election.resultsPublishedAt) return "official";
+  if (!election.showLiveResultsToPublic) return "withheld";
+  return isVotingWindowOpen(election.status, election.closesAt)
+    ? "live"
+    : "unofficial";
 }
 
 const electionSelectPublic = {
@@ -169,7 +178,7 @@ const electionSelectPublic = {
   resultsPublishedAt: true,
   resultsSnapshotHash: true,
   showLiveResultsToPublic: true,
-  registeredVoters: true,
+  _count: { select: { eligibleVoters: true } },
   requiresEligibleVoters: true,
   closesAt: true,
   createdAt: true,
@@ -185,8 +194,9 @@ const electionSelectPublic = {
       party: true,
       gender: true,
       independentColor: true,
-      // Paths only (short); data: URLs are never returned in app-data JSON.
+      // Upload contents stay out of the public JSON projection.
       photoUrl: true,
+      updatedAt: true,
       shortManifesto: true,
       manifestoPdfName: true,
       achievementsJson: true,
@@ -308,17 +318,12 @@ export async function findElectionForPublic(params?: {
   >(
     recent: T[],
   ): T | null => {
-    const now = new Date();
+    const now = Date.now();
     // Prefer the active voting window. Published elections are closed by rule.
     const votingOpen = recent.find(
-      (e) =>
-        e.status === "open" &&
-        e.closesAt != null &&
-        e.closesAt.getTime() > now.getTime(),
+      (e) => isVotingWindowOpen(e.status, e.closesAt, now),
     );
     if (votingOpen) return votingOpen;
-    const anyOpen = recent.find((e) => e.status === "open");
-    if (anyOpen) return anyOpen;
     // Nothing open — default to the most recent UTGSU race.
     const utgsu = recent
       .filter((e) => {
@@ -397,16 +402,12 @@ export async function findEligibleOpenElections(homeUnit?: string | null) {
   return prisma.election.findMany({
     where: {
       status: "open",
+      closesAt: { gt: now },
       candidates: { some: {} },
       OR: [
         { type: { in: codes } },
         { title: { in: codes } },
         { organizationUnit: { code: { in: codes } } },
-      ],
-      AND: [
-        {
-          OR: [{ closesAt: null }, { closesAt: { gt: now } }],
-        },
       ],
     },
     orderBy: [{ type: "asc" }, { year: "desc" }],
@@ -711,7 +712,7 @@ export async function latestReleaseSnapshot(electionId: string) {
 
 export function talliesFromRelease(
   ballots: (Ballot & { station: PollingStation })[],
-  release: ResultsRelease | null,
+  release: Pick<ResultsRelease, "stationIdsJson" | "includedBallotIdsJson" | "perStationCapsJson" | "maxBallots"> | null,
 ): Tallies {
   if (!release) {
     return {
@@ -771,6 +772,7 @@ type SlimCandidate = Pick<
   | "gender"
   | "independentColor"
   | "photoUrl"
+  | "updatedAt"
   | "bannerImageUrl"
   | "shortManifesto"
   | "manifestoPdfName"
@@ -791,6 +793,7 @@ type SlimCamp = Pick<
 };
 
 type ElectionBundle = Omit<Election, "resultsSnapshotJson"> & {
+  _count: { eligibleVoters: number };
   /** Omitted on slim public loads; publish/admin full includes may still set it. */
   resultsSnapshotJson?: string | null;
   candidates: SlimCandidate[];
@@ -816,15 +819,12 @@ type ElectionBundle = Omit<Election, "resultsSnapshotJson"> & {
 export function projectUserAppData(
   election: ElectionBundle,
   tallies: Tallies,
-  options?: {
-    published: boolean;
-    revealVotes?: boolean;
+  options: {
+    revealVotes: boolean;
     recordedInvalidVotes?: number;
   },
 ): UserAppData {
-  const published = options?.published ?? Boolean(election.resultsPublishedAt);
-  const revealVotes =
-    options?.revealVotes ?? shouldRevealVotesToPublic(election);
+  const { revealVotes } = options;
   const recordedInvalidVotes = Math.max(
     0,
     Math.floor(options?.recordedInvalidVotes ?? 0),
@@ -843,16 +843,10 @@ export function projectUserAppData(
       }
       // Never embed data: URLs in app-data — they balloon the JSON to ~20MB and
       // make every Home/Vote refresh take 10s+. Serve media via public URLs.
-      // Prefer per-candidate stored path (year-safe); else static name-map; else media route.
       const stored = c.photoUrl?.trim() || "";
-      const mappedPhoto = resolveCandidatePhotoUrl(c.name, null);
-      const photo = stored.startsWith("data:")
-        ? `/api/public/candidates/${c.id}/photo`
-        : stored.startsWith("/")
-          ? stored
-          : mappedPhoto && mappedPhoto !== UNKNOWN_AVATAR
-            ? mappedPhoto
-            : `/api/public/candidates/${c.id}/photo`;
+      const photo = stored && !stored.startsWith("/")
+        ? candidatePhotoApiPath(c.id, c.updatedAt)
+        : resolveCandidatePhotoUrl(c.name, stored);
       // Banner bytes omitted from slim select — always use the media route.
       const bannerImage = `/api/public/candidates/${c.id}/banner`;
       const hasPdf =
@@ -914,18 +908,15 @@ export function projectUserAppData(
     }));
 
   const closesAtIso = election.closesAt?.toISOString() ?? null;
-  // Published results freeze the public tally snapshot; they do not close voting.
   const votingOpen = isVotingWindowOpen(election.status, election.closesAt);
 
   return {
     electionId: election.id,
     electionYear: election.year,
     electionType: election.type || election.title,
-    status: election.status === "open" ? "live" : "final",
+    status: votingOpen ? "live" : "final",
     resultsPublishedAt: election.resultsPublishedAt?.toISOString() ?? null,
-    // Legacy response field retained for older clients; live candidate totals
-    // are permanently disabled.
-    showLiveResultsToPublic: false,
+    showLiveResultsToPublic: election.showLiveResultsToPublic,
     closesAt: closesAtIso,
     votingOpen,
     candidates,
@@ -951,8 +942,7 @@ export function projectUserAppData(
       })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,
     recordedInvalidVotes: revealVotes ? recordedInvalidVotes : 0,
-    // App account sign-ups only — never inflate with ballot totals.
-    registeredVoters: Math.max(0, election.registeredVoters),
+    registeredVoters: election._count.eligibleVoters,
     approvedStationVoteTotalsByName: revealVotes
       ? tallies.totalsByStationName
       : {},

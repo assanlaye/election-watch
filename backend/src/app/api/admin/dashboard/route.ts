@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { effectiveElectionStatus } from "@/lib/electionIntegrity";
 
 import { scopedAuditLogWhere } from "@/lib/audit";
 import { resolveCandidatePhotoUrl } from "@/lib/candidatePhotos";
@@ -92,7 +93,7 @@ export async function GET(req: NextRequest) {
 
       const candidateTallies = windowed ?? live;
       const projection = projectUserAppData(full, candidateTallies, {
-        published: true,
+        revealVotes: true,
       });
 
       return {
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
           title: full.title,
           year: full.year,
           type: full.type,
-          status: full.status,
+          status: effectiveElectionStatus(full.status, full.closesAt),
           resultsPublishedAt: full.resultsPublishedAt,
           resultsSnapshotHash: full.resultsSnapshotHash,
           closesAt: full.closesAt,
@@ -116,8 +117,7 @@ export async function GET(req: NextRequest) {
           recordedTotalVotes: live.ballotCount,
           publishedVotes: release?.ballotCount ?? 0,
           recordedInvalidVotes: 0,
-          // App account sign-ups only — never inflate with ballot totals.
-          registeredVoters: Math.max(0, full.registeredVoters),
+          registeredVoters: projection.registeredVoters,
           pendingSubmissions: 0,
           pendingAnnouncements,
           candidateCount: projection.candidates.length,

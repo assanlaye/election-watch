@@ -5,7 +5,7 @@ import { dummyUserAppData } from "@/data/dummy";
 import { ecomansa2026Data } from "@/data/ecomansa-2026";
 import { itca2026Data } from "@/data/itca-2026";
 import { soshsa2026Data } from "@/data/soshsa-2026";
-import type { UserAppData } from "@/data/types";
+import type { LiveVoteTotals, UserAppData } from "@/data/types";
 import { utgsu2025Data } from "@/data/utgsu-2025";
 import {
   fetchPublicAppData,
@@ -204,6 +204,8 @@ type PublicStore = {
    * (or any path that must see the cast immediately).
    */
   refreshLive: (opts?: { fresh?: boolean }) => Promise<void>;
+  applyLiveTotals: (electionId: string, totals: LiveVoteTotals) => void;
+  stopLiveTotals: (electionId: string) => void;
 };
 
 export function yearsForUnion(
@@ -318,8 +320,7 @@ function mergeApiData(
       .filter((c) => isPositionAllowedForUnion(apiType, c.position))
       .map((c) => {
         const seedMatch = seedByName.get(c.name);
-        const local = candidatePhotoFor(c.name);
-        const photo = local ?? seedMatch?.photo ?? c.photo;
+        const photo = c.photo || candidatePhotoFor(c.name) || seedMatch?.photo || "";
         const votes = typeof c.votes === "number" ? c.votes : 0;
         return {
           ...c,
@@ -372,6 +373,28 @@ function cacheLooksValid(
 
 let refreshGeneration = 0;
 let refreshAbort: AbortController | null = null;
+let activeLiveElectionId: string | undefined;
+
+function preserveStreamTotals(next: UserAppData, current: UserAppData) {
+  if (
+    next.resultsVisibility !== "live" ||
+    current.resultsVisibility !== "live" ||
+    next.electionId !== current.electionId ||
+    next.electionId !== activeLiveElectionId
+  ) return next;
+
+  const byCandidate = new Map(current.candidates.map((candidate) => [candidate.id, candidate]));
+  return {
+    ...next,
+    recordedTotalVotes: current.recordedTotalVotes,
+    approvedStationVoteTotalsByName: current.approvedStationVoteTotalsByName,
+    votesByCandidateByStation: current.votesByCandidateByStation,
+    candidates: next.candidates.map((candidate) => {
+      const live = byCandidate.get(candidate.id);
+      return live ? { ...candidate, votes: live.votes, votesByStation: live.votesByStation } : candidate;
+    }),
+  };
+}
 
 /** Last ETag per union/year for conditional live polls (304 short-circuit). */
 const liveEtagByKey: Record<string, string> = {};
@@ -624,11 +647,11 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         return;
       }
 
-      const merged = mergeApiData(
+      const merged = preserveStreamTotals(mergeApiData(
         requestUnion,
         requestYear || apiYear || "",
         res.data,
-      );
+      ), get().data);
       const cachedAt = new Date().toISOString();
       const finalYear = requestYear || apiYear || get().selectedYear;
       if (finalYear) {
@@ -692,7 +715,8 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     if (get().isLoading) return;
     const requestUnion = get().selectedUnion;
     const requestYear = get().selectedYear;
-    if (!requestUnion || !get().data.electionId) return;
+    const requestElectionId = get().data.electionId;
+    if (!requestUnion || !requestElectionId) return;
     const fresh = opts?.fresh === true;
 
     try {
@@ -720,11 +744,17 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         res.data.electionYear != null ? String(res.data.electionYear) : "";
       if (requestYear && apiYear && apiYear !== requestYear) return;
 
-      const merged = mergeApiData(
+      if (get().data.electionId !== requestElectionId) return;
+      if (
+        res.data.electionId === requestElectionId &&
+        get().data.resultsVisibility === "official" &&
+        res.data.resultsVisibility !== "official"
+      ) return;
+      const merged = preserveStreamTotals(mergeApiData(
         requestUnion,
         requestYear || apiYear || "",
         res.data,
-      );
+      ), get().data);
       const finalYear = requestYear || apiYear || get().selectedYear;
       if (finalYear) {
         rememberSnapshot(requestUnion, finalYear, merged);
@@ -740,5 +770,31 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     } catch {
       // Keep the totals already on screen.
     }
+  },
+
+  applyLiveTotals: (electionId, totals) => {
+    const { data } = get();
+    if (data.electionId !== electionId || data.resultsVisibility !== "live") return;
+
+    activeLiveElectionId = electionId;
+    const stations = Object.entries(totals.votesByCandidateByStation);
+    const next = {
+      ...data,
+      recordedTotalVotes: totals.ballotCount,
+      approvedStationVoteTotalsByName: totals.totalsByStationName,
+      votesByCandidateByStation: totals.votesByCandidateByStation,
+      candidates: data.candidates.map((candidate) => ({
+        ...candidate,
+        votes: totals.votesByCandidate[candidate.id] ?? 0,
+        votesByStation: Object.fromEntries(stations.flatMap(([name, votes]) =>
+          votes[candidate.id] ? [[name, votes[candidate.id]]] : [],
+        )),
+      })),
+    };
+    set({ data: next, source: "api", cachedAt: new Date().toISOString(), error: null });
+  },
+
+  stopLiveTotals: (electionId) => {
+    if (activeLiveElectionId === electionId) activeLiveElectionId = undefined;
   },
 }));

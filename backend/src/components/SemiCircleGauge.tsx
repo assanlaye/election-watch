@@ -44,10 +44,12 @@ export function SemiCircleGauge({
       </svg>
       <div className="pointer-events-none absolute inset-x-0 bottom-1 text-center">
         <p className="text-3xl font-extrabold leading-none text-election-navy">
-          {Math.round(safeValue)}%
+          {registeredVoters > 0 ? `${Math.round(safeValue)}%` : "—"}
         </p>
         <p className="mt-1 text-xs font-semibold tabular-nums text-muted-foreground">
-          {votes.toLocaleString()}/{registeredVoters.toLocaleString()}
+          {registeredVoters > 0
+            ? `${votes.toLocaleString()}/${registeredVoters.toLocaleString()}`
+            : `${votes.toLocaleString()} votes · No roster`}
         </p>
       </div>
     </div>

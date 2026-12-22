@@ -252,7 +252,6 @@ async function ensureUnitAndElection() {
         organizationUnitId: unit.id,
         // Draft until IEC opens voting — candidates are already present.
         status: "draft",
-        registeredVoters: 0,
         requiresEligibleVoters: false,
         closesAt,
         stations: {

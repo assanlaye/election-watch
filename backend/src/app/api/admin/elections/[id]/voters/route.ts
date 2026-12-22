@@ -4,6 +4,7 @@ import { z } from "zod";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { isValidMatNumber, normalizeMatNumber } from "@/lib/clerkVoter";
 import { preflight, withCors } from "@/lib/cors";
+import { effectiveElectionStatus } from "@/lib/electionIntegrity";
 import {
   electionAllowsDraftSetupMutations,
   electionRequiresEligibleVoters,
@@ -11,6 +12,7 @@ import {
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { parseMatLines, parseRosterWorkbook } from "@/lib/rosterParse";
+import { cacheDel } from "@/lib/ttlCache";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -36,8 +38,8 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
     select: {
       id: true,
       status: true,
+      closesAt: true,
       requiresEligibleVoters: true,
-      registeredVoters: true,
     },
   });
   if (!election) {
@@ -56,10 +58,10 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
     req,
     Response.json({
       electionId: id,
-      status: election.status,
+      status: effectiveElectionStatus(election.status, election.closesAt),
       requiresEligibleVoters: electionRequiresEligibleVoters(election),
       count,
-      registeredVoters: election.registeredVoters,
+      registeredVoters: count,
       preview: preview.map((p) => p.matNumber),
       canReplace: electionAllowsDraftSetupMutations(election),
     }),
@@ -200,20 +202,35 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
-  await prisma.$transaction([
-    prisma.eligibleVoter.deleteMany({ where: { electionId: id } }),
-    prisma.eligibleVoter.createMany({
+  const count = await prisma.$transaction(async (tx) => {
+    // Lock the draft before replacing rows so concurrent uploads cannot merge.
+    const updated = await tx.election.updateMany({
+      where: { id, status: "draft" },
+      data: { requiresEligibleVoters: true },
+    });
+    if (updated.count === 0) return null;
+
+    await tx.eligibleVoter.deleteMany({ where: { electionId: id } });
+    const inserted = await tx.eligibleVoter.createMany({
       data: mats.map((matNumber) => ({ electionId: id, matNumber })),
-    }),
-    prisma.election.update({
-      where: { id },
-      data: {
-        registeredVoters: mats.length,
-        // Ensure legacy drafts that were created ungated become roster-gated.
-        requiresEligibleVoters: true,
-      },
-    }),
-  ]);
+    });
+    return inserted.count;
+  });
+  if (count === null) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: "The voter roster cannot be changed after the election has started.",
+          code: "election_locked",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+
+  cacheDel("app-data:");
+  cacheDel(`dashboard:${id}:`);
 
   await writeAudit({
     actorId: ctx.userId,
@@ -221,8 +238,8 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     action: "election.voters.replace",
     entityType: "Election",
     entityId: id,
-    summary: `Replaced eligible voter roster (${mats.length} mats)`,
-    after: { count: mats.length, matColumn, invalidCount: invalid.length },
+    summary: `Replaced eligible voter roster (${count} mats)`,
+    after: { count, matColumn, invalidCount: invalid.length },
     ip: clientIp(req.headers),
   });
 
@@ -231,8 +248,8 @@ export async function POST(req: NextRequest, routeCtx: Ctx) {
     Response.json({
       ok: true,
       electionId: id,
-      count: mats.length,
-      registeredVoters: mats.length,
+      count,
+      registeredVoters: count,
       matColumn,
       invalidCount: invalid.length,
       invalid: invalid.slice(0, 20),

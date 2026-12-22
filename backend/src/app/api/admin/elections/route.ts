@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
+import { effectiveElectionStatus } from "@/lib/electionIntegrity";
 import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { ELECTION_TYPES } from "@/lib/electionTypes";
 import {
@@ -35,7 +36,6 @@ export async function GET(req: NextRequest) {
       resultsPublishedAt: true,
       resultsSnapshotHash: true,
       showLiveResultsToPublic: true,
-      registeredVoters: true,
       requiresEligibleVoters: true,
       closesAt: true,
       createdAt: true,
@@ -53,6 +53,8 @@ export async function GET(req: NextRequest) {
     Response.json({
       elections: elections.map((el) => ({
         ...el,
+        status: effectiveElectionStatus(el.status, el.closesAt),
+        registeredVoters: el._count.eligibleVoters,
         eligibleVoterCount: el._count.eligibleVoters,
         candidateCount: el._count.candidates,
         requiresEligibleVoters: electionRequiresEligibleVoters(el),
@@ -69,10 +71,8 @@ const createSchema = z.object({
   title: z.string().min(1),
   year: z.string().min(4),
   type: z.string().default("UTGSU"),
-  registeredVoters: z.number().int().nonnegative().optional(),
   /** ISO or local datetime string — when online voting must end. */
   closesAt: z.string().min(1),
-  /** Legacy input retained for older clients. Live candidate totals are disabled. */
   showLiveResultsToPublic: z.boolean().optional().default(false),
 });
 
@@ -86,15 +86,6 @@ export async function POST(req: NextRequest) {
     return withCors(
       req,
       Response.json({ error: parsed.error.flatten() }, { status: 400 }),
-    );
-  }
-  if (parsed.data.showLiveResultsToPublic) {
-    return withCors(
-      req,
-      Response.json(
-        { error: "Live candidate totals cannot be shown while voting is active" },
-        { status: 400 },
-      ),
     );
   }
 
@@ -166,8 +157,7 @@ export async function POST(req: NextRequest) {
         type,
         organizationUnitId: unit?.id,
         status: "draft",
-        registeredVoters: parsed.data.registeredVoters ?? 0,
-        showLiveResultsToPublic: false,
+        showLiveResultsToPublic: parsed.data.showLiveResultsToPublic,
         // IEC Excel roster required before open; Vote is gated on EligibleVoter.
         requiresEligibleVoters: true,
         closesAt,
@@ -203,7 +193,10 @@ export async function POST(req: NextRequest) {
       ip: clientIp(req.headers),
     });
 
-    return withCors(req, Response.json({ election }, { status: 201 }));
+    return withCors(
+      req,
+      Response.json({ election: { ...election, registeredVoters: 0 } }, { status: 201 }),
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Could not create election";

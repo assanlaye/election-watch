@@ -18,7 +18,7 @@ export const STORAGE_KEYS = {
   notificationPromptDismissed: "election_watch_notification_prompt_dismissed_v1",
   webPushPromptDismissed: "election_watch_web_push_prompt_dismissed_v1",
   /** Last successful public app-data payloads for offline results viewing. */
-  appDataCache: "election_watch_app_data_cache_v1",
+  appDataCache: "election_watch_app_data_cache_v2",
   /** Last Home union/year that successfully loaded (avoids UTGSU flash). */
   lastHomeElection: "election_watch_last_home_election_v1",
 } as const;
