@@ -187,18 +187,18 @@ export default function VoteBallotScreen() {
       positions: ballotPositions,
     });
 
-  // One-shot recover from a remount that snapped to step 1 (~8%) while draft
-  // selections still exist. Resume at the first unfinished seat — never jump
-  // to Review (that made abandoned drafts look like a finished vote).
+  // One-shot recover from a remount that snapped to step 1 while draft
+  // selections still exist. Skip while a vote tap is in flight so recover
+  // cannot cancel the in-progress advance to the next seat.
   const allowSnapRecoverRef = useRef(true);
   useEffect(() => {
     if (phase !== "ballot" || cast || ballotPositions.length < 2) return;
+    if (feedback) return;
     if (positionIndex > 0) {
       allowSnapRecoverRef.current = false;
       return;
     }
     if (!allowSnapRecoverRef.current) return;
-    if (positionIndex !== 0) return;
     if (!Object.keys(selections).length) return;
     const firstOpen = ballotPositions.findIndex(
       (pos) => !getSelectionForPosition(selections, pos),
@@ -209,14 +209,13 @@ export default function VoteBallotScreen() {
       return;
     }
     if (firstOpen < 0) {
-      // All seats already chosen in the draft — stay on the last seat so the
-      // voter can re-confirm or back out; Review opens only from a vote tap.
       setPositionIndex(ballotPositions.length - 1);
       allowSnapRecoverRef.current = false;
     }
   }, [
     ballotPositions,
     cast,
+    feedback,
     phase,
     positionIndex,
     selections,
@@ -940,7 +939,7 @@ export default function VoteBallotScreen() {
               candidate={candidate}
               height={cardHeight}
               fill={fillBallot}
-              onVote={canVote ? () => {
+              onVote={canVote && isOnline ? () => {
                 allowSnapRecoverRef.current = false;
                 void selectCandidate(candidate);
               } : undefined}
@@ -1003,7 +1002,7 @@ function BallotPane({
     if (placement === "center") return { transform: [{ translateX: "0%" }] };
     const offset = placement === "incoming" ? 1 : 0;
     return { transform: [{ translateX: `${100 * (offset - progress.get())}%` }] };
-  });
+  }, [placement, progress]);
 
   return (
     <Animated.View

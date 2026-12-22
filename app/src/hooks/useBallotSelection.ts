@@ -8,16 +8,13 @@ import {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
 
 import type { Candidate } from "@/data/types";
 import { getSelectionForPosition, useBallotStore } from "@/store/ballotStore";
 
-const TOUCH_RESPONSE_MS = 100;
-const CONFIRMATION_MS = 1000;
-const TRANSITION_MS = 250;
-const MIN_VISIBLE_CONFIRMATION_MS = 750;
-const SAVE_TIMEOUT_MS = 4000;
+const CONFIRMATION_MS = 450;
+const TRANSITION_MS = 220;
+const ADVANCE_WATCHDOG_MS = 2500;
 
 type Destination = number | "review";
 
@@ -35,25 +32,51 @@ type Attempt = {
   position: string;
   candidateId: string;
   timer?: ReturnType<typeof setTimeout>;
+  watchdog?: ReturnType<typeof setTimeout>;
 };
+
+function appIsActive() {
+  const state = AppState.currentState;
+  return !state || state === "active" || state === "unknown";
+}
 
 function isCurrentBallot(attempt: Attempt, requireSavedSelection = false) {
   const store = useBallotStore.getState();
   return (
-    (!AppState.currentState || AppState.currentState === "active") &&
+    appIsActive() &&
     !store.cast &&
     store.phase === "ballot" &&
     store.electionId === attempt.electionId &&
     store.positionIndex === attempt.positionIndex &&
-    (!requireSavedSelection || getSelectionForPosition(store.selections, attempt.position) === attempt.candidateId)
+    (!requireSavedSelection ||
+      getSelectionForPosition(store.selections, attempt.position) ===
+        attempt.candidateId)
   );
+}
+
+function nextDestination(
+  positions: string[],
+  positionIndex: number,
+  selections: Record<string, string>,
+): Destination | undefined {
+  const allChosen =
+    positions.length > 0 &&
+    positions.every((seat) => getSelectionForPosition(selections, seat));
+  if (allChosen) return "review";
+  const nextOpen = positions.findIndex(
+    (seat, index) =>
+      index > positionIndex && !getSelectionForPosition(selections, seat),
+  );
+  if (nextOpen >= 0) return nextOpen;
+  if (positionIndex + 1 < positions.length) return positionIndex + 1;
+  return undefined;
 }
 
 async function playSelectionHaptic() {
   if (Platform.OS !== "android" && Platform.OS !== "ios") return;
   try {
     const haptics = await import("expo-haptics");
-    if (AppState.currentState !== "active") return;
+    if (!appIsActive()) return;
     if (Platform.OS === "android") {
       await haptics.performAndroidHapticsAsync(haptics.AndroidHaptics.Segment_Tick);
     } else {
@@ -84,10 +107,16 @@ export function useBallotSelection({
   const nextId = useRef(0);
   const progress = useSharedValue(0);
 
+  const clearAttemptTimers = (attempt: Attempt | null) => {
+    clearTimeout(attempt?.timer);
+    clearTimeout(attempt?.watchdog);
+  };
+
   const cancelSelection = useCallback(() => {
-    clearTimeout(pending.current?.timer);
+    clearAttemptTimers(pending.current);
     pending.current = null;
     cancelAnimation(progress);
+    progress.set(0);
     setFeedback(null);
     setSelectionError(null);
   }, [progress]);
@@ -109,13 +138,18 @@ export function useBallotSelection({
       reduceMotionRef.current = enabled;
       setReduceMotion(enabled);
     };
-    const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
-      settingChanged = true;
-      updateMotion(enabled);
-    });
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (listening && !settingChanged) updateMotion(enabled);
-    }).catch(() => {});
+    const motion = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (enabled) => {
+        settingChanged = true;
+        updateMotion(enabled);
+      },
+    );
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (listening && !settingChanged) updateMotion(enabled);
+      })
+      .catch(() => {});
     return () => {
       listening = false;
       appState?.remove();
@@ -123,17 +157,20 @@ export function useBallotSelection({
     };
   }, [cancelSelection]);
 
-  const finishSelection = useCallback((id: number, destination: Destination) => {
-    const attempt = pending.current;
-    if (attempt?.id !== id) return;
-    const current = isCurrentBallot(attempt, true);
-    cancelSelection();
-    if (!current) return;
+  const finishSelection = useCallback(
+    (id: number, destination: Destination) => {
+      const attempt = pending.current;
+      if (attempt?.id !== id) return;
+      const current = isCurrentBallot(attempt, true);
+      cancelSelection();
+      if (!current) return;
 
-    const store = useBallotStore.getState();
-    if (destination === "review") store.goReview();
-    else store.setPositionIndex(destination);
-  }, [cancelSelection]);
+      const store = useBallotStore.getState();
+      if (destination === "review") store.goReview();
+      else store.setPositionIndex(destination);
+    },
+    [cancelSelection],
+  );
 
   const selectCandidate = async (candidate: Pick<Candidate, "id" | "name">) => {
     const position = positions[positionIndex];
@@ -142,33 +179,30 @@ export function useBallotSelection({
     if (store.savingSelection) return;
 
     const id = ++nextId.current;
-    const attempt: Attempt = { id, electionId, positionIndex, position, candidateId: candidate.id };
+    const attempt: Attempt = {
+      id,
+      electionId,
+      positionIndex,
+      position,
+      candidateId: candidate.id,
+    };
     if (!isCurrentBallot(attempt)) return;
 
     pending.current = attempt;
-    const startedAt = performance.now();
-    const previousCandidateId = getSelectionForPosition(store.selections, position);
+    const previousCandidateId = getSelectionForPosition(
+      store.selections,
+      position,
+    );
     setSelectionError(null);
     progress.set(0);
     setFeedback({ candidateId: candidate.id, previousCandidateId });
 
     try {
-      let saveTimeout: ReturnType<typeof setTimeout> | undefined;
-      const saveResult = await Promise.race([
-        store.selectCandidate(position, candidate.id).then((saved) => ({ saved, timedOut: false })),
-        new Promise<{ saved: false; timedOut: true }>((resolve) => {
-          saveTimeout = setTimeout(() => resolve({ saved: false, timedOut: true }), SAVE_TIMEOUT_MS);
-        }),
-      ]);
-      if (saveTimeout) clearTimeout(saveTimeout);
+      const saved = await store.selectCandidate(position, candidate.id);
       if (pending.current !== attempt) return;
-      if (saveResult.timedOut) {
+      if (!saved || !isCurrentBallot(attempt, true)) {
         cancelSelection();
         setSelectionError("Couldn’t save your selection. Try again.");
-        return;
-      }
-      if (!saveResult.saved || !isCurrentBallot(attempt, true)) {
-        cancelSelection();
         return;
       }
     } catch {
@@ -179,49 +213,51 @@ export function useBallotSelection({
       return;
     }
 
-    attempt.timer = setTimeout(() => {
+    const destination = nextDestination(
+      positions,
+      positionIndex,
+      useBallotStore.getState().selections,
+    );
+    const announcement = `${candidate.name} selected for ${position}.`;
+    setFeedback({
+      candidateId: candidate.id,
+      previousCandidateId,
+      announcement,
+      destination,
+    });
+    AccessibilityInfo.announceForAccessibility(announcement);
+    if (!reduceMotionRef.current) void playSelectionHaptic();
+
+    const advance = () => {
       if (pending.current !== attempt) return;
-      if (!isCurrentBallot(attempt, true)) {
+      if (destination === undefined) {
         cancelSelection();
         return;
       }
-      const { selections } = useBallotStore.getState();
-      const nextOpen = positions.findIndex((seat, index) => (
-        index > positionIndex && !getSelectionForPosition(selections, seat)
-      ));
-      const allChosen = positions.every(
-        (seat) => getSelectionForPosition(selections, seat),
-      );
-      let destination: Destination | undefined;
-      if (allChosen) destination = "review";
-      else if (nextOpen >= 0) destination = nextOpen;
-      else if (positionIndex + 1 < positions.length) destination = positionIndex + 1;
-      const announcement = `${candidate.name} selected for ${position}.`;
-      setFeedback({ candidateId: candidate.id, previousCandidateId, announcement, destination });
-      AccessibilityInfo.announceForAccessibility(announcement);
-      if (!reduceMotionRef.current) void playSelectionHaptic();
+      finishSelection(id, destination);
+    };
 
-      attempt.timer = setTimeout(() => {
-        if (pending.current !== attempt) return;
-        if (destination === undefined || !isCurrentBallot(attempt, true)) {
-          cancelSelection();
-          return;
+    // Advance on the JS thread. Do not wait for Reanimated callbacks —
+    // those can stall on web and leave every Vote button locked.
+    attempt.watchdog = setTimeout(advance, ADVANCE_WATCHDOG_MS);
+    attempt.timer = setTimeout(() => {
+      if (pending.current !== attempt) return;
+      if (!reduceMotionRef.current && destination !== undefined) {
+        try {
+          progress.set(
+            withTiming(1, {
+              duration: TRANSITION_MS,
+              easing: Easing.inOut(Easing.cubic),
+            }),
+          );
+        } catch {
+          // Animation is optional; navigation still has to complete.
         }
-        if (reduceMotionRef.current) {
-          finishSelection(id, destination);
-          return;
-        }
-        progress.set(withTiming(1, {
-          duration: TRANSITION_MS,
-          easing: Easing.inOut(Easing.cubic),
-        }, (finished) => {
-          if (finished) scheduleOnRN(finishSelection, id, destination);
-        }));
-        attempt.timer = setTimeout(() => {
-          finishSelection(id, destination);
-        }, TRANSITION_MS + 300);
-      }, Math.max(MIN_VISIBLE_CONFIRMATION_MS, CONFIRMATION_MS - (performance.now() - startedAt)));
-    }, Math.max(0, TOUCH_RESPONSE_MS - (performance.now() - startedAt)));
+        attempt.timer = setTimeout(advance, TRANSITION_MS);
+        return;
+      }
+      advance();
+    }, CONFIRMATION_MS);
   };
 
   return {

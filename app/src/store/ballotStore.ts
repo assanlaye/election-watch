@@ -362,7 +362,9 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       Object.entries(before.selections).filter(([key]) => !positionsMatch(key, position)),
     );
     selections[position] = candidateId;
-    set({ savingSelection: true });
+    // Keep the choice in memory immediately so a slow/failed disk write cannot
+    // freeze the ballot on the current seat.
+    set({ selections, savingSelection: true });
     try {
       let saveTimeout: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
@@ -372,22 +374,20 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
         }),
       ]);
       if (saveTimeout) clearTimeout(saveTimeout);
-
-      const current = get();
-      if (
-        current.cast ||
-        current.phase !== "ballot" ||
-        current.electionId !== before.electionId ||
-        current.positionIndex !== before.positionIndex ||
-        current.selections !== before.selections
-      ) {
-        return false;
-      }
-      set({ selections });
-      return true;
+    } catch {
+      // Draft persistence is best-effort; the in-memory ballot still advances.
     } finally {
       set({ savingSelection: false });
     }
+
+    const current = get();
+    return (
+      !current.cast &&
+      current.phase === "ballot" &&
+      current.electionId === before.electionId &&
+      current.positionIndex === before.positionIndex &&
+      getSelectionForPosition(current.selections, position) === candidateId
+    );
   },
 
   setSelections: (selections) =>

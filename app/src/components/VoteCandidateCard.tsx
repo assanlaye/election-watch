@@ -55,7 +55,7 @@ export function VoteCandidateCard({
   const pressScale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pressScale.get() }],
-  }));
+  }), [pressScale]);
   const entrance = animateSelection && !reduceMotion ? checkEntrance : undefined;
 
   return (
