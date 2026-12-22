@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { clientIp, writeAudit } from "@/lib/audit";
-import { ensureAppSignupCounted } from "@/lib/appSignup";
 import { preflight, withCors } from "@/lib/cors";
 import {
   canonicalizePosition,
@@ -238,7 +237,6 @@ export async function POST(req: NextRequest) {
   if (ineligible) return withCors(req, ineligible);
 
   const voterKeyHash = hashVoterKey(voter.voterKey);
-  const signupUserId = voter.userId;
 
   const prior = await findBallotForVoter(election.id, voter);
   if (prior) {
@@ -485,7 +483,7 @@ export async function POST(req: NextRequest) {
     cacheDel("app-data:");
     cacheDel("tallies:");
 
-    // Respond immediately — audit + registeredVoters bump must not delay the voter.
+    // Respond immediately while the audit entry is written.
     const stationName = station.name;
     const electionId = election.id;
     const unitCode = election.type || election.title;
@@ -494,29 +492,21 @@ export async function POST(req: NextRequest) {
       (isUtgsu ? stationName : null) ||
       election.type ||
       election.title;
-    void Promise.all([
-      writeAudit({
-        action: "ballot.cast",
-        entityType: "Ballot",
-        entityId: ballot.id,
-        summary: `Online ballot cast at ${stationName}`,
-        after: {
-          stationId: station.id,
-          electionId,
-          homeUnit,
-          stationName,
-        },
-        unitCode,
-        ip,
-      }),
-      ensureAppSignupCounted({
+    void writeAudit({
+      action: "ballot.cast",
+      entityType: "Ballot",
+      entityId: ballot.id,
+      summary: `Online ballot cast at ${stationName}`,
+      after: {
+        stationId: station.id,
         electionId,
-        clerkUserId: signupUserId,
         homeUnit,
-        ip,
-      }),
-    ]).catch((err) => {
-      console.error("post-cast side effects failed:", err);
+        stationName,
+      },
+      unitCode,
+      ip,
+    }).catch((err) => {
+      console.error("ballot audit failed:", err);
     });
 
     return withCors(
