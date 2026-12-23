@@ -46,7 +46,14 @@ type Election = {
   eligibleVoterCount: number;
   candidateCount?: number;
   requiresEligibleVoters?: boolean;
+  registeredVoters?: number;
+  /** ITCA, ECOMANSA and SoSHSA: may be open to all their students. */
+  offersRosterChoice?: boolean;
 };
+
+function openToAssociation(el: Election) {
+  return Boolean(el.offersRosterChoice) && el.requiresEligibleVoters === false;
+}
 
 function defaultClosesLocal() {
   const d = new Date(Date.now() + 12 * 60 * 60 * 1000);
@@ -419,7 +426,9 @@ export default function ElectionsPage() {
                     </td>
                     <td className="px-3 py-3.5 text-muted-foreground">
                       <span className="text-xs font-semibold text-foreground">
-                        {el.eligibleVoterCount.toLocaleString()} on roster
+                        {openToAssociation(el)
+                          ? `${(el.registeredVoters ?? 0).toLocaleString()} registered`
+                          : `${el.eligibleVoterCount.toLocaleString()} on roster`}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 md:px-6">
@@ -451,7 +460,7 @@ export default function ElectionsPage() {
                                 </Link>
                               </TooltipTrigger>
                               <TooltipContent side="top" sideOffset={8}>
-                                {el.eligibleVoterCount > 0
+                                {el.eligibleVoterCount > 0 || openToAssociation(el)
                                   ? "Review & start"
                                   : "Continue setup"}
                               </TooltipContent>

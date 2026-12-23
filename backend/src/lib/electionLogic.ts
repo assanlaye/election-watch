@@ -31,6 +31,7 @@ import { prisma, withDb } from "@/lib/prisma";
 import { cacheGetOrSet } from "@/lib/ttlCache";
 import { formatYearLevel } from "@/lib/yearLevel";
 import { isVotingWindowOpen } from "../../../shared/access";
+import { registeredVoterCount } from "@/lib/registeredVoters";
 
 /**
  * One-shot alias heal via updateMany (no per-row round trips).
@@ -255,7 +256,7 @@ function unionMatchClause(code: string) {
   };
 }
 
-export async function findElectionForPublic(params?: {
+type FindElectionParams = {
   electionId?: string | null;
   year?: string | null;
   /** Organization / union code (UTGSU, ITCA, …). */
@@ -267,7 +268,25 @@ export async function findElectionForPublic(params?: {
    * Admin tooling may pass false to inspect empty drafts.
    */
   requireCandidates?: boolean;
-}): Promise<ElectionBundle | null> {
+};
+
+export async function findElectionForPublic(
+  params?: FindElectionParams,
+): Promise<ElectionBundle | null> {
+  const election = await loadElectionForPublic(params);
+  if (!election) return null;
+  return {
+    ...election,
+    registeredVoters: await registeredVoterCount(
+      election,
+      election._count.eligibleVoters,
+    ),
+  };
+}
+
+async function loadElectionForPublic(
+  params?: FindElectionParams,
+): Promise<ElectionBundle | null> {
   const slim = Boolean(params?.slim);
   const requireCandidates = params?.requireCandidates !== false;
   const year = params?.year?.trim() || null;
@@ -795,6 +814,8 @@ type SlimCamp = Pick<
 
 type ElectionBundle = Omit<Election, "resultsSnapshotJson"> & {
   _count: { eligibleVoters: number };
+  /** Set by findElectionForPublic; see registeredVoterCount. */
+  registeredVoters?: number;
   /** Omitted on slim public loads; publish/admin full includes may still set it. */
   resultsSnapshotJson?: string | null;
   candidates: SlimCandidate[];
@@ -944,7 +965,7 @@ export function projectUserAppData(
       })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,
     recordedInvalidVotes: revealVotes ? recordedInvalidVotes : 0,
-    registeredVoters: election._count.eligibleVoters,
+    registeredVoters: election.registeredVoters ?? election._count.eligibleVoters,
     approvedStationVoteTotalsByName: revealVotes
       ? tallies.totalsByStationName
       : {},

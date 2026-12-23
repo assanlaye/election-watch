@@ -4,7 +4,10 @@ import { z } from "zod";
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { effectiveElectionStatus } from "@/lib/electionIntegrity";
-import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
+import {
+  electionOffersRosterChoice,
+  electionRequiresEligibleVoters,
+} from "@/lib/eligibleVoterPolicy";
 import { ELECTION_TYPES } from "@/lib/electionTypes";
 import {
   electionInScope,
@@ -13,6 +16,7 @@ import {
 } from "@/lib/orgAccess";
 import { defaultCampsForElectionType } from "@/lib/partyCamps";
 import { prisma } from "@/lib/prisma";
+import { registeredVoterCount } from "@/lib/registeredVoters";
 
 export function OPTIONS(req: NextRequest) {
   return preflight(req);
@@ -51,14 +55,15 @@ export async function GET(req: NextRequest) {
   return withCors(
     req,
     Response.json({
-      elections: elections.map((el) => ({
+      elections: await Promise.all(elections.map(async (el) => ({
         ...el,
         status: effectiveElectionStatus(el.status, el.closesAt),
-        registeredVoters: el._count.eligibleVoters,
+        registeredVoters: await registeredVoterCount(el, el._count.eligibleVoters),
         eligibleVoterCount: el._count.eligibleVoters,
         candidateCount: el._count.candidates,
         requiresEligibleVoters: electionRequiresEligibleVoters(el),
-      })),
+        offersRosterChoice: electionOffersRosterChoice(el),
+      }))),
       types,
       assignments: ctx.assignments,
       isUniversityAdmin: ctx.isUniversityAdmin,
@@ -158,8 +163,9 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         showLiveResultsToPublic: parsed.data.showLiveResultsToPublic,
-        // IEC Excel roster required before open; Vote is gated on EligibleVoter.
-        requiresEligibleVoters: true,
+        // A roster is required before opening, except that ITCA, ECOMANSA and
+        // SoSHSA start as open to all their students until the admin changes it.
+        requiresEligibleVoters: !electionOffersRosterChoice({ type }),
         closesAt,
         // Default campus station (e.g. ITCA) so online ballots have a home.
         stations: {

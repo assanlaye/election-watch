@@ -21,6 +21,7 @@ type Dashboard = {
     resultsPublishedAt: string | null;
     resultsSnapshotHash: string | null;
     closesAt: string | null;
+    openToAssociation?: boolean;
   };
   metrics: {
     recordedTotalVotes: number;
@@ -548,6 +549,9 @@ export default function DashboardPage() {
               value={turnout}
               votes={data.metrics.recordedTotalVotes}
               registeredVoters={data.metrics.registeredVoters}
+              emptyLabel={
+                data.election.openToAssociation ? "No registered voters" : undefined
+              }
             />
           </div>
         </section>

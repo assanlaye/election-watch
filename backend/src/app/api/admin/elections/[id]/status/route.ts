@@ -12,6 +12,7 @@ import { announceElectionOpened } from "@/lib/electionOpened";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { notifyLiveResults } from "@/lib/livePublicResults";
 import { prisma } from "@/lib/prisma";
+import { registeredVoterCount } from "@/lib/registeredVoters";
 import { cacheDel } from "@/lib/ttlCache";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -20,6 +21,8 @@ const schema = z.object({
   status: z.enum(["draft", "open", "closed"]),
   confirmation: z.string().trim().optional(),
   expectedShowLiveResultsToPublic: z.boolean().optional(),
+  /** What the admin reviewed, so voting cannot open to a different group. */
+  expectedRequiresEligibleVoters: z.boolean().optional(),
 });
 
 export function OPTIONS(req: NextRequest) {
@@ -88,7 +91,9 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       ),
     );
   }
-  if (before.requiresEligibleVoters && before._count.eligibleVoters < 1) {
+  const usesRoster =
+    parsed.data.expectedRequiresEligibleVoters ?? before.requiresEligibleVoters;
+  if (usesRoster && before._count.eligibleVoters < 1) {
     return withCors(
       req,
       Response.json(
@@ -146,6 +151,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     where: {
       id,
       status: "draft",
+      requiresEligibleVoters: usesRoster,
       closesAt: { equals: before.closesAt, gt: new Date() },
       ...(parsed.data.expectedShowLiveResultsToPublic !== undefined
         ? { showLiveResultsToPublic: parsed.data.expectedShowLiveResultsToPublic }
@@ -184,11 +190,15 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     after: {
       status: election.status,
       closesAt: election.closesAt,
+      requiresEligibleVoters: election.requiresEligibleVoters,
       showLiveResultsToPublic: election.showLiveResultsToPublic,
     },
     ip: clientIp(req.headers),
   });
 
-  const registeredVoters = await prisma.eligibleVoter.count({ where: { electionId: id } });
+  const registeredVoters = await registeredVoterCount(
+    election,
+    await prisma.eligibleVoter.count({ where: { electionId: id } }),
+  );
   return withCors(req, Response.json({ election: { ...election, registeredVoters } }));
 }

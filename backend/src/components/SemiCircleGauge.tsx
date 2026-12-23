@@ -4,10 +4,13 @@ export function SemiCircleGauge({
   value,
   votes,
   registeredVoters,
+  emptyLabel = "No roster",
 }: {
   value: number;
   votes: number;
   registeredVoters: number;
+  /** Shown when there are no registered voters. */
+  emptyLabel?: string;
 }) {
   const safeValue = Math.max(0, Math.min(100, value));
   const radius = 90;
@@ -49,7 +52,7 @@ export function SemiCircleGauge({
         <p className="mt-1 text-xs font-semibold tabular-nums text-muted-foreground">
           {registeredVoters > 0
             ? `${votes.toLocaleString()}/${registeredVoters.toLocaleString()}`
-            : `${votes.toLocaleString()} votes · No roster`}
+            : `${votes.toLocaleString()} votes · ${emptyLabel}`}
         </p>
       </div>
     </div>

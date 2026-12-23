@@ -4,8 +4,11 @@ import { z } from "zod";
 import { writeAudit, clientIp } from "@/lib/audit";
 import { preflight, withCors } from "@/lib/cors";
 import { effectiveElectionStatus, publishedResultsLocked } from "@/lib/electionIntegrity";
+import { electionOffersRosterChoice } from "@/lib/eligibleVoterPolicy";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
+import { registeredVoterCount } from "@/lib/registeredVoters";
+import { cacheDel } from "@/lib/ttlCache";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -52,8 +55,12 @@ export async function GET(req: NextRequest, routeCtx: Ctx) {
       election: {
         ...election,
         status: effectiveElectionStatus(election.status, election.closesAt),
-        registeredVoters: election._count.eligibleVoters,
+        registeredVoters: await registeredVoterCount(
+          election,
+          election._count.eligibleVoters,
+        ),
         eligibleVoterCount: election._count.eligibleVoters,
+        offersRosterChoice: electionOffersRosterChoice(election),
       },
     }),
   );
@@ -63,6 +70,8 @@ const patchSchema = z.object({
   title: z.string().min(1).optional(),
   type: z.string().optional(),
   showLiveResultsToPublic: z.boolean().optional(),
+  /** false = all association students. ITCA, ECOMANSA and SoSHSA only. */
+  requiresEligibleVoters: z.boolean().optional(),
   /** Editable while draft; locked once the election is open or closed. */
   closesAt: z.string().datetime().nullable().optional(),
 });
@@ -120,6 +129,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     parsed.data.title !== undefined ||
     parsed.data.type !== undefined ||
     parsed.data.showLiveResultsToPublic !== undefined ||
+    parsed.data.requiresEligibleVoters !== undefined ||
     parsed.data.closesAt !== undefined;
   if (!editsDraftDetails) {
     return withCors(
@@ -139,6 +149,30 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       ),
     );
   }
+
+  const offersChoice = electionOffersRosterChoice({
+    type: parsed.data.type ?? before.type,
+    title: parsed.data.title ?? before.title,
+  });
+  if (parsed.data.requiresEligibleVoters === false && !offersChoice) {
+    return withCors(
+      req,
+      Response.json(
+        {
+          error: "This election always needs a voter roster.",
+          code: "roster_required",
+        },
+        { status: 400 },
+      ),
+    );
+  }
+  // Moving a draft to a union without the choice brings the roster rule back.
+  const requiresEligibleVoters =
+    parsed.data.type !== undefined &&
+    parsed.data.type !== before.type &&
+    !offersChoice
+      ? true
+      : parsed.data.requiresEligibleVoters;
 
   let closesAt: Date | null | undefined = undefined;
   if (parsed.data.closesAt !== undefined) {
@@ -165,6 +199,7 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       title: parsed.data.title,
       type: parsed.data.type,
       showLiveResultsToPublic: parsed.data.showLiveResultsToPublic,
+      requiresEligibleVoters,
       ...(closesAt !== undefined ? { closesAt } : {}),
     },
   });
@@ -178,6 +213,9 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     );
   }
 
+  cacheDel("app-data:");
+  cacheDel(`dashboard:${id}:`);
+
   await writeAudit({
     actorId: ctx.userId,
     actorUsername: ctx.session.username,
@@ -190,7 +228,10 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
     ip: clientIp(req.headers),
   });
 
-  const registeredVoters = await prisma.eligibleVoter.count({ where: { electionId: id } });
+  const registeredVoters = await registeredVoterCount(
+    election,
+    await prisma.eligibleVoter.count({ where: { electionId: id } }),
+  );
   return withCors(req, Response.json({ election: { ...election, registeredVoters } }));
 }
 

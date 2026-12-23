@@ -10,6 +10,7 @@ import {
   latestRelease,
   projectUserAppData,
 } from "@/lib/electionLogic";
+import { electionOpenToAssociation } from "@/lib/eligibleVoterPolicy";
 import {
   electionInScope,
   findScopedElection,
@@ -106,6 +107,7 @@ export async function GET(req: NextRequest) {
           resultsPublishedAt: full.resultsPublishedAt,
           resultsSnapshotHash: full.resultsSnapshotHash,
           closesAt: full.closesAt,
+          openToAssociation: electionOpenToAssociation(full),
         },
         scope: {
           isUniversityAdmin: ctx.isUniversityAdmin,

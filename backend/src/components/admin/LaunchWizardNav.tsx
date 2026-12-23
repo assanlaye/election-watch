@@ -23,6 +23,8 @@ type LaunchWizardNavProps = {
   canReach: (id: LaunchStepId) => boolean;
   isComplete: (id: LaunchStepId) => boolean;
   onSelect: (id: LaunchStepId) => void;
+  /** Replaces "Voter roster" when the election has a choice. */
+  firstStepLabel?: string;
 };
 
 function stepIndex(id: LaunchStepId) {
@@ -34,7 +36,11 @@ export function LaunchWizardNav({
   canReach,
   isComplete,
   onSelect,
+  firstStepLabel,
 }: LaunchWizardNavProps) {
+  const steps = LAUNCH_STEPS.map((s) =>
+    s.id === "roster" && firstStepLabel ? { ...s, label: firstStepLabel } : s,
+  );
   const currentIdx = stepIndex(step);
 
   return (
@@ -45,11 +51,11 @@ export function LaunchWizardNav({
         className="sticky top-6 hidden min-h-[360px] w-[232px] shrink-0 self-start border-r border-border pr-6 md:block"
       >
         <ol className="relative m-0 list-none p-0">
-          {LAUNCH_STEPS.map((s, i) => {
+          {steps.map((s, i) => {
             const active = s.id === step;
             const done = isComplete(s.id);
             const disabled = active || !canReach(s.id);
-            const isLast = i === LAUNCH_STEPS.length - 1;
+            const isLast = i === steps.length - 1;
 
             return (
               <li key={s.id} className="relative flex gap-3 pb-8 last:pb-0">
@@ -123,18 +129,18 @@ export function LaunchWizardNav({
       >
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-election-navy">
-            {LAUNCH_STEPS[currentIdx]?.label}
+            {steps[currentIdx]?.label}
           </p>
           <p className="text-xs tabular-nums text-muted-foreground">
-            Step {currentIdx + 1} of {LAUNCH_STEPS.length}
+            Step {currentIdx + 1} of {steps.length}
           </p>
         </div>
         <ol className="mt-3 flex items-center gap-0">
-          {LAUNCH_STEPS.map((s, i) => {
+          {steps.map((s, i) => {
             const active = s.id === step;
             const done = isComplete(s.id);
             const disabled = active || !canReach(s.id);
-            const isLast = i === LAUNCH_STEPS.length - 1;
+            const isLast = i === steps.length - 1;
 
             return (
               <li key={s.id} className="flex flex-1 items-center">

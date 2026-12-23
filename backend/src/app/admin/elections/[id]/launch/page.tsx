@@ -30,6 +30,7 @@ import {
   isLaunchStep,
   type LaunchStepId,
 } from "@/components/admin/LaunchWizardNav";
+import { VoterAccessChoice } from "@/components/admin/VoterAccessChoice";
 import { ResultsVisibilitySwitch, resultsVisibilityLabel } from "@/components/admin/ResultsVisibilitySwitch";
 import {
   Dialog,
@@ -61,10 +62,17 @@ type ElectionDetail = {
   closesAt: string | null;
   showLiveResultsToPublic?: boolean;
   requiresEligibleVoters: boolean;
+  registeredVoters?: number;
+  /** ITCA, ECOMANSA and SoSHSA: may be open to all their students. */
+  offersRosterChoice?: boolean;
   eligibleVoterCount?: number;
   _count?: { candidates: number; eligibleVoters: number };
   candidates?: CandidateRow[];
 };
+
+function openToAssociation(election: ElectionDetail | null) {
+  return Boolean(election?.offersRosterChoice) && !election?.requiresEligibleVoters;
+}
 
 type RosterState = {
   count: number;
@@ -165,6 +173,7 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [savingVisibility, setSavingVisibility] = useState(false);
+  const [savingAccess, setSavingAccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [closesLocal, setClosesLocal] = useState("");
@@ -205,7 +214,8 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
           elRes.election.candidates?.length ??
           elRes.election._count?.candidates ??
           0;
-        const rosterComplete = votersRes.count > 0;
+        const openToAll = openToAssociation(elRes.election);
+        const rosterComplete = openToAll || votersRes.count > 0;
         const detailsComplete =
           Boolean(elRes.election.closesAt) && fetchedCandidateCount > 0;
         const launchAvailable =
@@ -229,6 +239,8 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
                 ? "confirm"
                 : "roster";
         const saved = readSavedProgress(electionId);
+        // Nothing had to be uploaded, so make sure the admin sees the choice once.
+        const openingStep = openToAll && !saved ? "roster" : defaultStep;
         const restoredFurthest = Math.min(
           maximumReachable,
           Math.max(STEP_INDEX[defaultStep], saved?.furthestStep ?? 0),
@@ -236,7 +248,7 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
         const restoredStep = [initialStep, saved?.step].find(
           (candidate): candidate is Step =>
             isLaunchStep(candidate) && STEP_INDEX[candidate] <= restoredFurthest,
-        ) ?? defaultStep;
+        ) ?? openingStep;
 
         setStep(elRes.election.status === "draft" ? restoredStep : "review");
         setFurthestStep(
@@ -303,7 +315,10 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
     return [...summary.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [election?.candidates]);
 
-  const canAdvanceFromRoster = rosterCount > 0;
+  const openToAll = openToAssociation(election);
+  const voterCount = openToAll ? (election?.registeredVoters ?? 0) : rosterCount;
+  const voterCountLabel = openToAll ? "Registered voters" : "Eligible voters";
+  const canAdvanceFromRoster = !savingAccess && (openToAll || rosterCount > 0);
   const canAdvanceFromConfirm =
     Boolean(election?.closesAt) && candidateCount > 0;
   const canStart =
@@ -475,6 +490,35 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
     }
   }
 
+  async function saveVoterAccess(usesRoster: boolean) {
+    if (!isDraft || savingAccess || busy) return;
+    setSavingAccess(true);
+    setError(null);
+    try {
+      const { election: saved } = await api<{ election: ElectionDetail }>(
+        `/api/admin/elections/${electionId}`,
+        { method: "PATCH", json: { requiresEligibleVoters: usesRoster } },
+      );
+      setElection((current) =>
+        current?.id === saved.id
+          ? {
+              ...current,
+              requiresEligibleVoters: saved.requiresEligibleVoters,
+              registeredVoters: saved.registeredVoters,
+            }
+          : current,
+      );
+      // Later steps must be reviewed again for the new group of voters.
+      setFurthestStep(STEP_INDEX.roster);
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Could not save who can vote",
+      );
+    } finally {
+      setSavingAccess(false);
+    }
+  }
+
   async function saveResultsVisibility(showLive: boolean) {
     if (!isDraft || savingVisibility) return;
     setSavingVisibility(true);
@@ -517,6 +561,7 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
           status: "open",
           confirmation,
           expectedShowLiveResultsToPublic: Boolean(election.showLiveResultsToPublic),
+          expectedRequiresEligibleVoters: election.requiresEligibleVoters,
         },
       });
       clearSavedProgress(electionId);
@@ -599,6 +644,7 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
           canReach={canNavigateTo}
           isComplete={isStepCompleted}
           onSelect={setStep}
+          firstStepLabel={election.offersRosterChoice ? "Who can vote" : undefined}
         />
 
         <main className="min-w-0 max-w-3xl">
@@ -616,12 +662,42 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
               <StepHeading
                 number={1}
                 id="roster-step-title"
-                title="Add the eligible voter roster"
+                title={
+                  election.offersRosterChoice
+                    ? "Choose who can vote"
+                    : "Add the eligible voter roster"
+                }
               >
-                Upload an Excel file with columns <strong>Student Name</strong>{" "}
-                and <strong>MAT</strong> (8-digit mat numbers).
+                {openToAll ? (
+                  "You can change this until the election starts."
+                ) : (
+                  <>
+                    Upload an Excel file with columns{" "}
+                    <strong>Student Name</strong> and <strong>MAT</strong>{" "}
+                    (8-digit mat numbers).
+                  </>
+                )}
               </StepHeading>
 
+              {election.offersRosterChoice ? (
+                <div className="mt-7" aria-busy={savingAccess}>
+                  <VoterAccessChoice
+                    association={election.type || election.title}
+                    usesRoster={election.requiresEligibleVoters}
+                    disabled={!isDraft || savingAccess || busy}
+                    onChange={(usesRoster) => void saveVoterAccess(usesRoster)}
+                  />
+                </div>
+              ) : null}
+
+              {openToAll ? (
+                <div className="mt-5 flex items-center gap-2 border-y border-border py-4 text-election-navy">
+                  <Users size={18} strokeWidth={ICON_STROKE} />
+                  <p className="text-sm font-bold">
+                    {voterCount.toLocaleString()} registered so far
+                  </p>
+                </div>
+              ) : (
               <div className="mt-7 space-y-5">
                 <label
                   onDragOver={(event) => {
@@ -707,6 +783,7 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
                   </div>
                 )}
               </div>
+              )}
 
               <WizardFooter>
                 <span />
@@ -803,8 +880,9 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
                 id="review-step-title"
                 title="Review the election"
               >
-                Verify the schedule, voter roster, candidates, and results visibility before
-                continuing.
+                Verify the schedule,{" "}
+                {election.offersRosterChoice ? "who can vote" : "voter roster"},
+                candidates, and results visibility before continuing.
               </StepHeading>
 
               <dl className="mt-7 grid border-t border-border sm:grid-cols-2">
@@ -817,9 +895,19 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
                   label="Voting ends"
                   value={formatClosesAt(election.closesAt)}
                 />
+                {election.offersRosterChoice ? (
+                  <ReviewItem
+                    label="Who can vote"
+                    value={
+                      openToAll
+                        ? `All ${election.type || election.title} students`
+                        : "Students on the roster"
+                    }
+                  />
+                ) : null}
                 <ReviewItem
-                  label="Eligible voters"
-                  value={rosterCount.toLocaleString()}
+                  label={voterCountLabel}
+                  value={voterCount.toLocaleString()}
                 />
                 <ReviewItem label="Candidates" value={String(candidateCount)} />
               </dl>
@@ -875,8 +963,8 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
                   value={formatClosesAt(election.closesAt)}
                 />
                 <LaunchDetail
-                  label="Eligible voters"
-                  value={rosterCount.toLocaleString()}
+                  label={voterCountLabel}
+                  value={voterCount.toLocaleString()}
                 />
                 <LaunchDetail
                   label="Candidates"
@@ -948,9 +1036,13 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
               Start {launchConfirmationLabel}?
             </DialogTitle>
             <DialogDescription className="mx-auto mt-3 max-w-sm text-sm leading-relaxed">
-              Students on the roster will see this election and can vote until{" "}
-              {formatClosesAt(election.closesAt)}. Candidates, roster, and
-              schedule cannot be changed after you start.
+              {openToAll
+                ? `All ${election.type || election.title} students`
+                : "Students on the roster"}{" "}
+              will see this election and can vote until{" "}
+              {formatClosesAt(election.closesAt)}. Candidates,{" "}
+              {openToAll ? "who can vote" : "roster"}, and schedule cannot be
+              changed after you start.
               <span className="mt-2 block font-semibold">
                 {election.showLiveResultsToPublic
                   ? "Students will see unofficial counts as ballots are cast."
