@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
         organizationUnitId: unit?.id,
         status: "draft",
         showLiveResultsToPublic: parsed.data.showLiveResultsToPublic,
-        // A roster is required before opening, except that ITCA, ECOMANSA and
+        // A roster is required before opening, except that ECOMANSA and
         // SoSHSA start as open to all their students until the admin changes it.
         requiresEligibleVoters: !electionOffersRosterChoice({ type }),
         closesAt,

@@ -1,9 +1,9 @@
 /** Associations whose admins choose between all their students and a roster. */
-const ROSTER_CHOICE_TYPES = new Set(["ITCA", "ECOMANSA", "SOSHSA"]);
+const ROSTER_CHOICE_TYPES = new Set(["ECOMANSA", "SOSHSA"]);
 
 /**
  * True when "All association students" may be chosen for this election.
- * Never for UTGSU, which always needs a roster.
+ * Never for UTGSU or ITCA, which always need a roster.
  */
 export function electionOffersRosterChoice(election: {
   type?: string | null;

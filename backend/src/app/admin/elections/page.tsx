@@ -47,7 +47,7 @@ type Election = {
   candidateCount?: number;
   requiresEligibleVoters?: boolean;
   registeredVoters?: number;
-  /** ITCA, ECOMANSA and SoSHSA: may be open to all their students. */
+  /** ECOMANSA and SoSHSA: may be open to all their students. */
   offersRosterChoice?: boolean;
 };
 

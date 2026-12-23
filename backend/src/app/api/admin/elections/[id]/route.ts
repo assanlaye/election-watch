@@ -70,7 +70,7 @@ const patchSchema = z.object({
   title: z.string().min(1).optional(),
   type: z.string().optional(),
   showLiveResultsToPublic: z.boolean().optional(),
-  /** false = all association students. ITCA, ECOMANSA and SoSHSA only. */
+  /** false = all association students. ECOMANSA and SoSHSA only. */
   requiresEligibleVoters: z.boolean().optional(),
   /** Editable while draft; locked once the election is open or closed. */
   closesAt: z.string().datetime().nullable().optional(),
