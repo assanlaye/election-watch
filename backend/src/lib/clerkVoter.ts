@@ -1,4 +1,4 @@
-import { createClerkClient, verifyToken } from "@clerk/backend";
+import { createClerkClient, verifyToken, type User } from "@clerk/backend";
 import { NextRequest } from "next/server";
 
 import type { HomeAssociationCode } from "@/lib/homeAssociations";
@@ -58,6 +58,46 @@ function clerkApi() {
   return clerk;
 }
 
+export type UtgAccount = { email: string; home: AccountHome };
+
+/** Verified UTG address (primary preferred) and home association, or null. */
+function utgAccount(user: User): UtgAccount | null {
+  const verified = user.emailAddresses.filter(
+    (entry) =>
+      entry.verification?.status === "verified" &&
+      isUtgEmail(entry.emailAddress),
+  );
+  const primary =
+    verified.find((entry) => entry.id === user.primaryEmailAddressId) ??
+    verified[0];
+  if (!primary) return null;
+  return {
+    email: primary.emailAddress.trim().toLowerCase(),
+    home: accountHomeFromClerk(user),
+  };
+}
+
+/** Every student account with a verified UTG address. Throws if Clerk fails. */
+export async function listUtgAccounts(): Promise<UtgAccount[]> {
+  const client = clerkApi();
+  if (!client) throw new Error("Clerk is not configured on the server");
+  const limit = 500;
+  const accounts: UtgAccount[] = [];
+  for (let offset = 0; ; offset += limit) {
+    // Oldest first, so sign-ups during the listing cannot shift a page.
+    const { data } = await client.users.getUserList({
+      limit,
+      offset,
+      orderBy: "+created_at",
+    });
+    for (const user of data) {
+      const account = user.banned ? null : utgAccount(user);
+      if (account) accounts.push(account);
+    }
+    if (data.length < limit) return accounts;
+  }
+}
+
 /**
  * Verified @utg.edu.gm address on the Clerk user.
  * Prefers the primary address. Fails closed when Clerk lookup is unavailable
@@ -65,24 +105,11 @@ function clerkApi() {
  */
 export async function resolveVerifiedUtgAccount(
   identity: ClerkVoterIdentity,
-): Promise<{ email: string; home: AccountHome } | null> {
+): Promise<UtgAccount | null> {
   const client = clerkApi();
   if (!client) return null;
   try {
-    const user = await client.users.getUser(identity.userId);
-    const verified = user.emailAddresses.filter(
-      (entry) =>
-        entry.verification?.status === "verified" &&
-        isUtgEmail(entry.emailAddress),
-    );
-    const primary =
-      verified.find((entry) => entry.id === user.primaryEmailAddressId) ??
-      verified[0];
-    if (!primary) return null;
-    return {
-      email: primary.emailAddress.trim().toLowerCase(),
-      home: accountHomeFromClerk(user),
-    };
+    return utgAccount(await client.users.getUser(identity.userId));
   } catch {
     return null;
   }

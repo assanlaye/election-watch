@@ -8,6 +8,7 @@ import {
   electionConfirmationLabel,
   electionConfirmationMatches,
 } from "@/lib/electionIntegrity";
+import { announceElectionOpened } from "@/lib/electionOpened";
 import { requireElectionAccess } from "@/lib/orgAccess";
 import { notifyLiveResults } from "@/lib/livePublicResults";
 import { prisma } from "@/lib/prisma";
@@ -163,6 +164,11 @@ export async function PATCH(req: NextRequest, routeCtx: Ctx) {
       ),
     );
   }
+  // Only the request that moved draft to open gets here, so this runs once.
+  await announceElectionOpened(election, {
+    role: ctx.role,
+    username: ctx.session.username,
+  });
   cacheDel("app-data:");
   cacheDel(`results-stream:${id}`);
   notifyLiveResults(id);

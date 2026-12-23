@@ -522,7 +522,7 @@ function ElectionLaunchWorkspace({ electionId }: { electionId: string }) {
       clearSavedProgress(electionId);
       adminToast.success({
         title: "Election open",
-        description: "Students on the roster can vote now",
+        description: "Students can vote now and are being notified",
       });
       router.push("/admin/elections");
     } catch (startError) {
