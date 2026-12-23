@@ -107,6 +107,7 @@ type BallotStore = {
   setStation: (station: string, homeUnit: string) => void;
   setItcaProgram: (code: string) => void;
   loadEligibleElections: () => Promise<void>;
+  /** Record a choice and stay on the seat, so the voter can see it selected. */
   selectCandidate: (position: string, candidateId: string) => boolean;
   /** Record a choice and move to the next unfinished seat in one update. */
   selectAndAdvance: (
@@ -149,6 +150,9 @@ const initial = {
   phase: "ballot" as BallotPhase,
 };
 
+/** Account of the most recent hydrate; older reads for another account are dropped. */
+let hydratingAccount: string | null = null;
+
 export const useBallotStore = create<BallotStore>((set, get) => ({
   ...initial,
   cast: false,
@@ -159,7 +163,10 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
 
   hydrate: async (clerkHome?: string | null, clerkUserId?: string | null) => {
     bindBallotStorageAccount(clerkUserId);
-    const [cast, localHome, selections, draft, localProgram] =
+    const account = clerkUserId?.trim() || null;
+    hydratingAccount = account;
+    const castAtStart = get().cast;
+    const [storedCast, localHome, selections, draft, localProgram] =
       await Promise.all([
         getBallotCast(),
         getHomeUnit(),
@@ -177,7 +184,12 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       homeUnit = fromClerk;
     }
     const itcaProgram = normalizeItcaProgram(localProgram);
+    // A newer hydrate for another account owns the state now.
+    if (hydratingAccount !== account) return;
     const current = get();
+    // If the server check changed `cast` during these reads, it wins over the
+    // older stored value.
+    const cast = current.cast !== castAtStart ? current.cast : storedCast;
     // An active ballot owns its progress. A storage read can finish after
     // the student starts a new ballot from Home or moves to another position.
     const ballotInProgress =
@@ -373,7 +385,22 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   },
 
   selectCandidate: (position, candidateId) => {
-    return get().selectAndAdvance(position, candidateId, [position]);
+    const before = get();
+    if (before.cast || before.phase !== "ballot" || !before.electionId) {
+      return false;
+    }
+    const selections = Object.fromEntries(
+      Object.entries(before.selections).filter(([key]) => !positionsMatch(key, position)),
+    );
+    selections[position] = candidateId;
+    set({ selections });
+    void setBallotDraft({
+      selections,
+      positionIndex: before.positionIndex,
+    }).catch(() => {
+      // The in-memory ballot remains authoritative for this session.
+    });
+    return true;
   },
 
   selectAndAdvance: (position, candidateId, positions) => {

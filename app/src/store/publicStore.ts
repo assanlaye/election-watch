@@ -22,8 +22,10 @@ import {
 } from "@/lib/positions";
 import {
   getCachedAppData,
+  getDefaultHomeElection,
   getHomeUnit,
   setCachedAppData,
+  setDefaultHomeElection,
   setLastHomeElection,
 } from "@/lib/storage";
 
@@ -374,6 +376,8 @@ function cacheLooksValid(
 let refreshGeneration = 0;
 let refreshAbort: AbortController | null = null;
 let activeLiveElectionId: string | undefined;
+/** The election on screen came from the saved copy; refresh must still pick the default. */
+let defaultIsProvisional = false;
 
 function preserveStreamTotals(next: UserAppData, current: UserAppData) {
   if (
@@ -443,6 +447,32 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       hasResolvedDefaultYear: false,
     });
     void get().refresh();
+
+    // Show the saved copy of the usual election while that request runs.
+    const last = await getDefaultHomeElection();
+    if (!last) return;
+    const cached = await getCachedAppData(last.union, last.year);
+    // The network, or a manual choice, got there first.
+    if (get().hasResolvedDefaultYear) return;
+    if (!cacheLooksValid(cached, last.union, last.year)) return;
+    const data = mergeApiData(last.union, last.year, cached.data);
+    const closed = Date.parse(data.closesAt ?? "") <= Date.now();
+    defaultIsProvisional = true;
+    set({
+      selectedUnion: last.union,
+      selectedYear: last.year,
+      data: closed ? { ...data, votingOpen: false } : data,
+      yearsByUnion: {
+        ...SEED_YEARS_BY_UNION,
+        [last.union]: mergeYearLists(
+          SEED_YEARS_BY_UNION[last.union] ?? [],
+          [last.year],
+        ),
+      },
+      source: "cache",
+      cachedAt: cached.cachedAt,
+      hasResolvedDefaultYear: true,
+    });
   },
 
   setSelectedYear: (year) => {
@@ -452,6 +482,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
     // Never flash seed/dummy vote totals while the API loads — that caused
     // results to appear briefly then drop to zero when the real payload arrived.
     const cached = cachedSnapshotFor(union, year);
+    defaultIsProvisional = false;
     set({
       selectedYear: year,
       data: cached ?? emptySnapshot(year, union),
@@ -483,6 +514,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       allowed[0] ??
       "";
     const cached = year ? cachedSnapshotFor(union, year) : null;
+    defaultIsProvisional = false;
     set({
       selectedUnion: union,
       selectedYear: year,
@@ -520,7 +552,8 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
 
     let requestUnion = get().selectedUnion;
     let requestYear = get().selectedYear;
-    let resolvedDefault = get().hasResolvedDefaultYear;
+    let resolvedDefault = get().hasResolvedDefaultYear && !defaultIsProvisional;
+    let pickedDefault = false;
 
     // Cold start only — manual setSelectedUnion/year keeps hasResolvedDefaultYear.
     if (!resolvedDefault) {
@@ -530,6 +563,9 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       if (picked) {
         requestUnion = picked.union;
         requestYear = picked.year;
+        pickedDefault = true;
+      } else if (defaultIsProvisional && requestUnion && requestYear) {
+        // Catalog unreachable — stay on the saved election already on screen.
       } else {
         // Offline / empty catalog — still land on recent UTGSU seed years.
         requestUnion = "UTGSU";
@@ -556,7 +592,12 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
       requestYear = allowed[0] ?? "2026";
     }
 
+    // Never leave the saved election's data under a different union or year.
+    const keepData = matchesRequest(get().data, requestUnion, requestYear);
+    // Without a catalog the pick is still a guess, so the next refresh redoes it.
+    if (pickedDefault) defaultIsProvisional = false;
     set({
+      ...(keepData ? {} : { data: emptySnapshot(requestYear, requestUnion) }),
       electionCatalog: catalog,
       yearsByUnion,
       selectedUnion: requestUnion,
@@ -658,6 +699,7 @@ export const usePublicStore = create<PublicStore>((set, get) => ({
         rememberSnapshot(requestUnion, finalYear, merged);
         void setCachedAppData(requestUnion, finalYear, merged);
         void setLastHomeElection(requestUnion, finalYear);
+        if (pickedDefault) void setDefaultHomeElection(requestUnion, finalYear);
       }
       set({
         data: merged,

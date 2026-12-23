@@ -281,8 +281,17 @@ export type LastHomeElection = {
 };
 
 export async function getLastHomeElection(): Promise<LastHomeElection | null> {
+  return readHomeElection(STORAGE_KEYS.lastHomeElection);
+}
+
+/** Election Home opened on last time, used to paint before the network replies. */
+export async function getDefaultHomeElection(): Promise<LastHomeElection | null> {
+  return readHomeElection(STORAGE_KEYS.defaultHomeElection);
+}
+
+async function readHomeElection(key: string): Promise<LastHomeElection | null> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEYS.lastHomeElection);
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<LastHomeElection>;
     const union = typeof parsed.union === "string" ? parsed.union.trim() : "";
@@ -298,12 +307,27 @@ export async function setLastHomeElection(
   union: string,
   year: string,
 ): Promise<void> {
+  await writeHomeElection(STORAGE_KEYS.lastHomeElection, union, year);
+}
+
+export async function setDefaultHomeElection(
+  union: string,
+  year: string,
+): Promise<void> {
+  await writeHomeElection(STORAGE_KEYS.defaultHomeElection, union, year);
+}
+
+async function writeHomeElection(
+  key: string,
+  union: string,
+  year: string,
+): Promise<void> {
   const u = union.trim();
   const y = year.trim();
   if (!u || !y) return;
   try {
     await AsyncStorage.setItem(
-      STORAGE_KEYS.lastHomeElection,
+      key,
       JSON.stringify({ union: u, year: y }),
     );
   } catch {

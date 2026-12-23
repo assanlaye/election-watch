@@ -21,4 +21,6 @@ export const STORAGE_KEYS = {
   appDataCache: "election_watch_app_data_cache_v2",
   /** Last Home union/year that successfully loaded (avoids UTGSU flash). */
   lastHomeElection: "election_watch_last_home_election_v1",
+  /** Default election Home last resolved to (not one the student browsed to). */
+  defaultHomeElection: "election_watch_default_home_election_v1",
 } as const;

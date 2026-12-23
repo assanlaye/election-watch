@@ -193,7 +193,14 @@ export default function HomeScreen() {
       votingOpen === true && !awaitingElection,
     getToken,
   });
-  const canVoteSelected = eligibility.status === "eligible";
+  // Show the Vote/Voted button only once we know whether this voter has already
+  // cast in this election, so it never flashes active and then changes.
+  const castCheckKey = `${userId ?? ""}:${electionId ?? ""}`;
+  const [castCheckedFor, setCastCheckedFor] = useState<string | null>(null);
+  const canVoteSelected =
+    eligibility.status === "eligible" &&
+    ballotHydrated &&
+    castCheckedFor === castCheckKey;
 
   useFocusEffect(
     useCallback(() => {
@@ -266,8 +273,16 @@ export default function HomeScreen() {
   // One-vote rule follows the server: wipe unlocks Vote; a real ballot stays Voted.
   // Keep getToken out of effect deps — its identity churn was re-firing sync and
   // wiping mid-ballot drafts (progress jumping back to step 1 / ~8%).
-  const syncCast = useEffectEvent(async () => {
+  const syncCast = useEffectEvent(async (signal: AbortSignal) => {
     if (!isOnline || !electionId || !isSignedIn) return;
+    const checkKey = castCheckKey;
+    // Ignore a late reply for an election the student has switched away from.
+    const markChecked = () => {
+      if (!signal.aborted) setCastCheckedFor(checkKey);
+    };
+    // A stalled check must not hide Vote forever; the server still rejects
+    // a second ballot.
+    const fallback = setTimeout(markChecked, 8_000);
     try {
       const token = await getToken();
       await syncCastFromServer({
@@ -278,11 +293,16 @@ export default function HomeScreen() {
       });
     } catch {
       // Keep local state on failure.
+    } finally {
+      clearTimeout(fallback);
+      markChecked();
     }
   });
 
   useEffect(() => {
-    void syncCast();
+    const controller = new AbortController();
+    void syncCast(controller.signal);
+    return () => controller.abort();
   }, [isOnline, electionId, isSignedIn, voterKey, matNumber, syncCastFromServer]);
 
   const leaderboardPositions = useMemo(() => {

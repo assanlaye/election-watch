@@ -80,11 +80,13 @@ export function UserProfileButton() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    // Hydrating without an account would read "not voted" and overwrite the real state.
+    if (!user) return;
     const clerkHome = homeUnitFromClerkMetadata(
-      user?.unsafeMetadata as Record<string, unknown> | undefined,
+      user.unsafeMetadata as Record<string, unknown> | undefined,
     );
-    void hydrate(clerkHome, user?.id ?? null).then(() => {
-      if (user) void backfillHomeUnitToClerk(user);
+    void hydrate(clerkHome, user.id).then(() => {
+      void backfillHomeUnitToClerk(user);
     });
   }, [hydrate, user]);
   const [uploading, setUploading] = useState(false);
