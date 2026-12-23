@@ -8,6 +8,7 @@ import {
 } from "../../../shared/positions";
 import {
   ASSOCIATION_PARTIES,
+  ECOMANSA_PARTIES,
   INDEPENDENT_PARTY,
   ITCA_DEFAULT_PARTIES,
   UTGSU_PARTIES,
@@ -105,7 +106,7 @@ const ASSOCIATION_CONFIGS: Record<string, AssociationConfig> = {
   ECOMANSA: {
     code: "ECOMANSA",
     allowedFaculty: ECOMANSA_ALLOWED_FACULTY,
-    parties: ASSOCIATION_PARTIES,
+    parties: ECOMANSA_PARTIES,
     excludedPositions: ASSOCIATION_EXCLUDED_POSITIONS,
     extraPositions: ASSOCIATION_EXTRA_POSITIONS,
     facultyMatches: isSbpaFacultyName,
@@ -234,7 +235,7 @@ export function partiesForElection(election: ElectionRef): string[] {
   if (!code) return [];
   if (isUtgsuElection(election)) return [...UTGSU_PARTIES];
   const config = associationConfigFor(election);
-  // Non-UTGSU uses association config parties (ITCA: Dynamic/IE; others: Red/Blue).
+  // Non-UTGSU uses association config parties (ITCA: Dynamic/IE; ECOMANSA: Competences/Salvation; others: Red/Blue).
   return config ? [...config.parties] : [...ASSOCIATION_PARTIES];
 }
 

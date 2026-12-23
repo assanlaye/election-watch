@@ -573,6 +573,7 @@ function AdminResultsPageInner() {
     const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     const preferred = [
       ["Team Dynamic", "Innovation and Excellence"],
+      ["Team Competences", "Team Salvation"],
       ["Team Red", "Team Blue"],
       ["Alliance", "Coalition"],
     ] as const;

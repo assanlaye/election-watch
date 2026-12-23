@@ -174,7 +174,8 @@ export async function POST(req: NextRequest) {
             location: type,
           },
         },
-        // SU → Alliance/Coalition; ITCA → Dynamic/IE; other associations → Red/Blue.
+        // SU → Alliance/Coalition; ITCA → Dynamic/IE;
+        // ECOMANSA → Competences/Salvation; SoSHSA → Red/Blue.
         partyCamps: {
           create: defaultCamps.map((camp) => ({
             name: camp.name,

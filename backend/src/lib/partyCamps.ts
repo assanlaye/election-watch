@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import {
   INDEPENDENT_PARTY,
+  isEcomansaElection,
   isForeignPartyCamp,
   isIndependentParty,
   isUtgsuElection,
@@ -36,6 +37,8 @@ const CAMP_META: Record<
   },
   "Team Red": { shortName: "RED", color: "#d50000" },
   "Team Blue": { shortName: "BLUE", color: "#1565c0" },
+  "Team Competences": { shortName: "COMPETENCES", color: "#d50000" },
+  "Team Salvation": { shortName: "SALVATION", color: "#6a1b9a" },
   "Team Dynamic": { shortName: "DYNAMIC", color: "#d50000" },
   "Innovation and Excellence": {
     shortName: "IE",
@@ -46,7 +49,7 @@ const CAMP_META: Record<
 /**
  * Default camps for a new election.
  * UTGSU → Alliance/Coalition. ITCA → Team Dynamic / Innovation and Excellence.
- * Other associations → Team Red / Team Blue.
+ * ECOMANSA → Team Competences / Team Salvation. Others → Team Red / Team Blue.
  */
 export function defaultCampsForElectionType(
   election: ElectionRef,
@@ -140,6 +143,7 @@ export async function ensureAndListPartyCamps(
       id: true,
       type: true,
       title: true,
+      status: true,
       partyCamps: {
         orderBy: { name: "asc" },
         select: campListSelect,
@@ -158,7 +162,11 @@ export async function ensureAndListPartyCamps(
   const kept = election.partyCamps.filter(
     (c) => !isForeignPartyCamp(election, c.name),
   );
-  const missing = missingDefaultCamps(election, kept);
+  // ECOMANSA's defaults changed, so an election that already started keeps the
+  // parties it was held with.
+  const keepsOwnCamps =
+    isEcomansaElection(election) && election.status !== "draft" && kept.length > 0;
+  const missing = keepsOwnCamps ? [] : missingDefaultCamps(election, kept);
   const rows = missing.length
     ? await (async () => {
         await prisma.partyCamp.createMany({

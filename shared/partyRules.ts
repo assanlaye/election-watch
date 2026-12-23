@@ -1,5 +1,8 @@
-/** Shared camp slate for non-ITCA associations (ECOMANSA / SoSHSA). */
+/** Default camps for SoSHSA and any association without its own slate. */
 export const ASSOCIATION_PARTIES = ["Team Red", "Team Blue"] as const;
+
+/** ECOMANSA default camps. */
+export const ECOMANSA_PARTIES = ["Team Competences", "Team Salvation"] as const;
 
 /** ITCA default camps. */
 export const ITCA_DEFAULT_PARTIES = [
@@ -13,12 +16,15 @@ export const INDEPENDENT_PARTY = "Independent";
 
 export const TEAM_RED = "#d50000";
 export const TEAM_BLUE = "#1565c0";
+export const TEAM_PURPLE = "#6a1b9a";
 
 export const PARTY_COLOR_BY_NAME: Record<string, string> = {
   Alliance: TEAM_RED,
   Coalition: TEAM_BLUE,
   "Team Red": TEAM_RED,
   "Team Blue": TEAM_BLUE,
+  "Team Competences": TEAM_RED,
+  "Team Salvation": TEAM_PURPLE,
   "Team Dynamic": TEAM_RED,
   DYNAMIC: TEAM_RED,
   Dynamic: TEAM_RED,

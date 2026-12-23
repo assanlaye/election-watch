@@ -1583,7 +1583,12 @@ export default function ResultsScreen() {
         ? ([["Alliance", "Coalition"]] as const)
         : union === "ITCA"
           ? ([["Team Dynamic", "Innovation and Excellence"]] as const)
-          : ([["Team Red", "Team Blue"]] as const);
+          : union === "ECOMANSA"
+            ? ([
+                ["Team Competences", "Team Salvation"],
+                ["Team Red", "Team Blue"],
+              ] as const)
+            : ([["Team Red", "Team Blue"]] as const);
     for (const [a, b] of preferred) {
       if (counts.has(a) && counts.has(b)) {
         return {
@@ -1599,13 +1604,17 @@ export default function ResultsScreen() {
         ? "Alliance"
         : union === "ITCA"
           ? "Team Dynamic"
-          : "Team Red";
+          : union === "ECOMANSA"
+            ? "Team Competences"
+            : "Team Red";
     const fallbackRight =
       union === "UTGSU"
         ? "Coalition"
         : union === "ITCA"
           ? "Innovation and Excellence"
-          : "Team Blue";
+          : union === "ECOMANSA"
+            ? "Team Salvation"
+            : "Team Blue";
     const left = ranked[0]?.[0] || fallbackLeft;
     const right = ranked[1]?.[0] || fallbackRight;
     return {
