@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ICON_STROKE } from "@/constants/icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,7 +18,6 @@ import type { Candidate } from "@/data/types";
 type Props = {
   candidate: Candidate;
   onVote?: () => void;
-  votePending?: boolean;
   voteLocked: boolean;
   selected: boolean;
   animateSelection: boolean;
@@ -38,7 +37,6 @@ const checkEntrance = FadeIn.duration(150);
 export function VoteCandidateCard({
   candidate,
   onVote,
-  votePending = false,
   voteLocked,
   selected,
   animateSelection,
@@ -159,7 +157,6 @@ export function VoteCandidateCard({
             accessibilityHint={selected && !voteLocked ? "Continues through the ballot" : undefined}
             accessibilityState={{
               disabled: !onVote || voteLocked,
-              busy: votePending,
               selected,
             }}
             style={[
@@ -201,8 +198,6 @@ export function VoteCandidateCard({
                 <Animated.View entering={entrance}>
                   <Check size={16} color="#ffffff" strokeWidth={ICON_STROKE} />
                 </Animated.View>
-              ) : votePending ? (
-                <ActivityIndicator size="small" color={BrandColors.electionNavy} />
               ) : (
                 <Circle size={16} color="#0f1729" strokeWidth={ICON_STROKE} />
               )}

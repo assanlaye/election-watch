@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
-  Platform,
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   Share,
@@ -10,7 +12,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { ICON_STROKE } from "@/constants/icons";
 import { useAuth, useUser } from "@clerk/expo";
 import { useRouter } from "expo-router";
@@ -56,7 +57,8 @@ export default function VoteBallotScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useThemeColors();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const [reduceMotion, setReduceMotion] = useState(false);
   const isOnline = useIsOnline();
   const { userId, getToken } = useAuth();
   const { user } = useUser();
@@ -70,7 +72,6 @@ export default function VoteBallotScreen() {
   const positionIndex = useBallotStore((s) => s.positionIndex);
   const phase = useBallotStore((s) => s.phase);
   const cast = useBallotStore((s) => s.cast);
-  const savingSelection = useBallotStore((s) => s.savingSelection);
   const submitting = useBallotStore((s) => s.submitting);
   const submitError = useBallotStore((s) => s.submitError);
   const setPositionIndex = useBallotStore((s) => s.setPositionIndex);
@@ -101,7 +102,6 @@ export default function VoteBallotScreen() {
     getToken,
   });
   const canVote = eligibility.status === "eligible";
-  const checkingEligibility = eligibility.status === "checking";
   const candidates: Candidate[] = useMemo(
     () =>
       (ballotData?.candidates ?? []).filter((c) =>
@@ -154,6 +154,20 @@ export default function VoteBallotScreen() {
     }
   }, [cast, phase]);
 
+  useEffect(() => {
+    let listening = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (listening) setReduceMotion(enabled);
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    return () => {
+      listening = false;
+      sub.remove();
+    };
+  }, []);
+
   // Use the positions that actually exist on candidates (DB labels), not only
   // the hardcoded POSITIONS spelling — e.g. "Logistic" vs "Logistics".
   const { ballotPositions, candidatesByPosition } = useMemo(() => {
@@ -179,7 +193,7 @@ export default function VoteBallotScreen() {
     return { ballotPositions, candidatesByPosition };
   }, [candidates]);
 
-  const { cancelSelection, feedback, progress, reduceMotion, selectCandidate, selectionError } =
+  const { cancelSelection, selectCandidate, selectionError } =
     useBallotSelection({
       canSelect: canVote && isOnline && !cast && phase === "ballot",
       electionId,
@@ -189,11 +203,10 @@ export default function VoteBallotScreen() {
 
   // One-shot recover from a remount that snapped to step 1 while draft
   // selections still exist. Skip while a vote tap is in flight so recover
-  // cannot cancel the in-progress advance to the next seat.
+  // cannot race the advance to the next seat.
   const allowSnapRecoverRef = useRef(true);
   useEffect(() => {
     if (phase !== "ballot" || cast || ballotPositions.length < 2) return;
-    if (feedback) return;
     if (positionIndex > 0) {
       allowSnapRecoverRef.current = false;
       return;
@@ -215,7 +228,6 @@ export default function VoteBallotScreen() {
   }, [
     ballotPositions,
     cast,
-    feedback,
     phase,
     positionIndex,
     selections,
@@ -893,10 +905,7 @@ export default function VoteBallotScreen() {
   const renderBallot = (index: number) => {
     const position = ballotPositions[index];
     const positionCandidates = candidatesByPosition.get(position) ?? [];
-    const activeFeedback = index === positionIndex ? feedback : null;
-    const selectedId = activeFeedback && !activeFeedback.announcement
-      ? activeFeedback.previousCandidateId
-      : getSelectionForPosition(selections, position);
+    const selectedId = getSelectionForPosition(selections, position);
     const fillBallot = positionCandidates.length <= 2;
     const cardHeight = positionCandidates.length === 1
       ? 340
@@ -941,12 +950,11 @@ export default function VoteBallotScreen() {
               fill={fillBallot}
               onVote={canVote && isOnline ? () => {
                 allowSnapRecoverRef.current = false;
-                void selectCandidate(candidate);
+                selectCandidate(candidate);
               } : undefined}
-              votePending={checkingEligibility}
               selected={selectedId === candidate.id}
-              voteLocked={savingSelection || Boolean(activeFeedback)}
-              animateSelection={Boolean(activeFeedback?.announcement) && activeFeedback?.candidateId === candidate.id}
+              voteLocked={false}
+              animateSelection={selectedId === candidate.id}
               reduceMotion={reduceMotion}
               onView={() => {
                 cancelSelection();
@@ -959,61 +967,71 @@ export default function VoteBallotScreen() {
     );
   };
 
-  const activePanel = reviewActive ? "review" : positionIndex;
-  const previewPanel = reduceMotion ? undefined : feedback?.destination;
-  const panels: (number | "review")[] = previewPanel !== undefined && previewPanel !== activePanel
-    ? [activePanel, previewPanel]
-    : [activePanel];
+  const paneKey = reviewActive ? "review" : `seat-${positionIndex}`;
 
   return (
     <View style={{ flex: 1, overflow: "hidden", backgroundColor: colors.background }}>
-      {panels.map((panel) => (
-        <BallotPane
-          key={panel}
-          placement={panel !== activePanel ? "incoming" : panels.length > 1 ? "outgoing" : "center"}
-          progress={progress}
-          backgroundColor={colors.background}
-        >
-          {panel === "review" ? renderReview() : renderBallot(panel)}
-        </BallotPane>
-      ))}
-      {Platform.OS === "web" ? (
-        <AppText accessibilityLiveRegion="polite" style={ballotStyles.announcement}>
-          {feedback?.announcement ?? ""}
-        </AppText>
-      ) : null}
+      <BallotSlide
+        paneKey={paneKey}
+        width={windowWidth}
+        reduceMotion={reduceMotion}
+      >
+        {reviewActive ? renderReview() : renderBallot(positionIndex)}
+      </BallotSlide>
     </View>
   );
 }
 
-function BallotPane({
-  placement,
-  progress,
-  backgroundColor,
+/** Decorative only. The store already moved to this seat before the slide starts. */
+function BallotSlide({
+  paneKey,
+  width,
+  reduceMotion,
   children,
 }: {
-  placement: "incoming" | "outgoing" | "center";
-  progress: SharedValue<number>;
-  backgroundColor: string;
+  paneKey: string;
+  width: number;
+  reduceMotion: boolean;
   children: ReactNode;
 }) {
-  const preview = placement === "incoming";
-  const slide = useAnimatedStyle(() => {
-    if (placement === "center") return { transform: [{ translateX: "0%" }] };
-    const offset = placement === "incoming" ? 1 : 0;
-    return { transform: [{ translateX: `${100 * (offset - progress.get())}%` }] };
-  }, [placement, progress]);
+  const translateX = useRef(new Animated.Value(0)).current;
+  const previousKey = useRef(paneKey);
+
+  useEffect(() => {
+    if (previousKey.current === paneKey) return;
+    const goingBack =
+      previousKey.current !== "review" &&
+      paneKey !== "review" &&
+      Number(paneKey.replace("seat-", "")) <
+        Number(previousKey.current.replace("seat-", ""));
+    previousKey.current = paneKey;
+
+    if (reduceMotion || width <= 0) {
+      translateX.setValue(0);
+      return;
+    }
+
+    const distance = Math.min(Math.round(width * 0.22), 88);
+    translateX.setValue(goingBack ? -distance : distance);
+    const animation = Animated.timing(translateX, {
+      toValue: 0,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    const failsafe = setTimeout(() => translateX.setValue(0), 400);
+    return () => {
+      animation.stop();
+      clearTimeout(failsafe);
+      translateX.setValue(0);
+    };
+  }, [paneKey, reduceMotion, translateX, width]);
 
   return (
     <Animated.View
-      ref={Platform.OS === "web" ? (node: unknown) => {
-        if (node instanceof HTMLElement) node.inert = preview;
-      } : undefined}
-      aria-hidden={preview}
-      accessibilityElementsHidden={preview}
-      importantForAccessibility={preview ? "no-hide-descendants" : "auto"}
-      pointerEvents={preview ? "none" : "auto"}
-      style={[StyleSheet.absoluteFill, { backgroundColor }, slide]}
+      pointerEvents="auto"
+      style={{ flex: 1, transform: [{ translateX }] }}
     >
       {children}
     </Animated.View>
@@ -1025,12 +1043,6 @@ const ballotStyles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 8,
     fontSize: 13,
-  },
-  announcement: {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    overflow: "hidden",
   },
 });
 

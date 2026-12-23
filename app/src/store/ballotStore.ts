@@ -107,7 +107,13 @@ type BallotStore = {
   setStation: (station: string, homeUnit: string) => void;
   setItcaProgram: (code: string) => void;
   loadEligibleElections: () => Promise<void>;
-  selectCandidate: (position: string, candidateId: string) => Promise<boolean>;
+  selectCandidate: (position: string, candidateId: string) => boolean;
+  /** Record a choice and move to the next unfinished seat in one update. */
+  selectAndAdvance: (
+    position: string,
+    candidateId: string,
+    positions: string[],
+  ) => boolean;
   setPositionIndex: (index: number) => void;
   goReview: () => void;
   backToBallot: () => void;
@@ -174,6 +180,20 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const current = get();
     // An active ballot owns its progress. A storage read can finish after
     // the student starts a new ballot from Home or moves to another position.
+    const ballotInProgress =
+      Boolean(current.electionId) &&
+      !cast &&
+      (current.positionIndex > 0 || Object.keys(current.selections).length > 0);
+    if (ballotInProgress) {
+      set({
+        cast,
+        homeUnitCode: homeUnit,
+        pollingStation: homeUnit,
+        itcaProgram,
+        hydrated: true,
+      });
+      return;
+    }
     const savedDraft = current.electionId ? null : draft;
     const receiptSelections = Object.keys(selections).length > 0
       ? selections
@@ -352,9 +372,13 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     }
   },
 
-  selectCandidate: async (position, candidateId) => {
+  selectCandidate: (position, candidateId) => {
+    return get().selectAndAdvance(position, candidateId, [position]);
+  },
+
+  selectAndAdvance: (position, candidateId, positions) => {
     const before = get();
-    if (before.cast || before.savingSelection || before.phase !== "ballot" || !before.electionId) {
+    if (before.cast || before.phase !== "ballot" || !before.electionId) {
       return false;
     }
 
@@ -362,32 +386,31 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       Object.entries(before.selections).filter(([key]) => !positionsMatch(key, position)),
     );
     selections[position] = candidateId;
-    // Keep the choice in memory immediately so a slow/failed disk write cannot
-    // freeze the ballot on the current seat.
-    set({ selections, savingSelection: true });
-    try {
-      let saveTimeout: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        setBallotDraft({ selections, positionIndex: before.positionIndex }),
-        new Promise<never>((_, reject) => {
-          saveTimeout = setTimeout(() => reject(new Error("Saving selection timed out.")), 4000);
-        }),
-      ]);
-      if (saveTimeout) clearTimeout(saveTimeout);
-    } catch {
-      // Draft persistence is best-effort; the in-memory ballot still advances.
-    } finally {
-      set({ savingSelection: false });
+
+    const allChosen =
+      positions.length > 0 &&
+      positions.every((seat) => getSelectionForPosition(selections, seat));
+    const nextOpen = positions.findIndex(
+      (seat, index) =>
+        index > before.positionIndex && !getSelectionForPosition(selections, seat),
+    );
+
+    let positionIndex = before.positionIndex;
+    let phase: BallotPhase = "ballot";
+    if (allChosen) {
+      phase = "review";
+    } else if (nextOpen >= 0) {
+      positionIndex = nextOpen;
+    } else if (before.positionIndex + 1 < positions.length) {
+      positionIndex = before.positionIndex + 1;
     }
 
-    const current = get();
-    return (
-      !current.cast &&
-      current.phase === "ballot" &&
-      current.electionId === before.electionId &&
-      current.positionIndex === before.positionIndex &&
-      getSelectionForPosition(current.selections, position) === candidateId
-    );
+    // One in-memory update. Disk persistence must never gate the next seat.
+    set({ selections, positionIndex, phase, savingSelection: false });
+    void setBallotDraft({ selections, positionIndex }).catch(() => {
+      // The in-memory ballot remains authoritative for this session.
+    });
+    return true;
   },
 
   setSelections: (selections) =>
