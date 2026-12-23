@@ -13,6 +13,10 @@ import { useThemeColors } from "@/hooks/useThemeColors";
 import { onRequestNotificationPrompt } from "@/lib/notificationPromptBus";
 import { registerForPushNotifications } from "@/lib/push";
 import {
+  dropHeldVoteNotification,
+  sendHeldVoteNotification,
+} from "@/lib/voteNotification";
+import {
   enableWebPushAlerts,
   getWebPushStatus,
   isWebPushSupported,
@@ -59,6 +63,7 @@ export function NotificationEnablePrompt() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorHint, setErrorHint] = useState<string | null>(null);
+  const [afterVote, setAfterVote] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" && Platform.OS === "web") return;
@@ -85,6 +90,7 @@ export function NotificationEnablePrompt() {
         }
         if (!cancelled) {
           if (Platform.OS === "web") prepareWebPushAlerts();
+          if (opts?.force) setAfterVote(true);
           setVisible(true);
         }
       } catch {
@@ -113,6 +119,8 @@ export function NotificationEnablePrompt() {
 
   const dismiss = async () => {
     setVisible(false);
+    setAfterVote(false);
+    dropHeldVoteNotification();
     try {
       await AsyncStorage.setItem(
         STORAGE_KEYS.notificationPromptDismissed,
@@ -129,8 +137,11 @@ export function NotificationEnablePrompt() {
     setErrorHint(null);
     const result = await enableNotifications();
     setBusy(false);
+    // Permission alone is enough here, even if push registration failed.
+    void sendHeldVoteNotification().catch(() => undefined);
     if (result.ok) {
       setVisible(false);
+      setAfterVote(false);
       setErrorHint(null);
       try {
         await AsyncStorage.removeItem(STORAGE_KEYS.notificationPromptDismissed);
@@ -173,7 +184,10 @@ export function NotificationEnablePrompt() {
             Turn on notifications?
           </AppText>
           <AppText className="text-xs" style={{ color: colors.mutedForeground }}>
-            {errorHint || "Get official election alerts"}
+            {errorHint ||
+              (afterVote
+                ? "Get confirmation that your vote was recorded"
+                : "Get official election alerts")}
           </AppText>
         </View>
         <Pressable

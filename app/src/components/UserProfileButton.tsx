@@ -164,7 +164,9 @@ export function UserProfileButton() {
       void (async () => {
         await signOut();
         useBallotStore.getState().reset();
-        router.replace("/sign-in");
+        // The next student on this device must choose their own association.
+        await useBallotStore.getState().clearAssociation();
+        router.replace({ pathname: "/vote", params: { purpose: "setup" } });
       })();
     });
   };

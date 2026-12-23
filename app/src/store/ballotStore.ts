@@ -11,6 +11,7 @@ import {
   type EligibleElection,
 } from "@/lib/api";
 import { canCastForElectionType } from "@/lib/electionAccess";
+import { resolveHomeUnit } from "@/lib/homeUnit";
 import { getIsOnline } from "@/lib/network";
 import { positionsMatch } from "@/lib/positions";
 import { syncPushHomeUnit } from "@/lib/push";
@@ -19,15 +20,14 @@ import {
   clearBallotCast,
   clearBallotDraft,
   clearCastFlags,
+  clearHomeUnit,
   getBallotCast,
   getBallotDraft,
   getBallotSelections,
-  getHomeUnit,
   getItcaProgram,
   setBallotCast,
   setBallotDraft,
   setBallotSelections,
-  setHomeUnit as persistHomeUnit,
   setItcaProgram as persistItcaProgram,
 } from "@/lib/storage";
 import { notifyVoteRecorded } from "@/lib/voteNotification";
@@ -105,6 +105,8 @@ type BallotStore = {
   startBallot: (electionId: string, electionType: string) => boolean;
   setTargetElectionType: (type: string | null) => void;
   setStation: (station: string, homeUnit: string) => void;
+  /** Sign-out: the next student must choose their own association. */
+  clearAssociation: () => Promise<void>;
   setItcaProgram: (code: string) => void;
   loadEligibleElections: () => Promise<void>;
   /** Record a choice and stay on the seat, so the voter can see it selected. */
@@ -166,23 +168,15 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
     const account = clerkUserId?.trim() || null;
     hydratingAccount = account;
     const castAtStart = get().cast;
-    const [storedCast, localHome, selections, draft, localProgram] =
-      await Promise.all([
-        getBallotCast(),
-        getHomeUnit(),
-        getBallotSelections(),
-        get().electionId ? null : getBallotDraft(),
-        getItcaProgram(),
-      ]);
-    let homeUnit = localHome?.trim() ? localHome.trim().toUpperCase() : null;
-    const fromClerk = clerkHome?.trim()
-      ? clerkHome.trim().toUpperCase()
-      : null;
-    // Returning users: restore association from Clerk when device cache is empty.
-    if (!homeUnit && fromClerk) {
-      await persistHomeUnit(fromClerk);
-      homeUnit = fromClerk;
-    }
+    const [storedCast, resolvedHome, selections, draft] = await Promise.all([
+      getBallotCast(),
+      resolveHomeUnit({ userId: account, clerkHome }),
+      getBallotSelections(),
+      get().electionId ? null : getBallotDraft(),
+    ]);
+    const homeUnit = resolvedHome?.toUpperCase() ?? null;
+    // Read after the association: another student's program is cleared with it.
+    const localProgram = homeUnit ? await getItcaProgram() : null;
     const itcaProgram = normalizeItcaProgram(localProgram);
     // A newer hydrate for another account owns the state now.
     if (hydratingAccount !== account) return;
@@ -269,7 +263,6 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
   },
 
   setStation: (station, homeUnit) => {
-    void persistHomeUnit(homeUnit);
     void syncPushHomeUnit(homeUnit);
     void syncWebPushHomeUnit(homeUnit);
     void clearBallotDraft().catch(() => {});
@@ -283,6 +276,11 @@ export const useBallotStore = create<BallotStore>((set, get) => ({
       phase: "ballot",
       submitError: null,
     });
+  },
+
+  clearAssociation: async () => {
+    await clearHomeUnit();
+    set({ homeUnitCode: null, pollingStation: null, itcaProgram: null });
   },
 
   setItcaProgram: (code) => {

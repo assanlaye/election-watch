@@ -304,7 +304,8 @@ Opens at [http://localhost:3000](http://localhost:3000). Waitlist needs `DATABAS
 | `IEC_CHAIRMAN_USERNAME` | Backend | Chairman username for seed |
 | `IEC_CHAIRMAN_PASSWORD` | Backend | Chairman password for seed |
 | `IEC_PROVISION_*` | Backend | Create or rotate one officer account |
-| `RESEND_API_KEY` | Web | Waitlist notification email |
+| `RESEND_API_KEY` | Backend, Web | "You voted" email (backend); waitlist notification email (web) |
+| `EMAIL_FROM` | Backend | Verified Resend sender for the "You voted" email |
 | `R2_*` | Web | Android APK storage for `/download` |
 
 Native builds need the public API URL at start or EAS build time. Keep production secrets out of the repository.

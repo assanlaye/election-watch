@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Platform, Pressable, View } from "react-native";
+import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BellRing } from "lucide-react-native";
@@ -8,6 +10,7 @@ import { AppText } from "@/components/AppText";
 import { UserProfileButton } from "@/components/UserProfileButton";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { useAnnouncementReadStore } from "@/store/announcementReadStore";
 
 /**
  * Facebook-style top chrome:
@@ -25,7 +28,21 @@ export function AppHeader() {
   const {
     data: { announcements },
   } = usePublicAppData();
-  const count = announcements.length;
+  const { userId } = useAuth();
+  const readAccountId = useAnnouncementReadStore((s) => s.accountId);
+  const seenIds = useAnnouncementReadStore((s) => s.seenIds);
+  const loadSeen = useAnnouncementReadStore((s) => s.load);
+
+  useEffect(() => {
+    if (userId) void loadSeen(userId);
+  }, [loadSeen, userId]);
+
+  // Only unseen announcements count. Stay blank until this account's saved
+  // list has loaded, so seen ones never flash back.
+  const count =
+    userId && readAccountId === userId
+      ? announcements.filter((item) => !seenIds.has(item.id)).length
+      : 0;
 
   // One inset only. Web falls back to CSS env when the JS inset is still 0.
   const paddingTop =
@@ -89,7 +106,9 @@ export function AppHeader() {
           }}
         >
           <Pressable
-            accessibilityLabel="Announcements"
+            accessibilityLabel={
+              count > 0 ? `Announcements, ${count} new` : "Announcements"
+            }
             onPress={() => router.push("/announcements")}
             style={{
               height: 40,

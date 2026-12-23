@@ -1,5 +1,6 @@
-import { useMemo } from "react";
-import { ScrollView, View } from "react-native";
+import { useCallback, useMemo } from "react";
+import { AppState, ScrollView, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { AlertCircle, Award, Info } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
@@ -12,6 +13,7 @@ import type { Announcement } from "@/data/types";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { useAnnouncementReadStore } from "@/store/announcementReadStore";
 
 const typeConfig = {
   urgent: {
@@ -132,6 +134,25 @@ export default function AnnouncementsScreen() {
         (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
       ),
     [announcements],
+  );
+
+  const readAccountId = useAnnouncementReadStore((s) => s.accountId);
+  const markSeen = useAnnouncementReadStore((s) => s.markSeen);
+
+  // Seen means shown on this open screen with the app in front. This also runs
+  // for announcements that arrive while the list is open.
+  useFocusEffect(
+    useCallback(() => {
+      if (awaitingElection || !readAccountId) return;
+      const markShown = () => {
+        if (AppState.currentState === "active") {
+          markSeen(sorted.map((item) => item.id));
+        }
+      };
+      markShown();
+      const sub = AppState.addEventListener("change", markShown);
+      return () => sub.remove();
+    }, [awaitingElection, markSeen, readAccountId, sorted]),
   );
 
   return (

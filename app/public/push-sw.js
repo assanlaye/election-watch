@@ -63,11 +63,12 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || { type: "announcement" };
-  const targetUrl = "/announcements";
+  const isVote = data.type === "vote-recorded";
+  const targetUrl = isVote ? "/home" : "/announcements";
 
   event.waitUntil(
     (async () => {
-      await notifyClients(data);
+      if (!isVote) await notifyClients(data);
 
       const allClients = await self.clients.matchAll({
         type: "window",
@@ -77,12 +78,14 @@ self.addEventListener("notificationclick", (event) => {
       for (const client of allClients) {
         if ("focus" in client) {
           await client.focus();
-          client.postMessage({
-            type: "announcement-push",
-            id: data.id,
-            electionId: data.electionId,
-            open: true,
-          });
+          if (!isVote) {
+            client.postMessage({
+              type: "announcement-push",
+              id: data.id,
+              electionId: data.electionId,
+              open: true,
+            });
+          }
           if ("navigate" in client) {
             try {
               await client.navigate(targetUrl);

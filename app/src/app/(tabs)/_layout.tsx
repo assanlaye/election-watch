@@ -5,12 +5,13 @@ import {
   View,
 } from "react-native";
 import { Tabs, usePathname, useRouter } from "expo-router";
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { BrandColors } from "@/constants/themeColors";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { streamLiveVoteTotals } from "@/lib/api";
+import { homeUnitFromClerkMetadata, resolveHomeUnit } from "@/lib/homeUnit";
 import { rememberNavPath } from "@/lib/navHistory";
 import { getOnboardingDone } from "@/lib/storage";
 import { usePublicStore } from "@/store/publicStore";
@@ -54,10 +55,18 @@ function LiveResultsUpdates() {
       } catch {
         // The regular refresh continues until the stream reconnects.
       } finally {
+        // The server renews working streams about once a minute, so rejoin
+        // quickly. Back off only when no live connection was established.
+        const wasConnected = connected;
         connected = false;
         if (!controller.signal.aborted) {
           usePublicStore.getState().stopLiveTotals(electionId);
-          retry = setTimeout(connect, 6_000 + Math.random() * 3_000);
+          retry = setTimeout(
+            connect,
+            wasConnected
+              ? 250 + Math.random() * 750
+              : 6_000 + Math.random() * 3_000,
+          );
         }
       }
     };
@@ -79,6 +88,11 @@ function LiveResultsUpdates() {
 export default function TabsLayout() {
   const { colors } = useThemeColors();
   const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const accountId = user?.id ?? null;
+  const clerkHome = homeUnitFromClerkMetadata(user?.unsafeMetadata);
+  /** Account whose confirmed association has been found. */
+  const [homeReadyFor, setHomeReadyFor] = useState<string | null>(null);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -95,6 +109,7 @@ export default function TabsLayout() {
       const onboardingDone = await getOnboardingDone();
       if (cancelled) return;
       // Unsigned: onboarding first, then auth — never jump straight past intro.
+      // Sign-in itself sends anyone without an association to the chooser.
       router.replace(onboardingDone ? "/sign-in" : "/onboarding");
     })();
 
@@ -103,7 +118,23 @@ export default function TabsLayout() {
     };
   }, [isLoaded, isSignedIn, router]);
 
-  if (!isLoaded || !isSignedIn) {
+  // No tab opens until this student has confirmed their own association.
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !accountId) return;
+    let cancelled = false;
+    void resolveHomeUnit({ userId: accountId, clerkHome })
+      .catch(() => clerkHome)
+      .then((home) => {
+        if (cancelled) return;
+        if (home) setHomeReadyFor(accountId);
+        else router.replace({ pathname: "/vote", params: { purpose: "setup" } });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, clerkHome, isLoaded, isSignedIn, router]);
+
+  if (!isLoaded || !isSignedIn || !accountId || homeReadyFor !== accountId) {
     return (
       <View
         className="flex-1 items-center justify-center"

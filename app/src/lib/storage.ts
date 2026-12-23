@@ -175,12 +175,48 @@ export async function clearBallotDraft(): Promise<void> {
   });
 }
 
-export async function getHomeUnit(): Promise<string | null> {
-  return AsyncStorage.getItem(STORAGE_KEYS.homeUnit);
+/** ownerId is null while the choice was made before signing in. */
+export type HomeUnitRecord = { code: string; ownerId: string | null };
+
+export async function getHomeUnitRecord(): Promise<HomeUnitRecord | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.homeUnit);
+    const parsed = raw ? (JSON.parse(raw) as Partial<HomeUnitRecord>) : null;
+    if (typeof parsed?.code !== "string" || !parsed.code) return null;
+    return {
+      code: parsed.code,
+      ownerId: typeof parsed.ownerId === "string" ? parsed.ownerId : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
-export async function setHomeUnit(code: string): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEYS.homeUnit, code);
+export async function getHomeUnit(): Promise<string | null> {
+  return (await getHomeUnitRecord())?.code ?? null;
+}
+
+export async function setHomeUnit(
+  code: string,
+  ownerId: string | null,
+): Promise<void> {
+  const previous = await getHomeUnitRecord();
+  const sameStudent =
+    previous && (previous.ownerId === null || previous.ownerId === ownerId);
+  // The ITCA program is part of the same choice, so it must not outlive it.
+  if (!sameStudent) await AsyncStorage.removeItem(STORAGE_KEYS.itcaProgram);
+  await AsyncStorage.setItem(
+    STORAGE_KEYS.homeUnit,
+    JSON.stringify({ code, ownerId } satisfies HomeUnitRecord),
+  );
+}
+
+/** Forget this device's association on sign-out. The account keeps its own. */
+export async function clearHomeUnit(): Promise<void> {
+  await AsyncStorage.multiRemove([
+    STORAGE_KEYS.homeUnit,
+    STORAGE_KEYS.itcaProgram,
+  ]);
 }
 
 export async function getItcaProgram(): Promise<string | null> {

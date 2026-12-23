@@ -9,7 +9,7 @@ import { BrandColors } from "@/constants/themeColors";
 import {
   backfillHomeUnitToClerk,
   homeUnitFromClerkMetadata,
-  resolveAndCacheHomeUnit,
+  resolveHomeUnit,
 } from "@/lib/homeUnit";
 import { getOnboardingDone } from "@/lib/storage";
 
@@ -40,10 +40,10 @@ export default function SplashGate() {
         return;
       }
 
-      const clerkHome = homeUnitFromClerkMetadata(
-        user?.unsafeMetadata as Record<string, unknown> | undefined,
-      );
-      const home = await resolveAndCacheHomeUnit({ clerkHome });
+      const home = await resolveHomeUnit({
+        userId: isSignedIn ? user?.id : null,
+        clerkHome: homeUnitFromClerkMetadata(user?.unsafeMetadata),
+      });
       if (cancelled) return;
 
       // Device had home but Clerk did not — stick it on the user profile.

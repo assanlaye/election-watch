@@ -14,10 +14,14 @@ import {
   normalizeItcaProgram,
   utgsuStationForHome,
 } from "@/lib/homeAssociations";
+import { notifyLiveResults } from "@/lib/livePublicResults";
 import { canCastForElectionType } from "@/lib/orgAccess";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { cacheDel } from "@/lib/ttlCache";
+import { lockVoterHome } from "@/lib/clerkVoter";
+import { decideHome } from "@/lib/voterHome";
+import { queueVoteReceiptEmail } from "@/lib/voteReceiptEmail";
 import {
   eligibilityFailure,
   findBallotForVoter,
@@ -29,7 +33,7 @@ const bodySchema = z.object({
   year: z.string().optional(),
   stationId: z.string().min(1).optional(),
   stationName: z.string().min(1).optional(),
-  /** Confirmed home association from /vote picker (e.g. ITCA). */
+  /** Association the app shows. Must match the account; see decideHome. */
   homeUnit: z.string().min(1).optional(),
   /** Ignored. Kept so older clients do not fail schema validation. */
   voterKey: z.string().optional(),
@@ -206,12 +210,13 @@ export async function POST(req: NextRequest) {
       ),
     );
   }
-  if (
-    !canCastForElectionType(
-      election.type || election.title,
-      parsed.data.homeUnit,
-    )
-  ) {
+  const homeDecision = decideHome(voter.home, parsed.data.homeUnit);
+  if (!homeDecision.ok) {
+    const { status, error, message } = homeDecision;
+    return withCors(req, Response.json({ error, message }, { status }));
+  }
+  const voterHome = homeDecision.home;
+  if (!canCastForElectionType(election.type || election.title, voterHome)) {
     return withCors(
       req,
       Response.json(
@@ -256,7 +261,7 @@ export async function POST(req: NextRequest) {
   const typeUpper = typeCode.toUpperCase();
   const isUtgsu = typeUpper === "UTGSU";
   const isItca = typeUpper === "ITCA";
-  const homeUnitName = parsed.data.homeUnit?.trim() || null;
+  const homeUnitName = voterHome;
   const rawStationName = parsed.data.stationName?.trim() || null;
   const stationNameIsUnion =
     Boolean(rawStationName) &&
@@ -277,19 +282,6 @@ export async function POST(req: NextRequest) {
     : isItca
       ? itcaProgram
       : typeCode || rawStationName || homeUnitName;
-
-  if (isUtgsu && !homeUnitName) {
-    return withCors(
-      req,
-      Response.json(
-        {
-          error:
-            "Home association is required to cast a UTGSU ballot (virtual polling station).",
-        },
-        { status: 400 },
-      ),
-    );
-  }
 
   if (isUtgsu && !requestedName) {
     return withCors(
@@ -424,6 +416,31 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // From the first vote on, this student can only vote under this association.
+  if (voter.home.locked !== voterHome) {
+    try {
+      const locked = await lockVoterHome(voter.userId, voterHome);
+      const recheck = decideHome({ locked, confirmed: null }, voterHome);
+      if (!recheck.ok) {
+        const { status, error, message } = recheck;
+        return withCors(req, Response.json({ error, message }, { status }));
+      }
+    } catch {
+      console.error("home association lock failed");
+      return withCors(
+        req,
+        Response.json(
+          {
+            error: "home_association_unavailable",
+            message:
+              "We could not confirm your home association. Your vote was not recorded. Please try again.",
+          },
+          { status: 503 },
+        ),
+      );
+    }
+  }
+
   try {
     const ballot = await prisma.$transaction(
       async (tx) => {
@@ -482,16 +499,14 @@ export async function POST(req: NextRequest) {
     // Drop cached public totals before the client reloads them.
     cacheDel("app-data:");
     cacheDel("tallies:");
+    // Push the new totals to connected students now, not on the next 3s check.
+    notifyLiveResults(election.id);
 
     // Respond immediately while the audit entry is written.
     const stationName = station.name;
     const electionId = election.id;
     const unitCode = election.type || election.title;
-    const homeUnit =
-      parsed.data.homeUnit?.trim().toUpperCase() ||
-      (isUtgsu ? stationName : null) ||
-      election.type ||
-      election.title;
+    const homeUnit = voterHome.toUpperCase();
     void writeAudit({
       action: "ballot.cast",
       entityType: "Ballot",
@@ -507,6 +522,15 @@ export async function POST(req: NextRequest) {
       ip,
     }).catch((err) => {
       console.error("ballot audit failed:", err);
+    });
+
+    // Receipt only: selections must never leave the ballot (secret ballot).
+    queueVoteReceiptEmail({
+      to: voter.email,
+      ballotId: ballot.id,
+      electionTitle: election.title || election.type,
+      electionYear: election.year,
+      castAt: ballot.castAt,
     });
 
     return withCors(

@@ -3,12 +3,13 @@ import { NextRequest } from "next/server";
 import {
   matFromUtgEmail,
   requireClerkVoter,
-  resolveVerifiedUtgEmail,
+  resolveVerifiedUtgAccount,
   utgVoterKey,
 } from "@/lib/clerkVoter";
 import { hashVoterKey } from "@/lib/electionLogic";
 import { electionRequiresEligibleVoters } from "@/lib/eligibleVoterPolicy";
 import { prisma } from "@/lib/prisma";
+import type { AccountHome } from "@/lib/voterHome";
 
 export type VerifiedVoter = {
   userId: string;
@@ -55,12 +56,12 @@ export function identityFromVerifiedEmail(params: {
 
 export async function requireVerifiedVoter(
   req: NextRequest,
-): Promise<VerifiedVoter | Response> {
+): Promise<(VerifiedVoter & { home: AccountHome }) | Response> {
   const identity = await requireClerkVoter(req);
   if (identity instanceof Response) return identity;
 
-  const email = await resolveVerifiedUtgEmail(identity);
-  if (!email) {
+  const account = await resolveVerifiedUtgAccount(identity);
+  if (!account) {
     return Response.json(
       {
         error: "not_utg_email",
@@ -70,7 +71,13 @@ export async function requireVerifiedVoter(
     );
   }
 
-  return identityFromVerifiedEmail({ userId: identity.userId, email });
+  return {
+    ...identityFromVerifiedEmail({
+      userId: identity.userId,
+      email: account.email,
+    }),
+    home: account.home,
+  };
 }
 
 export async function voterRosterEligibility(

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
+import { homeUnitFromClerkMetadata } from "@/lib/homeUnit";
 import { bindBallotStorageAccount } from "@/lib/storage";
 
 import { BrandColors } from "@/constants/themeColors";
@@ -12,6 +13,7 @@ import { useBallotStore } from "@/store/ballotStore";
 export default function VoteLayout() {
   const { colors } = useThemeColors();
   const { isLoaded, isSignedIn, userId } = useAuth();
+  const { user } = useUser();
   const router = useRouter();
   const segments = useSegments();
   const isOnline = useIsOnline();
@@ -26,8 +28,11 @@ export default function VoteLayout() {
   useEffect(() => {
     if (!isLoaded) return;
     bindBallotStorageAccount(isSignedIn ? userId : null);
-    void hydrate(null, isSignedIn ? userId : null);
-  }, [hydrate, isLoaded, isSignedIn, userId]);
+    void hydrate(
+      user ? homeUnitFromClerkMetadata(user.unsafeMetadata) : undefined,
+      isSignedIn ? userId : null,
+    );
+  }, [hydrate, isLoaded, isSignedIn, user, userId]);
 
   useEffect(() => {
     if (isLoaded && !isSignedIn && onBallot) {

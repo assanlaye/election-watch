@@ -1,6 +1,13 @@
 import { createClerkClient, verifyToken } from "@clerk/backend";
 import { NextRequest } from "next/server";
 
+import type { HomeAssociationCode } from "@/lib/homeAssociations";
+import {
+  accountHomeFromClerk,
+  ensureHomeLocked,
+  type AccountHome,
+} from "@/lib/voterHome";
+
 const UTG_EMAIL_DOMAIN = "utg.edu.gm";
 
 const MAT_LEN = 8;
@@ -56,9 +63,9 @@ function clerkApi() {
  * Prefers the primary address. Fails closed when Clerk lookup is unavailable
  * or unsuccessful — session email claims and client input are not proof.
  */
-export async function resolveVerifiedUtgEmail(
+export async function resolveVerifiedUtgAccount(
   identity: ClerkVoterIdentity,
-): Promise<string | null> {
+): Promise<{ email: string; home: AccountHome } | null> {
   const client = clerkApi();
   if (!client) return null;
   try {
@@ -71,11 +78,35 @@ export async function resolveVerifiedUtgEmail(
     const primary =
       verified.find((entry) => entry.id === user.primaryEmailAddressId) ??
       verified[0];
-    if (primary) return primary.emailAddress.trim().toLowerCase();
-    return null;
+    if (!primary) return null;
+    return {
+      email: primary.emailAddress.trim().toLowerCase(),
+      home: accountHomeFromClerk(user),
+    };
   } catch {
     return null;
   }
+}
+
+/**
+ * Lock the student's association in Clerk public metadata, which only the
+ * server can write. Throws when Clerk is unavailable, so no vote is counted
+ * under an association that was not locked.
+ */
+export async function lockVoterHome(
+  userId: string,
+  home: HomeAssociationCode,
+): Promise<HomeAssociationCode> {
+  const client = clerkApi();
+  if (!client) throw new Error("Clerk is not configured on the server");
+  return ensureHomeLocked(userId, home, {
+    read: async (id) => accountHomeFromClerk(await client.users.getUser(id)),
+    lock: async (id, code) => {
+      await client.users.updateUserMetadata(id, {
+        publicMetadata: { homeUnit: code },
+      });
+    },
+  });
 }
 
 export type ClerkVoterIdentity = {

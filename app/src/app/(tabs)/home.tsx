@@ -265,10 +265,11 @@ export default function HomeScreen() {
     const clerkHome = homeUnitFromClerkMetadata(
       user?.unsafeMetadata as Record<string, unknown> | undefined,
     );
-    void hydrateBallot(clerkHome, userId).then(() => {
-      if (user) void backfillHomeUnitToClerk(user);
+    if (!user) return;
+    void hydrateBallot(clerkHome, user.id).then(() => {
+      void backfillHomeUnitToClerk(user);
     });
-  }, [hydrateBallot, user, userId]);
+  }, [hydrateBallot, user]);
 
   // One-vote rule follows the server: wipe unlocks Vote; a real ballot stays Voted.
   // Keep getToken out of effect deps — its identity churn was re-firing sync and

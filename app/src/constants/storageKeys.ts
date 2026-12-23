@@ -10,13 +10,16 @@ export const STORAGE_KEYS = {
   ballotSelections: "election_watch_ballot_selections_v2",
   /** In-progress ballot draft (selections + step) so remounts don't snap to 8%. */
   ballotDraft: "election_watch_ballot_draft_v1",
-  /** Confirmed home association for casting (e.g. ITCA). */
-  homeUnit: "election_watch_home_unit_v1",
+  /** Confirmed home association plus the student it belongs to. v1 had no owner,
+   * so a second student on the device inherited it; v1 values are ignored. */
+  homeUnit: "election_watch_home_unit_v2",
   /** ITCA academic program (CS / IS / TELECOM) for virtual polling station. */
   itcaProgram: "election_watch_itca_program_v1",
   /** Timestamp when the user dismissed the notification enable soft prompt. */
   notificationPromptDismissed: "election_watch_notification_prompt_dismissed_v1",
   webPushPromptDismissed: "election_watch_web_push_prompt_dismissed_v1",
+  /** Announcement ids already seen, stored per account. */
+  announcementsSeen: "election_watch_announcements_seen_v1",
   /** Last successful public app-data payloads for offline results viewing. */
   appDataCache: "election_watch_app_data_cache_v2",
   /** Last Home union/year that successfully loaded (avoids UTGSU flash). */

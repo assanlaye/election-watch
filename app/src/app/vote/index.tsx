@@ -35,7 +35,6 @@ import { BrandColors } from "@/constants/themeColors";
 import { canCastForElectionType } from "@/lib/electionAccess";
 import {
   homeUnitFromClerkMetadata,
-  resolveAndCacheHomeUnit,
   saveHomeUnit,
 } from "@/lib/homeUnit";
 import { useBallotStore } from "@/store/ballotStore";
@@ -141,20 +140,20 @@ export default function VoteStationScreen() {
   const skipChecked = useRef(false);
   useEffect(() => {
     if (skipChecked.current) return;
+    // Wait for the account: it may already have an association.
+    if (isSignedIn && !user) return;
     let cancelled = false;
     void (async () => {
-      const clerkHome = homeUnitFromClerkMetadata(
-        user?.unsafeMetadata as Record<string, unknown> | undefined,
+      await hydrate(
+        homeUnitFromClerkMetadata(user?.unsafeMetadata),
+        user?.id ?? null,
       );
-      await hydrate(clerkHome, user?.id ?? null);
       if (cancelled) return;
-      const home =
-        useBallotStore.getState().homeUnitCode ||
-        (await resolveAndCacheHomeUnit({ clerkHome }));
-      if (cancelled || !home) return;
+      const home = useBallotStore.getState().homeUnitCode;
+      if (!home) return;
       skipChecked.current = true;
 
-      if (purpose === "setup") {
+      if (purpose !== "vote" && (purpose === "setup" || !targetElectionType)) {
         router.replace(isSignedIn ? "/home" : "/sign-in");
         return;
       }
@@ -228,12 +227,12 @@ export default function VoteStationScreen() {
       void (async () => {
         reset();
         // Persist once on device + Clerk profile — never ask again.
-        await saveHomeUnit(station, user);
-        setStation(station, station);
+        const home = (await saveHomeUnit(station, user)) ?? station;
+        setStation(home, home);
         // From Vote without association → ballot only if this home may cast that race.
         if (purpose === "vote" || targetElectionType) {
           const target = targetElectionType || "UTGSU";
-          if (!canCastForElectionType(target, station)) {
+          if (!canCastForElectionType(target, home)) {
             useBallotStore.getState().setTargetElectionType(null);
             router.replace("/home");
             return;
@@ -249,7 +248,7 @@ export default function VoteStationScreen() {
           router.replace("/vote/ballot");
           return;
         }
-        router.replace("/sign-in");
+        router.replace(isSignedIn ? "/home" : "/sign-in");
       })();
     });
   };
@@ -288,17 +287,22 @@ export default function VoteStationScreen() {
           ]}
         >
           <View style={styles.heroNav}>
-            <Pressable
-              onPress={() => {
-                if (router.canGoBack()) router.back();
-                else router.replace("/home");
-              }}
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
-              accessibilityLabel="Back"
-              style={styles.backBtn}
-            >
-              <ChevronLeft size={28} color="#ffffff" strokeWidth={ICON_STROKE} />
-            </Pressable>
+            {/* First-time setup has no Back: the choice cannot be skipped. */}
+            {purpose === "vote" ? (
+              <Pressable
+                onPress={() => {
+                  if (router.canGoBack()) router.back();
+                  else router.replace("/home");
+                }}
+                hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
+                accessibilityLabel="Back"
+                style={styles.backBtn}
+              >
+                <ChevronLeft size={28} color="#ffffff" strokeWidth={ICON_STROKE} />
+              </Pressable>
+            ) : (
+              <View style={styles.backBtn} />
+            )}
 
             <View style={styles.heroTitleRow}>
               <MapPin size={17} color="rgba(255,255,255,0.92)" />

@@ -43,10 +43,10 @@ import {
 import {
   backfillHomeUnitToClerk,
   homeUnitFromClerkMetadata,
-  resolveAndCacheHomeUnit,
-  saveHomeUnit,
+  resolveHomeUnit,
+  runProfileUpdate,
 } from "@/lib/homeUnit";
-import { getHomeUnit, getOnboardingDone } from "@/lib/storage";
+import { getOnboardingDone } from "@/lib/storage";
 
 type Step = "details" | "code";
 
@@ -59,7 +59,8 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const { isSignedIn, isLoaded } = useAuth();
-  const { user: clerkUser } = useClerk();
+  const clerk = useClerk();
+  const clerkUser = clerk.user;
   const { signIn, errors: signInErrors, fetchStatus: signInStatus } = useSignIn();
   const { signUp, errors: signUpErrors, fetchStatus: signUpStatus } = useSignUp();
 
@@ -92,18 +93,22 @@ export default function SignInScreen() {
   /** After OTP → Home (association chosen once; restored from Clerk if needed). */
   const navigateAfterAuth = useCallback(() => {
     void (async () => {
-      const clerkHome = homeUnitFromClerkMetadata(
-        clerkUser?.unsafeMetadata as Record<string, unknown> | undefined,
-      );
-      const home = await resolveAndCacheHomeUnit({ clerkHome });
+      // Read the live user: this can run before the screen re-renders signed in.
+      // Without one, wait for the signed-in effect rather than guess.
+      const user = clerk.user;
+      if (!user) return;
+      const home = await resolveHomeUnit({
+        userId: user.id,
+        clerkHome: homeUnitFromClerkMetadata(user.unsafeMetadata),
+      });
       if (!home) {
         router.replace({ pathname: "/vote", params: { purpose: "setup" } });
         return;
       }
-      if (clerkUser) void backfillHomeUnitToClerk(clerkUser);
+      void backfillHomeUnitToClerk(user);
       router.replace("/home");
     })();
-  }, [clerkUser, router]);
+  }, [clerk, router]);
 
   const verifyCode = useCallback(async () => {
     setLocalError(null);
@@ -117,22 +122,19 @@ export default function SignInScreen() {
       const parsed = parseStudentName(fullName);
       const mat = normalizeMatNumber(matNumber);
       if (!parsed || !clerkUser || !isValidMatNumber(mat)) return;
-      const localHome = await getHomeUnit();
       try {
-        await clerkUser.update({
-          firstName: parsed.firstName,
-          lastName: parsed.lastName,
-          unsafeMetadata: {
-            ...(clerkUser.unsafeMetadata ?? {}),
-            matNumber: mat,
-            ...(localHome ? { homeUnit: localHome.trim().toUpperCase() } : {}),
-          },
-        });
+        await runProfileUpdate(() =>
+          clerkUser.update({
+            firstName: parsed.firstName,
+            lastName: parsed.lastName,
+            unsafeMetadata: {
+              ...(clerkUser.unsafeMetadata ?? {}),
+              matNumber: mat,
+            },
+          }),
+        );
       } catch {
         // Profile display still works next session if Dashboard name fields allow it
-      }
-      if (localHome) {
-        await saveHomeUnit(localHome, clerkUser);
       }
     };
 
@@ -182,6 +184,7 @@ export default function SignInScreen() {
   ]);
 
   useEffect(() => {
+    if (!isLoaded || isSignedIn) return;
     let cancelled = false;
     void (async () => {
       const done = await getOnboardingDone();
@@ -190,16 +193,23 @@ export default function SignInScreen() {
         router.replace("/onboarding");
         return;
       }
+      // Never show sign-in before the student has confirmed an association.
+      const home = await resolveHomeUnit({ userId: null });
+      if (cancelled) return;
+      if (!home) {
+        router.replace({ pathname: "/vote", params: { purpose: "setup" } });
+        return;
+      }
       setOnboardingChecked(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [isLoaded, isSignedIn, router]);
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) navigateAfterAuth();
-  }, [isLoaded, isSignedIn, navigateAfterAuth]);
+    if (isLoaded && isSignedIn && clerkUser) navigateAfterAuth();
+  }, [clerkUser, isLoaded, isSignedIn, navigateAfterAuth]);
 
   // Auto-verify once all OTP digits are entered.
   useEffect(() => {
