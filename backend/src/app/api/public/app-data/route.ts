@@ -27,7 +27,7 @@ import { parseStationIds } from "@/lib/publishResults";
 import { rateLimit } from "@/lib/rateLimit";
 import { cacheDel, cacheGetOrSet } from "@/lib/ttlCache";
 
-/** Weak ETag from election, roster count, portraits and revealed tallies. */
+/** Weak ETag from election, roster count, portraits, parties and revealed tallies. */
 function appDataEtag(data: UserAppData): string {
   const candidates = (data.candidates ?? [])
     .map((c) => JSON.stringify([c.id, c.votes ?? 0, c.photo]))
@@ -43,6 +43,8 @@ function appDataEtag(data: UserAppData): string {
     String(data.recordedTotalVotes ?? 0),
     String(data.votingOpen ? 1 : 0),
     candidates,
+    // Logo URLs carry each party's last edit time.
+    (data.partyCamps ?? []).map((c) => c.logoDataUrl ?? c.id).join("|"),
   ].join(";");
   return `W/"${createHash("sha1").update(raw).digest("base64url")}"`;
 }

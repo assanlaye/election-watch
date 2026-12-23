@@ -7,6 +7,7 @@ import { Search, X } from "lucide-react-native";
 import { AppText } from "@/components/AppText";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { ContentShell } from "@/components/ContentShell";
+import { PartyLogo } from "@/components/PartyLogo";
 import { absolutePhotoUri, images } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import {
@@ -18,13 +19,14 @@ import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
-type PartyLogo = number | { uri: string };
-
 type PartyItem = {
   id: string;
   name: string;
   shortName: string;
-  logo?: PartyLogo;
+  /** Bundled artwork. */
+  logo?: number;
+  /** Uploaded in the admin; may turn out to be blank. */
+  logoUri?: string;
   placeholderBg?: string;
   placeholderText?: string;
 };
@@ -101,24 +103,22 @@ export default function PartiesScreen() {
     for (const camp of partyCamps.filter((c) => c.isActive !== false)) {
       if (isForeignPartyForUnion(electionType, camp.name)) continue;
       const key = camp.name.toLowerCase();
-      // Bundled logos (Alliance/Coalition) win. Otherwise, if we know a brand
-      // color, skip the API "logo" — associations often get a 1×1 transparent PNG.
+      // Bundled logos (Alliance/Coalition) win, then the uploaded one.
       const local = localPartyLogo(camp.name, camp.shortName, camp.id);
       const brandColor =
         getPartyColor(camp.name) ||
         getPartyColor(camp.shortName) ||
         camp.color ||
         undefined;
-      const logo: PartyLogo | undefined = local
-        ? local
-        : !brandColor && camp.logoDataUrl
-          ? { uri: absolutePhotoUri(camp.logoDataUrl) }
-          : undefined;
       map.set(key, {
         id: camp.id,
         name: camp.name,
         shortName: camp.shortName || toShortName(camp.name),
-        logo,
+        logo: local,
+        logoUri:
+          !local && camp.logoDataUrl
+            ? absolutePhotoUri(camp.logoDataUrl)
+            : undefined,
         placeholderBg: brandColor,
         placeholderText: camp.shortName || camp.name,
       });
@@ -172,6 +172,23 @@ export default function PartiesScreen() {
       : `Showing ${filteredParties.length} of ${parties.length} Political Parties`;
 
   const rows = chunk(filteredParties, 3);
+
+  const renderPlaceholder = (party: PartyItem) => (
+    <View
+      className="h-full w-full items-center justify-center"
+      style={{ backgroundColor: party.placeholderBg || "transparent" }}
+    >
+      <AppText
+        className="px-2 text-center text-xs"
+        style={{
+          fontFamily: "Manrope_700Bold",
+          color: party.placeholderBg ? "#ffffff" : colors.foreground,
+        }}
+      >
+        {party.placeholderText || party.shortName}
+      </AppText>
+    </View>
+  );
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -294,26 +311,13 @@ export default function PartiesScreen() {
                           style={{ width: "100%", height: "100%" }}
                           resizeMode="contain"
                         />
+                      ) : party.logoUri ? (
+                        <PartyLogo
+                          uri={party.logoUri}
+                          placeholder={renderPlaceholder(party)}
+                        />
                       ) : (
-                        <View
-                          className="h-full w-full items-center justify-center"
-                          style={{
-                            backgroundColor:
-                              party.placeholderBg || "transparent",
-                          }}
-                        >
-                          <AppText
-                            className="px-2 text-center text-xs"
-                            style={{
-                              fontFamily: "Manrope_700Bold",
-                              color: party.placeholderBg
-                                ? "#ffffff"
-                                : colors.foreground,
-                            }}
-                          >
-                            {party.placeholderText || party.shortName}
-                          </AppText>
-                        </View>
+                        renderPlaceholder(party)
                       )}
                     </View>
                     <AppText

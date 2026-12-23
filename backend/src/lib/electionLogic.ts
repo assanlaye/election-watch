@@ -234,6 +234,7 @@ const electionSelectPublic = {
       color: true,
       flagBearerName: true,
       isActive: true,
+      updatedAt: true,
     },
   },
 };
@@ -787,7 +788,7 @@ type SlimCandidate = Pick<
 
 type SlimCamp = Pick<
   PartyCamp,
-  "id" | "name" | "shortName" | "motto" | "color" | "flagBearerName" | "isActive"
+  "id" | "name" | "shortName" | "motto" | "color" | "flagBearerName" | "isActive" | "updatedAt"
 > & {
   logoDataUrl?: string | null;
 };
@@ -937,7 +938,8 @@ export function projectUserAppData(
         color: c.color,
         flagBearerName: c.flagBearerName,
         // Always use the media route — never inline logo bytes in app-data.
-        logoDataUrl: `/api/public/camps/${c.id}/logo`,
+        // Versioned so a new upload replaces a cached (or blank) logo.
+        logoDataUrl: `/api/public/camps/${c.id}/logo?v=${c.updatedAt.getTime()}`,
         isActive: c.isActive,
       })),
     recordedTotalVotes: revealVotes ? tallies.ballotCount : 0,

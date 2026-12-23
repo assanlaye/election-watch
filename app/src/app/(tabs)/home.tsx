@@ -37,6 +37,7 @@ import { LiveElectionCard } from "@/components/LiveElectionCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { SelectField } from "@/components/SelectField";
 import { ALL_FACULTIES, normalizeFacultyName } from "@/constants/faculties";
+import { ITCA_PROGRAMS } from "@/constants/homeAssociations";
 import { resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { ELECTION_TITLE } from "@/data/types";
@@ -46,6 +47,7 @@ import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useVoterEligibility } from "@/hooks/useVoterEligibility";
 import { canCastForElectionType } from "@/lib/electionAccess";
+import { isItcaUnion, isUtgsuUnion } from "@/lib/electionIsolation";
 import {
   backfillHomeUnitToClerk,
   homeUnitFromClerkMetadata,
@@ -439,7 +441,7 @@ export default function HomeScreen() {
   useEffect(() => {
     setActivePositionIndex(0);
     setFacultySearch("");
-  }, [selectedYear]);
+  }, [selectedUnion, selectedYear]);
 
   const derivedPollingStations = useMemo(() => {
     if (pollingStations.length > 0) {
@@ -454,12 +456,42 @@ export default function HomeScreen() {
       .sort((a, b) => b.votes - a.votes);
   }, [pollingStations, approvedStationVoteTotalsByName]);
 
-  const filteredFaculties = derivedFaculties.filter((f) =>
-    f.name.toLowerCase().includes(facultySearch.toLowerCase()),
-  );
-  const filteredStations = derivedPollingStations.filter((s) =>
-    s.name.toLowerCase().includes(facultySearch.toLowerCase()),
-  );
+  // ITCA votes are counted by academic program, not faculty.
+  const derivedPrograms = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const [name, votes] of Object.entries(approvedStationVoteTotalsByName)) {
+      const key = name.trim().toUpperCase();
+      totals.set(key, (totals.get(key) || 0) + Math.max(0, votes || 0));
+    }
+    const programs = ITCA_PROGRAMS.map(({ code, label }) => {
+      const votes = totals.get(code) || 0;
+      totals.delete(code);
+      return { name: label as string, votes };
+    });
+    // Older ballots sit on a station named after the union.
+    const others = [...totals]
+      .filter(([, votes]) => votes > 0)
+      .map(([name, votes]) => ({
+        name: name === "ITCA" ? "Unspecified program" : name,
+        votes,
+      }));
+    return [...programs, ...others].sort((a, b) => b.votes - a.votes);
+  }, [approvedStationVoteTotalsByName]);
+
+  // Only UTGSU spans faculties, so only it gets the two faculty tabs.
+  const showFacultyTabs = isUtgsuUnion(selectedUnion || ELECTION_TITLE);
+  const isItca = isItcaUnion(selectedUnion);
+  const breakdown = isItca
+    ? derivedPrograms
+    : showFacultyTabs && resultsSubTab === "Faculties"
+      ? derivedFaculties
+      : derivedPollingStations;
+  const showBreakdownSearch = showFacultyTabs || breakdown.length > 5;
+  const filteredBreakdown = showBreakdownSearch
+    ? breakdown.filter((item) =>
+        item.name.toLowerCase().includes(facultySearch.toLowerCase()),
+      )
+    : breakdown;
 
   const onTouchStart = (e: GestureResponderEvent) => {
     touchStart.current = {
@@ -1102,6 +1134,7 @@ export default function HomeScreen() {
                 {resultsMode === "official" ? `${selectedYear} results` : "Unofficial results"}
               </AppText>
 
+              {showFacultyTabs ? (
               <View
                 className="mb-4 flex-row border-b"
                 style={{ borderBottomColor: colors.border }}
@@ -1128,7 +1161,19 @@ export default function HomeScreen() {
                   );
                 })}
               </View>
+              ) : (
+                <AppText
+                  className="mb-2 text-base"
+                  style={{
+                    fontFamily: "Manrope_600SemiBold",
+                    color: miniNavColor,
+                  }}
+                >
+                  {isItca ? "Programs" : "Polling stations"}
+                </AppText>
+              )}
 
+              {showBreakdownSearch ? (
               <View
                 className="mb-4"
                 style={{
@@ -1198,12 +1243,10 @@ export default function HomeScreen() {
                   </Pressable>
                 ) : null}
               </View>
+              ) : null}
 
               <View>
-                {(resultsSubTab === "Faculties"
-                  ? filteredFaculties
-                  : filteredStations
-                ).map((item) => (
+                {filteredBreakdown.map((item) => (
                   <View
                     key={item.name}
                     className="flex-row items-center justify-between gap-3 border-b py-4"
@@ -1230,10 +1273,7 @@ export default function HomeScreen() {
                     </AppText>
                   </View>
                 ))}
-                {(resultsSubTab === "Faculties"
-                  ? filteredFaculties
-                  : filteredStations
-                ).length === 0 ? (
+                {filteredBreakdown.length === 0 ? (
                   <AppText
                     className="py-4 text-center text-base"
                     style={{ color: colors.mutedForeground }}

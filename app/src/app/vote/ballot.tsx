@@ -235,10 +235,18 @@ export default function VoteBallotScreen() {
   ]);
 
   const onShare = async () => {
+    // Name only the election this ballot belongs to. Home's selected union can
+    // differ, so when the ballot's own election is unknown, name none.
+    const union = (ballotData?.electionType || targetElectionType || "").trim();
+    const election = [union, union && ballotData?.electionYear]
+      .filter(Boolean)
+      .join(" ");
+    const hashtag = union.replace(/[^\p{L}\p{N}_]/gu, "");
     try {
       await Share.share({
-        message:
-          "I voted in the UTGSU election on Election Watch. #IVoted #UTGSU",
+        message: election
+          ? `I voted in the ${election} election on Election Watch. #IVoted${hashtag ? ` #${hashtag}` : ""}`
+          : "I voted on Election Watch. #IVoted",
       });
     } catch {
       // user dismissed share sheet

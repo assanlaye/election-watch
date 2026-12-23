@@ -9,7 +9,8 @@ import { AppText } from "@/components/AppText";
 import { BackButton } from "@/components/BackButton";
 import { useFloatingNavClearance } from "@/components/BottomNav";
 import { CandidateCard } from "@/components/CandidateCard";
-import { images, resolveCandidatePhoto } from "@/constants/images";
+import { PartyLogo } from "@/components/PartyLogo";
+import { absolutePhotoUri, images, resolveCandidatePhoto } from "@/constants/images";
 import { BrandColors } from "@/constants/themeColors";
 import { usePublicAppData } from "@/hooks/usePublicAppData";
 import { useThemeColors } from "@/hooks/useThemeColors";
@@ -63,6 +64,8 @@ type PartyDetailItem = {
   motto: string;
   color: string;
   logo?: number;
+  /** Uploaded in the admin; may turn out to be blank. */
+  logoUri?: string;
   logoGallery?: number[];
   placeholderBg?: string;
   placeholderText?: string;
@@ -200,17 +203,22 @@ export default function PartyDetailScreen() {
             ),
           )
         : undefined;
+      const color =
+        fromCatalog?.color ?? getPartyColor(camp.name) ?? camp.color;
       return {
         id: camp.id,
         name: fromCatalog?.name ?? camp.name,
         shortName: fromCatalog?.shortName ?? camp.shortName ?? camp.name,
         motto: fromCatalog?.motto ?? camp.motto,
-        color:
-          fromCatalog?.color ??
-          getPartyColor(camp.name) ??
-          camp.color,
+        color,
         logo: fromCatalog?.logo,
         logoGallery: fromCatalog?.logoGallery,
+        logoUri: camp.logoDataUrl
+          ? absolutePhotoUri(camp.logoDataUrl)
+          : undefined,
+        // Same coloured circle as the Parties list.
+        placeholderBg: color,
+        placeholderText: camp.shortName || camp.name,
         matchNames: fromCatalog?.matchNames ?? [
           camp.name.toLowerCase(),
           camp.shortName.toLowerCase(),
@@ -302,6 +310,23 @@ export default function PartyDetailScreen() {
     );
   }
 
+  const logoPlaceholder = (
+    <View
+      className="h-full w-full items-center justify-center"
+      style={{ backgroundColor: party.placeholderBg || colors.card }}
+    >
+      <AppText
+        className="px-3 text-center text-2xl"
+        style={{
+          fontFamily: "Manrope_700Bold",
+          color: party.placeholderBg ? "#ffffff" : colors.foreground,
+        }}
+      >
+        {party.placeholderText || party.shortName.slice(0, 2)}
+      </AppText>
+    </View>
+  );
+
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <View
@@ -379,23 +404,19 @@ export default function PartyDetailScreen() {
             </View>
           ) : (
             <View
-              className="items-center justify-center rounded-full border-4"
+              className="overflow-hidden rounded-full border-4"
               style={{
                 width: 152,
                 height: 152,
                 borderColor: colors.border,
-                backgroundColor: party.placeholderBg || colors.card,
+                backgroundColor: colors.card,
               }}
             >
-              <AppText
-                className="px-3 text-center text-2xl"
-                style={{
-                  fontFamily: "Manrope_700Bold",
-                  color: party.placeholderBg ? "#ffffff" : colors.foreground,
-                }}
-              >
-                {party.placeholderText || party.shortName.slice(0, 2)}
-              </AppText>
+              {party.logoUri ? (
+                <PartyLogo uri={party.logoUri} placeholder={logoPlaceholder} />
+              ) : (
+                logoPlaceholder
+              )}
             </View>
           )}
         </View>
